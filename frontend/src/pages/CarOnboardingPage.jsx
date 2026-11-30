@@ -38,7 +38,7 @@ import {
   LIMITS,
   describeSaveError,
   getCarFieldErrors,
-  VIN_LENGTH,
+  cleanVinInput,
 } from "../lib/limits.js";
 import { getCarPhotoError, uploadCarPhoto } from "../lib/carPhoto.js";
 import { getTankCapacityError } from "../lib/tankCapacity.js";
@@ -184,6 +184,8 @@ function CarOnboardingPage() {
   // QA fix: scrolls the first message into view when a tap on Add Car stops with one (see lib/scrollToAlert.js).
   const scrollToAlert = useScrollToAlert();
   const [submitting, setSubmitting] = useState(false);
+  // PLAN-07: `submitting` only disables the button after a re-render; this ref stops a second call in the same tick.
+  const submittingRef = useRef(false);
   const [specNotice, setSpecNotice] = useState("");
   // True while the spec lookup request is in flight (drives the "Looking up specs" status).
   const [specLoading, setSpecLoading] = useState(false);
@@ -242,10 +244,15 @@ function CarOnboardingPage() {
     setPhotoFieldError("");
   }
 
-  /** @param {keyof typeof EMPTY_FORM} field */
+  /**
+   * Change handler for one form field; a VIN is cleaned on the way in (cleanVinInput).
+   * @param {keyof typeof EMPTY_FORM} field
+   * @returns {(event: import('react').SyntheticEvent<HTMLInputElement | HTMLSelectElement>) => void}
+   */
   function handleChange(field) {
     return (event) => {
-      setForm((previous) => ({ ...previous, [field]: event.target.value }));
+      const value = field === "vin" ? cleanVinInput(event.target, form.vin) : event.target.value;
+      setForm((previous) => ({ ...previous, [field]: value }));
       // Editing a field means the user has taken it over: its red error outline (from a
       // failed submit) is done with, and its value is no longer "auto-filled".
       setFieldErrors((previous) => {
@@ -354,20 +361,26 @@ function CarOnboardingPage() {
     return () => clearTimeout(timer);
   }, [form.make, form.model, form.year]);
 
-  /** @param {import('react').FormEvent} event */
+  /**
+   * Validates the form, saves the new car (then its photo, if one was picked) and opens its profile.
+   * @param {import('react').FormEvent} event - the form's submit event.
+   * @returns {Promise<void>}
+   */
   async function handleSubmit(event) {
     event.preventDefault();
-    setSubmitError("");
-
-    const errors = validate(form);
-    setFieldErrors(errors);
-    if (Object.keys(errors).length > 0) {
-      scrollToAlert(event.currentTarget);
-      return;
-    }
-
-    setSubmitting(true);
+    if (submittingRef.current) return;
+    submittingRef.current = true;
     try {
+      setSubmitError("");
+
+      const errors = validate(form);
+      setFieldErrors(errors);
+      if (Object.keys(errors).length > 0) {
+        scrollToAlert(event.currentTarget);
+        return;
+      }
+
+      setSubmitting(true);
       const { data, error } = await supabase
         .from("cars")
         .insert({
@@ -415,6 +428,7 @@ function CarOnboardingPage() {
 
       navigate(`/cars/${data.id}`, { replace: true });
     } finally {
+      submittingRef.current = false;
       setSubmitting(false);
     }
   }
@@ -664,7 +678,7 @@ function CarOnboardingPage() {
               <input
                 id="vin"
                 name="vin"
-                type="text" maxLength={VIN_LENGTH}
+                type="text"
                 placeholder="e.g. 4S4BSANC8M3801249"
                 aria-invalid={invalid("vin")}
                 aria-describedby="vin-caption"

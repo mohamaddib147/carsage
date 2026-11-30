@@ -79,9 +79,15 @@ beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
   supabase.auth.getSession.mockResolvedValue({ data: { session: SESSION } });
+  // PLAN-06: Trip Planner's Recent trips read ends in .limit(); it gets no trips here.
   supabase.from.mockImplementation((table) => ({
     select: () => ({
-      eq: () => ({ order: () => Promise.resolve({ data: table === "cars" ? [CAR] : LOGS, error: null }) }),
+      eq: () => ({
+        order: () =>
+          table === "trips"
+            ? { limit: () => Promise.resolve({ data: [], error: null }) }
+            : Promise.resolve({ data: table === "cars" ? [CAR] : LOGS, error: null }),
+      }),
     }),
   }));
   apiFetch.mockImplementation((path) =>
@@ -122,6 +128,7 @@ describe("the currency toggle across screens", () => {
       "2,745,918 LBP/20 L ($30.61/20 L)",
       "-", // CAR-61 Odometer: this fill-up has no reading
       "-", // CAR-61 km/L
+      "Delete", // PLAN-05 row action
     ]);
 
     // switching back to USD on the Fuel Log flips it too

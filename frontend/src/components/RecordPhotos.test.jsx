@@ -1,8 +1,9 @@
 // Tests components/RecordPhotos.jsx (Step 3): nothing is fetched or shown until the
 // user opens it; photos render as <img> from signed URLs; a missing file shows a
 // "Photo missing" placeholder; adding uses the first free slot and hides the add
-// control at the limit (3 photos, 3 receipts); the 100-photo cap and other errors
-// show plain text; remove takes the photo away. lib/recordPhotos.js is mocked.
+// control at the limit (3 photos, 3 receipts); the receipt wording with 0 to 3
+// receipts; the 100-photo cap and other errors show plain text; remove takes the
+// photo away. lib/recordPhotos.js is mocked.
 
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -49,6 +50,29 @@ describe("RecordPhotos", () => {
     expect(listPhotos).toHaveBeenCalledWith("maintenance", "rec-1");
   });
 
+  it.each([
+    ["maintenance", "photos", "No photos yet.", "Add a photo", "Could not load the photos. Close and reopen to try again."],
+    ["receipt", "receipts", "No receipt attached.", "Attach a receipt", "Could not load the receipts. Close and reopen to try again."],
+  ])("a failed %s load shows only the error; reopening loads again", async (kind, noun, empty, attach, message) => {
+    const user = userEvent.setup();
+    listPhotos.mockRejectedValueOnce(new Error("relation does not exist")).mockResolvedValue([]);
+    renderPhotos(kind);
+
+    await user.click(screen.getByRole("button", { name: `Show ${noun} for ${LABEL}` }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(screen.queryByText(empty)).not.toBeInTheDocument();
+    expect(screen.queryByText(attach)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(`${attach} for ${LABEL}`)).not.toBeInTheDocument();
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: `Hide ${noun} for ${LABEL}` }));
+    await user.click(screen.getByRole("button", { name: `Show ${noun} for ${LABEL}` }));
+    expect(await screen.findByText(empty)).toBeInTheDocument();
+    expect(screen.getByLabelText(`${attach} for ${LABEL}`)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(listPhotos).toHaveBeenCalledTimes(2);
+  });
+
   it("shows a 'Photo missing' placeholder when the file is gone (no signed URL) or fails to load", async () => {
     const user = userEvent.setup();
     listPhotos.mockResolvedValue([{ id: "p1", storage_path: "gone.jpg", slot: 1 }]);
@@ -87,27 +111,55 @@ describe("RecordPhotos", () => {
     listPhotos.mockResolvedValue([{ id: "r1", storage_path: "r1.jpg" }, { id: "r2", storage_path: "r2.jpg" }]);
     renderPhotos("receipt");
 
-    await user.click(screen.getByRole("button", { name: `Show receipt for ${LABEL}` }));
+    await user.click(screen.getByRole("button", { name: `Show receipts for ${LABEL}` }));
     expect(await screen.findByRole("img", { name: `Receipt 1 for ${LABEL}` })).toBeInTheDocument();
     expect(screen.getByRole("img", { name: `Receipt 2 for ${LABEL}` })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: `Remove receipt 2 for ${LABEL}` })).toBeInTheDocument();
-    expect(screen.getByLabelText(`Attach a receipt for ${LABEL}`)).toBeInTheDocument();
+    expect(screen.getByLabelText(`Attach another receipt for ${LABEL}`)).toBeInTheDocument();
+  });
+
+  it.each([
+    [0, "Attach a receipt"],
+    [1, "Attach another receipt"],
+    [2, "Attach another receipt"],
+    [3, null],
+  ])("with %i receipt(s), says 'Receipts' on the toggle and the attach control reads %s", async (count, attach) => {
+    const user = userEvent.setup();
+    listPhotos.mockResolvedValue(Array.from({ length: count }, (_, i) => ({ id: `r${i}`, storage_path: `r${i}.jpg` })));
+    renderPhotos("receipt");
+
+    const toggle = screen.getByRole("button", { name: `Show receipts for ${LABEL}` });
+    expect(toggle.textContent).toBe("Receipts");
+    await user.click(toggle);
+    await waitFor(() => expect(screen.queryByText("Loading...")).not.toBeInTheDocument());
+
+    expect(toggle.textContent).toBe("Hide receipts");
+    expect(toggle).toHaveAccessibleName(`Hide receipts for ${LABEL}`);
+    expect(screen.queryAllByRole("img")).toHaveLength(count);
+    expect(screen.queryByText("No receipt attached.") !== null).toBe(count === 0);
+    if (attach === null) {
+      expect(screen.queryByText(/^Attach (a|another) receipt$/)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Attach (a|another) receipt for /)).not.toBeInTheDocument();
+    } else {
+      expect(screen.getByText(attach, { selector: "label" })).toBeInTheDocument();
+      expect(screen.getByLabelText(`${attach} for ${LABEL}`)).toBeInTheDocument();
+    }
   });
 
   it("keeps the single-receipt names, and hides the attach control at 3 receipts", async () => {
     const user = userEvent.setup();
     listPhotos.mockResolvedValue([{ id: "r1", storage_path: "r.jpg" }]);
     const { unmount } = renderPhotos("receipt");
-    await user.click(screen.getByRole("button", { name: `Show receipt for ${LABEL}` }));
+    await user.click(screen.getByRole("button", { name: `Show receipts for ${LABEL}` }));
     expect(await screen.findByRole("img", { name: `Receipt for ${LABEL}` })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: `Remove the receipt for ${LABEL}` })).toBeInTheDocument();
     unmount();
 
     listPhotos.mockResolvedValue(["a", "b", "c"].map((id) => ({ id, storage_path: `${id}.jpg` })));
     renderPhotos("receipt");
-    await user.click(screen.getByRole("button", { name: `Show receipt for ${LABEL}` }));
+    await user.click(screen.getByRole("button", { name: `Show receipts for ${LABEL}` }));
     await screen.findByRole("img", { name: `Receipt 3 for ${LABEL}` });
-    expect(screen.queryByLabelText(`Attach a receipt for ${LABEL}`)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(`Attach another receipt for ${LABEL}`)).not.toBeInTheDocument();
   });
 
   it("attaches a second receipt with no slot (receipts have none)", async () => {
@@ -116,8 +168,8 @@ describe("RecordPhotos", () => {
     addPhoto.mockResolvedValue({ id: "r2", storage_path: "r2.jpg" });
     renderPhotos("receipt");
 
-    await user.click(screen.getByRole("button", { name: `Show receipt for ${LABEL}` }));
-    await user.upload(await screen.findByLabelText(`Attach a receipt for ${LABEL}`), photoFile());
+    await user.click(screen.getByRole("button", { name: `Show receipts for ${LABEL}` }));
+    await user.upload(await screen.findByLabelText(`Attach another receipt for ${LABEL}`), photoFile());
 
     expect(addPhoto).toHaveBeenCalledWith("receipt", expect.objectContaining({ parentId: "rec-1", slot: undefined }));
     expect(await screen.findByRole("img", { name: `Receipt 2 for ${LABEL}` })).toBeInTheDocument();

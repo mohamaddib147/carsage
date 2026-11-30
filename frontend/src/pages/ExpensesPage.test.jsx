@@ -8,7 +8,7 @@
 // reach these rows is proven against the live project by backend/scripts/verify_rls.py.
 
 import { readFileSync } from "node:fs";
-import { render, screen, waitFor, within, fireEvent } from "@testing-library/react";
+import { act, render, screen, waitFor, within, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -211,10 +211,33 @@ describe("ExpensesPage — adding an expense", () => {
     });
 
     const receipt = (name = "r.jpg") => new File([new Uint8Array(10)], name, { type: "image/jpeg" });
+    /** The file input when `chosen` receipts are already picked. @param {number} chosen @returns {HTMLElement} */
+    const receiptInput = (chosen = 0) =>
+      screen.getByLabelText(`${chosen === 0 ? "Add a receipt" : "Add another receipt"} for this expense`, { selector: "input" });
     const fill = async (user) => {
       await user.selectOptions(await screen.findByLabelText("Category *"), "parking");
       await user.type(screen.getByLabelText("Amount *"), "5");
     };
+
+    it("words the picker for receipts and this expense with 0, 1, 2 and 3 files", async () => {
+      const user = userEvent.setup();
+      mockDatabase();
+      renderPage();
+      await fill(user);
+
+      expect(screen.getByText("Receipts (optional, up to 3)")).toBeInTheDocument();
+      expect(screen.getByText("Kept in your private storage with this expense. Never sent to Google.")).toBeInTheDocument();
+      for (const [chosen, button] of ["Add a receipt", "Add another receipt", "Add another receipt"].entries()) {
+        expect(screen.getByText(button, { selector: "label" })).toBeInTheDocument();
+        await user.upload(receiptInput(chosen), receipt(`${chosen}.jpg`));
+        expect(screen.getByRole("img", { name: `Receipt ${chosen + 1} to attach to this expense` })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: `Remove receipt ${chosen + 1} for this expense` })).toBeInTheDocument();
+      }
+      expect(screen.queryByText(/^Add (a|another) receipt$/)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Add (a|another) receipt for /)).not.toBeInTheDocument();
+      expect(screen.queryByText(/completion|Photos or receipt|Add (a|another) photo/)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/photo/i)).not.toBeInTheDocument();
+    });
 
     it("offers photo choosing on the form and uploads nothing until Add Expense", async () => {
       const user = userEvent.setup();
@@ -222,7 +245,7 @@ describe("ExpensesPage — adding an expense", () => {
       renderPage();
 
       await fill(user);
-      await user.upload(screen.getByLabelText(/Add a photo/i, { selector: "input" }), receipt());
+      await user.upload(receiptInput(), receipt());
       expect(addPhoto).not.toHaveBeenCalled();
     });
 
@@ -232,9 +255,8 @@ describe("ExpensesPage — adding an expense", () => {
       renderPage();
 
       await fill(user);
-      const input = screen.getByLabelText(/Add a photo/i, { selector: "input" });
-      await user.upload(input, receipt("a.jpg"));
-      await user.upload(input, receipt("b.jpg"));
+      await user.upload(receiptInput(0), receipt("a.jpg"));
+      await user.upload(receiptInput(1), receipt("b.jpg"));
       await user.click(screen.getByRole("button", { name: "Add Expense" }));
 
       await waitFor(() => expect(addPhoto).toHaveBeenCalledTimes(2));
@@ -250,10 +272,10 @@ describe("ExpensesPage — adding an expense", () => {
       renderPage();
 
       await fill(user);
-      await user.upload(screen.getByLabelText(/Add a photo/i, { selector: "input" }), receipt());
+      await user.upload(receiptInput(), receipt());
       await user.click(screen.getByRole("button", { name: "Add Expense" }));
 
-      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 1 photo couldn't be attached. You can add it from the list below.");
+      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 1 receipt couldn't be attached. You can add it from the list below.");
     });
 
     it.each([1, 2, 3])("attaches %i receipt photo(s), one addPhoto call each, to the saved expense", async (count) => {
@@ -264,7 +286,7 @@ describe("ExpensesPage — adding an expense", () => {
 
       await fill(user);
       for (let index = 0; index < count; index += 1) {
-        await user.upload(screen.getByLabelText(/Add a photo/i, { selector: "input" }), receipt(`${index}.jpg`));
+        await user.upload(receiptInput(index), receipt(`${index}.jpg`));
       }
       await user.click(screen.getByRole("button", { name: "Add Expense" }));
 
@@ -280,9 +302,9 @@ describe("ExpensesPage — adding an expense", () => {
 
       await fill(user);
       for (let index = 0; index < 3; index += 1) {
-        await user.upload(screen.getByLabelText(/Add a photo/i, { selector: "input" }), receipt(`${index}.jpg`));
+        await user.upload(receiptInput(index), receipt(`${index}.jpg`));
       }
-      expect(screen.queryByLabelText(/Add a photo/i, { selector: "input" })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Add (a|another) receipt for /, { selector: "input" })).not.toBeInTheDocument();
     });
 
     it("says how many photos failed when only some are saved", async () => {
@@ -293,17 +315,17 @@ describe("ExpensesPage — adding an expense", () => {
 
       await fill(user);
       for (let index = 0; index < 3; index += 1) {
-        await user.upload(screen.getByLabelText(/Add a photo/i, { selector: "input" }), receipt(`${index}.jpg`));
+        await user.upload(receiptInput(index), receipt(`${index}.jpg`));
       }
       await user.click(screen.getByRole("button", { name: "Add Expense" }));
 
-      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 2 photos couldn't be attached. You can add them from the list below.");
+      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 2 receipts couldn't be attached. You can add them from the list below.");
     });
 
     // The failure QA saw before the 3-receipt migration: the database refused receipt rows 2 and 3 (unique
     // violation, 23505). This runs the REAL addPhoto against a mocked database, so it proves the message
     // appears for a genuine refused insert, and that a photo whose row was refused never reaches storage.
-    it("shows the 'Saved, but 2 photos couldn't be attached' message when the database refuses rows 2 and 3", async () => {
+    it("shows the 'Saved, but 2 receipts couldn't be attached' message when the database refuses rows 2 and 3", async () => {
       const user = userEvent.setup();
       const { addPhoto: realAddPhoto } = await vi.importActual("../lib/recordPhotos.js");
       addPhoto.mockImplementation((kind, args) => realAddPhoto(kind, { ...args, encode: async (file) => file }));
@@ -319,11 +341,11 @@ describe("ExpensesPage — adding an expense", () => {
 
       await fill(user);
       for (let index = 0; index < 3; index += 1) {
-        await user.upload(screen.getByLabelText(/Add a photo/i, { selector: "input" }), receipt(`${index}.jpg`));
+        await user.upload(receiptInput(index), receipt(`${index}.jpg`));
       }
       await user.click(screen.getByRole("button", { name: "Add Expense" }));
 
-      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 2 photos couldn't be attached. You can add them from the list below.");
+      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 2 receipts couldn't be attached. You can add them from the list below.");
       expect(insert).toHaveBeenCalledTimes(3);
       expect(upload).toHaveBeenCalledTimes(1);
     });
@@ -473,12 +495,12 @@ describe("ExpensesPage — delete", () => {
 });
 
 describe("ExpensesPage — receipts (Step 3)", () => {
-  it("each expense has a Receipt column with a closed control, so no receipt is fetched until it is opened", async () => {
+  it("each expense has a Receipts column with a closed control, so no receipt is fetched until it is opened", async () => {
     mockDatabase({ expensesByCar: { "car-1": [expense("e1", "2026-10-05", "parking", 5)] } });
     renderPage();
 
-    const toggle = await screen.findByRole("button", { name: "Show receipt for the Parking expense of 5 Oct 2026" });
-    expect(screen.getByRole("columnheader", { name: "Receipt" })).toBeInTheDocument();
+    const toggle = await screen.findByRole("button", { name: "Show receipts for the Parking expense of 5 Oct 2026" });
+    expect(screen.getByRole("columnheader", { name: "Receipts" })).toBeInTheDocument();
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(supabase.from).not.toHaveBeenCalledWith("car_expense_receipts");
     expect(screen.queryByRole("img")).not.toBeInTheDocument();
@@ -670,5 +692,87 @@ describe("ExpensesPage — messages scroll into view on a phone", () => {
     await waitFor(() => expect(scroll).toHaveBeenCalledTimes(1));
 
     expect(scroll.mock.contexts[0]).toHaveAttribute("role", "alert");
+  });
+});
+
+describe("ExpensesPage — double tap guard (PLAN-07)", () => {
+  /**
+   * Fires the same event twice inside one act(), so React cannot re-render (and disable the button) in between.
+   * @param {(target: Element) => void} fire - fireEvent.click or fireEvent.submit.
+   * @param {Element} target - the button or form.
+   * @returns {Promise<void>}
+   */
+  const twice = (fire, target) => act(async () => { fire(target); fire(target); });
+
+  /**
+   * Makes the first car_expenses write of one kind fail and every later one succeed. Call after mockDatabase().
+   * @param {"insert" | "delete"} kind - which write.
+   * @param {{ inserts: object[], deletes: string[][] }} calls - mockDatabase()'s recorded calls.
+   * @returns {void}
+   */
+  function failFirstWrite(kind, calls) {
+    const original = supabase.from.getMockImplementation();
+    const errorFor = (list) => (list.length === 1 ? { code: "XX000", message: "boom" } : null);
+    const writes = {
+      insert: (row) => {
+        calls.inserts.push(row);
+        const error = errorFor(calls.inserts);
+        return { select: () => ({ single: () => Promise.resolve({ data: error ? null : { id: "exp-new" }, error }) }) };
+      },
+      delete: () => ({
+        eq: (column, id) => {
+          calls.deletes.push([column, id]);
+          return Promise.resolve({ error: errorFor(calls.deletes) });
+        },
+      }),
+    };
+    supabase.from.mockImplementation((table) => (table === "car_expenses" ? { ...original(table), [kind]: writes[kind] } : original(table)));
+  }
+
+  it("inserts once for two submits in one tick, and saves again after a validation stop, a failure and a success", async () => {
+    const user = userEvent.setup();
+    const calls = mockDatabase();
+    failFirstWrite("insert", calls);
+    renderPage();
+    const fill = async () => {
+      await user.selectOptions(screen.getByLabelText("Category *"), "parking");
+      await user.type(screen.getByLabelText("Amount *"), "5");
+    };
+    const addButton = await screen.findByRole("button", { name: "Add Expense" });
+
+    await user.click(addButton); // validation stop
+    await fill();
+    await twice(fireEvent.submit, addButton.closest("form")); // the one insert fails
+    expect(calls.inserts).toHaveLength(1);
+
+    await user.click(addButton);
+    await screen.findByText("Parking expense added.");
+    expect(calls.inserts).toHaveLength(2);
+
+    await fill();
+    await user.click(addButton);
+    await waitFor(() => expect(calls.inserts).toHaveLength(3));
+  });
+
+  it("deletes once for two taps on the confirm in one tick, with no error, and releases after a failure and a success", async () => {
+    const user = userEvent.setup();
+    const calls = mockDatabase({ expensesByCar: { "car-1": [expense("e1", "2026-10-05", "parking", 5)] } });
+    failFirstWrite("delete", calls);
+    renderPage();
+    /** Opens the row's delete confirm. @returns {Promise<void>} */
+    const open = async () => user.click(await screen.findByRole("button", { name: "Delete the Parking expense of 5 Oct 2026" }));
+
+    await open();
+    await user.click(screen.getByRole("button", { name: "Delete" })); // fails
+    await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2)); // the open confirm and the error
+
+    await twice(fireEvent.click, screen.getByRole("button", { name: "Delete" }));
+    expect(calls.deletes).toHaveLength(2);
+    expect(await screen.findByRole("status")).toHaveTextContent("Parking expense of 5 Oct 2026 deleted.");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+
+    await open(); // the mocked reload still lists the row
+    await user.click(screen.getByRole("button", { name: "Delete" }));
+    await waitFor(() => expect(calls.deletes).toHaveLength(3));
   });
 });

@@ -1,19 +1,26 @@
-// "Photos or receipt (optional)" on the Mark as done form: the user picks up to `max`
-// photos, sees small previews and can remove any, but NOTHING is uploaded here. The
-// page holds the chosen files and attaches them after the completion itself is saved
-// (lib/recordPhotos.js: row first, then file, resized in the browser). They are kept
-// in the user's private storage and are never sent to Google or anywhere else.
+// The optional picker on the Mark as done form ("Photos or receipt") and the Add Expense
+// form ("Receipts"): the user picks up to `max` photos, sees small previews and can remove
+// any, but NOTHING is uploaded here. The page holds the chosen files and attaches them
+// after the record itself is saved (lib/recordPhotos.js: row first, then file, resized
+// in the browser). They are kept in the user's private storage and are never sent to
+// Google or anywhere else.
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getPhotoFileError } from "../lib/photoReencode.js";
 
 /**
- * @param {{ id: string, label: string, files: File[], max: number, disabled?: boolean,
- *   onChange: (files: File[]) => void }} props
- *   `id` is unique per form; `label` names what the photos are for (accessible names).
+ * Lets the user pick, preview and remove the files to attach once the record is saved.
+ *
+ * @param {{ kind?: "maintenance" | "receipt", id: string, label: string, files: File[], max: number,
+ *   disabled?: boolean, onChange: (files: File[]) => void }} props
+ *   `kind` picks the wording (default "maintenance"); `id` is unique per form;
+ *   `label` names what the files are for (accessible names).
  * @returns {JSX.Element}
  */
-function PendingPhotos({ id, label, files, max, disabled = false, onChange }) {
+function PendingPhotos({ kind = "maintenance", id, label, files, max, disabled = false, onChange }) {
+  const isReceipt = kind === "receipt";
+  const noun = isReceipt ? "receipt" : "photo";
+  const addText = files.length === 0 ? `Add a ${noun}` : `Add another ${noun}`;
   const [error, setError] = useState("");
   const inputRef = useRef(null);
 
@@ -42,18 +49,18 @@ function PendingPhotos({ id, label, files, max, disabled = false, onChange }) {
   return (
     <div className="pending-photos">
       <p className="pending-photos__label" id={`${id}-label`}>
-        Photos or receipt (optional, up to {max})
+        {isReceipt ? "Receipts" : "Photos or receipt"} (optional, up to {max})
       </p>
       {files.length > 0 && (
         <ul className="attached-photos__list" aria-labelledby={`${id}-label`}>
           {files.map((file, index) => (
             <li key={`${file.name}-${file.size}-${file.lastModified}-${index}`} className="attached-photos__item">
-              {urls[index] && <img className="attached-photos__img" src={urls[index]} alt={`Photo ${index + 1} to attach to ${label}`} />}
+              {urls[index] && <img className="attached-photos__img" src={urls[index]} alt={`${isReceipt ? "Receipt" : "Photo"} ${index + 1} to attach to ${label}`} />}
               <button
                 type="button"
                 className="maintenance-link-btn maintenance-link-btn--danger"
                 disabled={disabled}
-                aria-label={`Remove photo ${index + 1} for ${label}`}
+                aria-label={`Remove ${noun} ${index + 1} for ${label}`}
                 onClick={() => handleRemove(index)}
               >
                 Remove
@@ -65,7 +72,7 @@ function PendingPhotos({ id, label, files, max, disabled = false, onChange }) {
       {files.length < max && (
         <>
           <label className="maintenance-link-btn attached-photos__add" htmlFor={id}>
-            {files.length === 0 ? "Add a photo" : "Add another photo"}
+            {addText}
           </label>
           <input
             id={id}
@@ -74,12 +81,12 @@ function PendingPhotos({ id, label, files, max, disabled = false, onChange }) {
             type="file"
             accept="image/*"
             disabled={disabled}
-            aria-label={`Add a photo for ${label}`}
+            aria-label={`${isReceipt ? addText : "Add a photo"} for ${label}`}
             onChange={handleFile}
           />
         </>
       )}
-      <p className="form-hint">Kept in your private storage with this completion. Never sent to Google.</p>
+      <p className="form-hint">Kept in your private storage with this {isReceipt ? "expense" : "completion"}. Never sent to Google.</p>
       {error && (
         <p role="alert" className="auth-form__error">
           {error}
