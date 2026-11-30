@@ -46,10 +46,8 @@ function RecordPhotos({ kind, parentId, userId, label }) {
         if (!cancelled) setPhotos(rows);
       })
       .catch(() => {
-        if (!cancelled) {
-          setPhotos([]);
-          setError("Could not load the photos. Please try again.");
-        }
+        // `photos` stays null: a failed load is not an empty record, and reopening loads again.
+        if (!cancelled) setError("Could not load the photos. Please try again.");
       });
     return () => {
       cancelled = true;
@@ -115,14 +113,17 @@ function RecordPhotos({ kind, parentId, userId, label }) {
         className="maintenance-link-btn"
         aria-expanded={open}
         aria-label={`${open ? "Hide" : "Show"} ${noun.toLowerCase()} for ${label}`}
-        onClick={() => setOpen((previous) => !previous)}
+        onClick={() => {
+          if (photos === null) setError("");
+          setOpen((previous) => !previous);
+        }}
       >
         {open ? `Hide ${noun.toLowerCase()}` : noun}
       </button>
       {open && (
         <div className="attached-photos__panel">
           {photos === null ? (
-            <p className="form-hint">Loading...</p>
+            !error && <p className="form-hint">Loading...</p>
           ) : (
             <>
               {count === 0 && <p className="form-hint">{isReceipt ? "No receipt attached." : "No photos yet."}</p>}

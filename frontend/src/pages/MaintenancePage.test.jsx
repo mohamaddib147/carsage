@@ -803,6 +803,23 @@ describe("MaintenancePage — photos or a receipt on Mark as done", () => {
     expect(addPhoto).not.toHaveBeenCalled();
   });
 
+  it("keeps the maintenance wording word for word, before and after picking photos", async () => {
+    const user = userEvent.setup();
+    mockDatabase(ONE_ITEM);
+    renderPage();
+    await openMarkAsDone(user);
+
+    for (const [chosen, button] of ["Add a photo", "Add another photo", "Add another photo"].entries()) {
+      expect(screen.getByText("Photos or receipt (optional, up to 3)")).toBeInTheDocument();
+      expect(screen.getByText("Kept in your private storage with this completion. Never sent to Google.")).toBeInTheDocument();
+      expect(screen.getByText(button, { selector: "label" })).toBeInTheDocument();
+      await user.upload(addInput(), photo(`${chosen}.jpg`));
+      expect(screen.getByRole("img", { name: `Photo ${chosen + 1} to attach to Oil change` })).toBeInTheDocument();
+      expect(screen.getByRole("button", { name: `Remove photo ${chosen + 1} for Oil change` })).toBeInTheDocument();
+    }
+    expect(screen.queryByText(/^Add (a|another) photo$/)).not.toBeInTheDocument();
+  });
+
   it("nothing is uploaded when a photo is picked; photos attach only AFTER the completion is saved, to its new id", async () => {
     const user = userEvent.setup();
     const calls = mockDatabase(ONE_ITEM);

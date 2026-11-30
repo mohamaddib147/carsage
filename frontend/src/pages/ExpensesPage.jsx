@@ -463,6 +463,7 @@ function ExpensesPage() {
           </div>
 
           <PendingPhotos
+            kind="receipt"
             id="expense-photos"
             label="this expense"
             files={pendingPhotos}

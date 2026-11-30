@@ -50,6 +50,29 @@ describe("RecordPhotos", () => {
     expect(listPhotos).toHaveBeenCalledWith("maintenance", "rec-1");
   });
 
+  it.each([
+    ["maintenance", "photos", "No photos yet.", "Add a photo"],
+    ["receipt", "receipts", "No receipt attached.", "Attach a receipt"],
+  ])("a failed %s load shows only the error; reopening loads again", async (kind, noun, empty, attach) => {
+    const user = userEvent.setup();
+    listPhotos.mockRejectedValueOnce(new Error("relation does not exist")).mockResolvedValue([]);
+    renderPhotos(kind);
+
+    await user.click(screen.getByRole("button", { name: `Show ${noun} for ${LABEL}` }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the photos. Please try again.");
+    expect(screen.queryByText(empty)).not.toBeInTheDocument();
+    expect(screen.queryByText(attach)).not.toBeInTheDocument();
+    expect(screen.queryByLabelText(`${attach} for ${LABEL}`)).not.toBeInTheDocument();
+    expect(screen.queryByText("Loading...")).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: `Hide ${noun} for ${LABEL}` }));
+    await user.click(screen.getByRole("button", { name: `Show ${noun} for ${LABEL}` }));
+    expect(await screen.findByText(empty)).toBeInTheDocument();
+    expect(screen.getByLabelText(`${attach} for ${LABEL}`)).toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(listPhotos).toHaveBeenCalledTimes(2);
+  });
+
   it("shows a 'Photo missing' placeholder when the file is gone (no signed URL) or fails to load", async () => {
     const user = userEvent.setup();
     listPhotos.mockResolvedValue([{ id: "p1", storage_path: "gone.jpg", slot: 1 }]);
