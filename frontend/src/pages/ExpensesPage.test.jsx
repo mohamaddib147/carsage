@@ -211,10 +211,33 @@ describe("ExpensesPage — adding an expense", () => {
     });
 
     const receipt = (name = "r.jpg") => new File([new Uint8Array(10)], name, { type: "image/jpeg" });
+    /** The file input when `chosen` receipts are already picked. @param {number} chosen @returns {HTMLElement} */
+    const receiptInput = (chosen = 0) =>
+      screen.getByLabelText(`${chosen === 0 ? "Add a receipt" : "Add another receipt"} for this expense`, { selector: "input" });
     const fill = async (user) => {
       await user.selectOptions(await screen.findByLabelText("Category *"), "parking");
       await user.type(screen.getByLabelText("Amount *"), "5");
     };
+
+    it("words the picker for receipts and this expense with 0, 1, 2 and 3 files", async () => {
+      const user = userEvent.setup();
+      mockDatabase();
+      renderPage();
+      await fill(user);
+
+      expect(screen.getByText("Receipts (optional, up to 3)")).toBeInTheDocument();
+      expect(screen.getByText("Kept in your private storage with this expense. Never sent to Google.")).toBeInTheDocument();
+      for (const [chosen, button] of ["Add a receipt", "Add another receipt", "Add another receipt"].entries()) {
+        expect(screen.getByText(button, { selector: "label" })).toBeInTheDocument();
+        await user.upload(receiptInput(chosen), receipt(`${chosen}.jpg`));
+        expect(screen.getByRole("img", { name: `Receipt ${chosen + 1} to attach to this expense` })).toBeInTheDocument();
+        expect(screen.getByRole("button", { name: `Remove receipt ${chosen + 1} for this expense` })).toBeInTheDocument();
+      }
+      expect(screen.queryByText(/^Add (a|another) receipt$/)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Add (a|another) receipt for /)).not.toBeInTheDocument();
+      expect(screen.queryByText(/completion|Photos or receipt|Add (a|another) photo/)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/photo/i)).not.toBeInTheDocument();
+    });
 
     it("offers photo choosing on the form and uploads nothing until Add Expense", async () => {
       const user = userEvent.setup();
@@ -222,7 +245,7 @@ describe("ExpensesPage — adding an expense", () => {
       renderPage();
 
       await fill(user);
-      await user.upload(screen.getByLabelText(/Add a photo/i, { selector: "input" }), receipt());
+      await user.upload(receiptInput(), receipt());
       expect(addPhoto).not.toHaveBeenCalled();
     });
 
@@ -232,9 +255,8 @@ describe("ExpensesPage — adding an expense", () => {
       renderPage();
 
       await fill(user);
-      const input = screen.getByLabelText(/Add a photo/i, { selector: "input" });
-      await user.upload(input, receipt("a.jpg"));
-      await user.upload(input, receipt("b.jpg"));
+      await user.upload(receiptInput(0), receipt("a.jpg"));
+      await user.upload(receiptInput(1), receipt("b.jpg"));
       await user.click(screen.getByRole("button", { name: "Add Expense" }));
 
       await waitFor(() => expect(addPhoto).toHaveBeenCalledTimes(2));
@@ -250,10 +272,10 @@ describe("ExpensesPage — adding an expense", () => {
       renderPage();
 
       await fill(user);
-      await user.upload(screen.getByLabelText(/Add a photo/i, { selector: "input" }), receipt());
+      await user.upload(receiptInput(), receipt());
       await user.click(screen.getByRole("button", { name: "Add Expense" }));
 
-      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 1 photo couldn't be attached. You can add it from the list below.");
+      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 1 receipt couldn't be attached. You can add it from the list below.");
     });
 
     it.each([1, 2, 3])("attaches %i receipt photo(s), one addPhoto call each, to the saved expense", async (count) => {
@@ -264,7 +286,7 @@ describe("ExpensesPage — adding an expense", () => {
 
       await fill(user);
       for (let index = 0; index < count; index += 1) {
-        await user.upload(screen.getByLabelText(/Add a photo/i, { selector: "input" }), receipt(`${index}.jpg`));
+        await user.upload(receiptInput(index), receipt(`${index}.jpg`));
       }
       await user.click(screen.getByRole("button", { name: "Add Expense" }));
 
@@ -280,9 +302,9 @@ describe("ExpensesPage — adding an expense", () => {
 
       await fill(user);
       for (let index = 0; index < 3; index += 1) {
-        await user.upload(screen.getByLabelText(/Add a photo/i, { selector: "input" }), receipt(`${index}.jpg`));
+        await user.upload(receiptInput(index), receipt(`${index}.jpg`));
       }
-      expect(screen.queryByLabelText(/Add a photo/i, { selector: "input" })).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Add (a|another) receipt for /, { selector: "input" })).not.toBeInTheDocument();
     });
 
     it("says how many photos failed when only some are saved", async () => {
@@ -293,17 +315,17 @@ describe("ExpensesPage — adding an expense", () => {
 
       await fill(user);
       for (let index = 0; index < 3; index += 1) {
-        await user.upload(screen.getByLabelText(/Add a photo/i, { selector: "input" }), receipt(`${index}.jpg`));
+        await user.upload(receiptInput(index), receipt(`${index}.jpg`));
       }
       await user.click(screen.getByRole("button", { name: "Add Expense" }));
 
-      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 2 photos couldn't be attached. You can add them from the list below.");
+      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 2 receipts couldn't be attached. You can add them from the list below.");
     });
 
     // The failure QA saw before the 3-receipt migration: the database refused receipt rows 2 and 3 (unique
     // violation, 23505). This runs the REAL addPhoto against a mocked database, so it proves the message
     // appears for a genuine refused insert, and that a photo whose row was refused never reaches storage.
-    it("shows the 'Saved, but 2 photos couldn't be attached' message when the database refuses rows 2 and 3", async () => {
+    it("shows the 'Saved, but 2 receipts couldn't be attached' message when the database refuses rows 2 and 3", async () => {
       const user = userEvent.setup();
       const { addPhoto: realAddPhoto } = await vi.importActual("../lib/recordPhotos.js");
       addPhoto.mockImplementation((kind, args) => realAddPhoto(kind, { ...args, encode: async (file) => file }));
@@ -319,11 +341,11 @@ describe("ExpensesPage — adding an expense", () => {
 
       await fill(user);
       for (let index = 0; index < 3; index += 1) {
-        await user.upload(screen.getByLabelText(/Add a photo/i, { selector: "input" }), receipt(`${index}.jpg`));
+        await user.upload(receiptInput(index), receipt(`${index}.jpg`));
       }
       await user.click(screen.getByRole("button", { name: "Add Expense" }));
 
-      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 2 photos couldn't be attached. You can add them from the list below.");
+      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 2 receipts couldn't be attached. You can add them from the list below.");
       expect(insert).toHaveBeenCalledTimes(3);
       expect(upload).toHaveBeenCalledTimes(1);
     });
