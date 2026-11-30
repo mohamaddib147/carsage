@@ -210,7 +210,7 @@ describe("CarOnboardingPage", () => {
       return insert;
     }
 
-    it.each(["<script>alert(1)</script>", "1HGCM82633A00435I", "SHORTVIN", "1HGCM82633A0043521"])("refuses %j without saving", async (vin) => {
+    it.each(["<script>alert(1)</script>", "1HGCM82633A00435I", "SHORTVIN"])("refuses %j without saving", async (vin) => {
       const user = userEvent.setup();
       const insert = mockInsert();
       renderPage();
@@ -239,6 +239,163 @@ describe("CarOnboardingPage", () => {
 
       await user.type(screen.getByLabelText("VIN"), "1HGCM82633A004352EXTRA");
       expect(screen.getByLabelText("VIN")).toHaveValue("1HGCM82633A004352");
+    });
+
+    it("does not count typed spaces", async () => {
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.type(screen.getByLabelText("VIN"), " 1HGCM 82633A 004352 ");
+
+      expect(screen.getByLabelText("VIN")).toHaveValue("1HGCM82633A004352");
+    });
+
+    it("leaves the caret in place when a space is typed in the middle", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const input = screen.getByLabelText("VIN");
+      await user.type(input, "1HGCM633A004352");
+
+      await user.type(input, " 82", { initialSelectionStart: 5, initialSelectionEnd: 5 });
+
+      expect(input).toHaveValue("1HGCM82633A004352");
+      expect(input.selectionStart).toBe(7);
+    });
+
+    it.each([
+      ["a leading space", " 1HGCM82633A004352", "1HGCM82633A004352"],
+      ["a trailing space", "1HGCM82633A004352 ", "1HGCM82633A004352"],
+      ["spaces, a tab and a line break inside", " 1HG CM826\t33A\n004 352 ", "1HGCM82633A004352"],
+      ["20 characters", "1HGCM82633A004352XYZ", "1HGCM82633A004352"],
+      ["lower case", " 1hgcm 82633a004352", "1hgcm82633a004352"],
+    ])("cleans a paste with %s and saves it", async (_label, pasted, shown) => {
+      const user = userEvent.setup();
+      const insert = mockInsert();
+      renderPage();
+      await fillRequiredFields(user);
+
+      await user.click(screen.getByLabelText("VIN"));
+      await user.paste(pasted);
+      expect(screen.getByLabelText("VIN")).toHaveValue(shown);
+
+      await user.click(screen.getByRole("button", { name: "Add Car" }));
+      await waitFor(() => expect(insert).toHaveBeenCalledWith(expect.objectContaining({ vin: "1HGCM82633A004352" })));
+    });
+
+    it("clears the VIN error when a VIN is pasted over a bad one, and a blank paste adds nothing", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const input = screen.getByLabelText("VIN");
+      await user.type(input, "SHORT");
+      await user.click(screen.getByRole("button", { name: "Add Car" }));
+      expect(input).toHaveAttribute("aria-invalid", "true");
+
+      await user.tripleClick(input); // selects the bad value, so the paste replaces it
+      await user.paste("1HGCM82633A004352");
+      expect(input).toHaveValue("1HGCM82633A004352");
+      expect(input).not.toHaveAttribute("aria-invalid", "true");
+
+      await user.paste("   ");
+      expect(input).toHaveValue("1HGCM82633A004352");
+    });
+
+    it("completes a VIN when the last 6 characters are pasted after 11 typed ones", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const input = screen.getByLabelText("VIN");
+      await user.type(input, "1HGCM82633A");
+
+      await user.paste("004352");
+
+      expect(input).toHaveValue("1HGCM82633A004352");
+    });
+
+    it("leaves the caret after text pasted in the middle", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const input = screen.getByLabelText("VIN");
+      await user.type(input, "1HGCM3A004352");
+      input.setSelectionRange(5, 5);
+
+      await user.paste(" 8263 ");
+
+      expect(input).toHaveValue("1HGCM82633A004352");
+      expect(input.selectionStart).toBe(9);
+    });
+
+    // jsdom performs no real drop or keyboard suggestion, so these fire the events a browser fires once it has changed the
+    // value. A value set this way ignores maxLength, hence the check that the browser has no limit of its own to apply.
+    it.each([
+      ["dropped text", "insertFromDrop"],
+      ["a keyboard suggestion", "insertReplacementText"],
+    ])("cleans %s, which arrives as one input event", (_label, inputType) => {
+      renderPage();
+      const input = screen.getByLabelText("VIN");
+      expect(input).not.toHaveAttribute("maxlength");
+
+      if (inputType === "insertFromDrop") fireEvent.drop(input);
+      fireEvent.input(input, { target: { value: " 1HGCM 82633A 004352XYZ" }, inputType });
+
+      expect(input).toHaveValue("1HGCM82633A004352");
+    });
+
+    const FULL_VIN = "1HGCM82633A004352";
+
+    it.each([
+      ["a typed character", (user, input) => user.type(input, "X", { initialSelectionStart: 5, initialSelectionEnd: 5 }), 5, 5],
+      ["pasted text", (user, input) => { input.setSelectionRange(5, 5); return user.paste("ABC"); }, 5, 5],
+      ["two characters over one selected one", (user, input) => { input.setSelectionRange(5, 6); return user.paste("AB"); }, 6, 6],
+    ])("refuses %s that would push a full VIN past 17, keeping the VIN and the caret", async (_label, add, start, end) => {
+      const user = userEvent.setup();
+      renderPage();
+      const input = screen.getByLabelText("VIN");
+      await user.type(input, FULL_VIN);
+
+      await add(user, input);
+
+      expect(input).toHaveValue(FULL_VIN);
+      expect(input.selectionStart).toBe(start);
+      expect(input.selectionEnd).toBe(end);
+    });
+
+    it("replaces a full VIN when it is selected and a VIN with spaces is pasted", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const input = screen.getByLabelText("VIN");
+      await user.type(input, FULL_VIN);
+
+      await user.tripleClick(input);
+      await user.paste(" JH4 KA8260 MC000000 ");
+
+      expect(input).toHaveValue("JH4KA8260MC000000");
+    });
+
+    // Refused although it was all selected: the change handler sees only the old value and the result, not the selection.
+    it("refuses a 20-character paste over a selected full VIN", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const input = screen.getByLabelText("VIN");
+      await user.type(input, FULL_VIN);
+
+      await user.tripleClick(input);
+      await user.paste("JH4KA8260MC000000XYZ");
+
+      expect(input).toHaveValue(FULL_VIN);
+    });
+
+    it("leaves the field alone during normal typing", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const input = screen.getByLabelText("VIN");
+      await user.click(input);
+      const write = vi.spyOn(input, "setSelectionRange"); // cleanVinInput calls it only when it rewrites the field
+
+      await user.type(input, "1HGCM82633A004352");
+      expect(input).toHaveValue("1HGCM82633A004352");
+      expect(write).not.toHaveBeenCalled();
+
+      await user.type(input, "X"); // control: a refused character is a rewrite, and the spy sees it
+      expect(write).toHaveBeenCalled();
     });
 
     it("keeps the VIN optional", async () => {
@@ -572,7 +729,6 @@ describe("CarOnboardingPage — input limits (CAR-23)", () => {
     ["License Plate", 20],
     ["Drivetrain", 60],
     ["Transmission", 60],
-    ["VIN", 17],
   ];
 
   it.each(TEXT_LIMITS)("caps the %s field at %i characters", (label, max) => {
@@ -584,7 +740,6 @@ describe("CarOnboardingPage — input limits (CAR-23)", () => {
   it.each([
     ["Make *", 61, "Make must be 60 characters or fewer."],
     ["Model *", 61, "Model must be 60 characters or fewer."],
-    ["VIN", 33, "VIN must be 32 characters or fewer."],
     ["License Plate", 21, "License plate must be 20 characters or fewer."],
   ])(
     "still refuses an oversized %s if the input cap is bypassed, without saving",

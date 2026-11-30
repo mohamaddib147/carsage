@@ -102,7 +102,7 @@ export function getFuelPriceError(value) {
 /** A VIN: exactly 17 letters and digits, never I, O or Q (they are left out of real VINs so they cannot be mistaken for 1 and 0). */
 export const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/i;
 
-/** The length of a VIN; the car forms' VIN input stops at this (the database allows up to 32, LIMITS.VIN). */
+/** The length of a VIN; the car forms cut the VIN field to this (the database allows up to 32, LIMITS.VIN). */
 export const VIN_LENGTH = 17;
 
 /**
@@ -116,6 +116,36 @@ export function getVinError(value) {
   const vin = (value ?? "").trim();
   if (vin === "" || VIN_PATTERN.test(vin)) return "";
   return "VIN must be 17 letters and digits, with no I, O or Q, or left empty.";
+}
+
+/**
+ * Cleans a VIN input after any change (typing, paste, drop, keyboard suggestion, autofill): removes whitespace. A result
+ * over VIN_LENGTH is refused if the field already held VIN_LENGTH characters, because cutting it would silently push
+ * characters off the end and could leave a different VIN that still passes getVinError; otherwise it is cut. The input
+ * has no maxLength, which the browser would apply before the whitespace is removed. The field and caret are written only
+ * when the result differs from what is in the field, so ordinary typing (and a phone keyboard) is left alone.
+ * @param {HTMLInputElement} input
+ * @param {string} previous the field's value before this change.
+ * @returns {string} the field's new value: the cleaned one, or `previous` when the change is refused.
+ */
+export function cleanVinInput(input, previous) {
+  const { value, selectionStart, selectionEnd } = input;
+  let vin = value.replace(/\s/g, "");
+  let caret;
+  if (vin.length > VIN_LENGTH && previous.length === VIN_LENGTH) {
+    vin = previous;
+    // Back by what the change added: where the caret (or the end of the replaced selection) was before it.
+    caret = Math.max(0, selectionEnd - (value.length - previous.length));
+  } else {
+    vin = vin.slice(0, VIN_LENGTH);
+    caret = value.slice(0, selectionStart).replace(/\s/g, "").length;
+  }
+  if (vin !== value) {
+    // setSelectionRange clamps a position past the end, so a caret in the cut-off part lands at the end.
+    input.value = vin;
+    input.setSelectionRange(caret, caret);
+  }
+  return vin;
 }
 
 /**
