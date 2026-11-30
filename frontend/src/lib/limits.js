@@ -119,19 +119,29 @@ export function getVinError(value) {
 }
 
 /**
- * Cleans a VIN input after any change (typing, paste, drop, keyboard suggestion, autofill): removes whitespace, then
- * cuts to VIN_LENGTH. The input has no maxLength, because the browser would apply it first and a space would push the
- * last real character off. When the value changes, the field and caret are set here: letting React rewrite the value
- * would jump the caret to the end.
+ * Cleans a VIN input after any change (typing, paste, drop, keyboard suggestion, autofill): removes whitespace. A result
+ * over VIN_LENGTH is refused if the field already held VIN_LENGTH characters, because cutting it would silently push
+ * characters off the end and could leave a different VIN that still passes getVinError; otherwise it is cut. The input
+ * has no maxLength, which the browser would apply before the whitespace is removed. The field and caret are written only
+ * when the result differs from what is in the field, so ordinary typing (and a phone keyboard) is left alone.
  * @param {HTMLInputElement} input
- * @returns {string} the field's cleaned value.
+ * @param {string} previous the field's value before this change.
+ * @returns {string} the field's new value: the cleaned one, or `previous` when the change is refused.
  */
-export function cleanVinInput(input) {
-  const { value, selectionStart } = input;
-  const vin = value.replace(/\s/g, "").slice(0, VIN_LENGTH);
+export function cleanVinInput(input, previous) {
+  const { value, selectionStart, selectionEnd } = input;
+  let vin = value.replace(/\s/g, "");
+  let caret;
+  if (vin.length > VIN_LENGTH && previous.length === VIN_LENGTH) {
+    vin = previous;
+    // Back by what the change added: where the caret (or the end of the replaced selection) was before it.
+    caret = Math.max(0, selectionEnd - (value.length - previous.length));
+  } else {
+    vin = vin.slice(0, VIN_LENGTH);
+    caret = value.slice(0, selectionStart).replace(/\s/g, "").length;
+  }
   if (vin !== value) {
     // setSelectionRange clamps a position past the end, so a caret in the cut-off part lands at the end.
-    const caret = value.slice(0, selectionStart).replace(/\s/g, "").length;
     input.value = vin;
     input.setSelectionRange(caret, caret);
   }

@@ -1052,6 +1052,7 @@ describe("CarProfilePage — VIN on edit (QA fix: a <script> string was stored a
     renderAt("/cars/mine");
 
     await user.click(await screen.findByRole("button", { name: "Edit" }));
+    await user.clear(screen.getByLabelText("VIN")); // a full field would refuse a longer value before the format rule
     fireEvent.change(screen.getByLabelText("VIN"), { target: { value: vin } });
     await user.click(screen.getByRole("button", { name: "Save" }));
 
@@ -1135,7 +1136,6 @@ describe("CarProfilePage — VIN on edit (QA fix: a <script> string was stored a
     ["a leading space", " JH4KA8260MC000000", "JH4KA8260MC000000"],
     ["a trailing space", "JH4KA8260MC000000 ", "JH4KA8260MC000000"],
     ["spaces, a tab and a line break inside", " JH4 KA826\t0MC\n000 000 ", "JH4KA8260MC000000"],
-    ["20 characters", "JH4KA8260MC000000XYZ", "JH4KA8260MC000000"],
     ["lower case", " jh4ka 8260mc000000", "jh4ka8260mc000000"],
   ])("replaces the selected saved VIN with a paste with %s, and saves it", async (_label, pasted, shown) => {
     const user = userEvent.setup();
@@ -1202,6 +1202,85 @@ describe("CarProfilePage — VIN on edit (QA fix: a <script> string was stored a
     fireEvent.input(input, { target: { value: " 1HGCM 82633A 004352XYZ" }, inputType });
 
     expect(input).toHaveValue("1HGCM82633A004352");
+  });
+
+  const FULL_VIN = "1HGCM82633A004352";
+
+  it.each([
+    ["a typed character", (user, input) => user.type(input, "X", { initialSelectionStart: 5, initialSelectionEnd: 5 }), 5, 5],
+    ["pasted text", (user, input) => { input.setSelectionRange(5, 5); return user.paste("ABC"); }, 5, 5],
+    ["two characters over one selected one", (user, input) => { input.setSelectionRange(5, 6); return user.paste("AB"); }, 6, 6],
+  ])("refuses %s that would push a full VIN past 17, keeping the VIN and the caret", async (_label, add, start, end) => {
+    const user = userEvent.setup();
+    mockCarsTable({ selectResult: { data: SAMPLE_CAR, error: null } });
+    renderAt("/cars/mine");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const input = screen.getByLabelText("VIN"); // holds FULL_VIN, the saved one
+    await user.click(input);
+
+    await add(user, input);
+
+    expect(input).toHaveValue(FULL_VIN);
+    expect(input.selectionStart).toBe(start);
+    expect(input.selectionEnd).toBe(end);
+  });
+
+  it("replaces a full VIN when it is selected and a VIN with spaces is pasted", async () => {
+    const user = userEvent.setup();
+    mockCarsTable({ selectResult: { data: SAMPLE_CAR, error: null } });
+    renderAt("/cars/mine");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const input = screen.getByLabelText("VIN"); // holds FULL_VIN, the saved one
+    await user.click(input);
+
+    await user.tripleClick(input);
+    await user.paste(" JH4 KA8260 MC000000 ");
+
+    expect(input).toHaveValue("JH4KA8260MC000000");
+  });
+
+  // Refused although it was all selected: the change handler sees only the old value and the result, not the selection.
+  it("refuses a 20-character paste over a selected full VIN", async () => {
+    const user = userEvent.setup();
+    mockCarsTable({ selectResult: { data: SAMPLE_CAR, error: null } });
+    renderAt("/cars/mine");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const input = screen.getByLabelText("VIN"); // holds FULL_VIN, the saved one
+    await user.click(input);
+
+    await user.tripleClick(input);
+    await user.paste("JH4KA8260MC000000XYZ");
+
+    expect(input).toHaveValue(FULL_VIN);
+  });
+
+  it("cuts a 20-character paste into an empty field to 17", async () => {
+    const user = userEvent.setup();
+    mockCarsTable({ selectResult: { data: SAMPLE_CAR, error: null } });
+    renderAt("/cars/mine");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    await user.clear(screen.getByLabelText("VIN"));
+
+    await user.paste("JH4KA8260MC000000XYZ");
+
+    expect(screen.getByLabelText("VIN")).toHaveValue("JH4KA8260MC000000");
+  });
+
+  it("leaves the field alone during normal typing", async () => {
+    const user = userEvent.setup();
+    mockCarsTable({ selectResult: { data: SAMPLE_CAR, error: null } });
+    renderAt("/cars/mine");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const input = screen.getByLabelText("VIN");
+    await user.clear(input);
+    const write = vi.spyOn(input, "setSelectionRange"); // cleanVinInput calls it only when it rewrites the field
+
+    await user.type(input, "1HGCM82633A004352");
+    expect(input).toHaveValue("1HGCM82633A004352");
+    expect(write).not.toHaveBeenCalled();
+
+    await user.type(input, "X"); // control: a refused character is a rewrite, and the spy sees it
+    expect(write).toHaveBeenCalled();
   });
 
   it("lets the VIN be cleared, because it is optional", async () => {

@@ -465,13 +465,13 @@ function CarProfilePage() {
   }
 
   /**
-   * Change handler for one form field; a VIN loses whitespace and is cut to 17 on the way in.
+   * Change handler for one form field; a VIN is cleaned on the way in (cleanVinInput).
    * @param {keyof typeof FIELD_LABELS} field
    * @returns {(event: import('react').SyntheticEvent<HTMLInputElement | HTMLSelectElement>) => void}
    */
   function handleChange(field) {
     return (event) => {
-      const value = field === "vin" ? cleanVinInput(event.target) : event.target.value;
+      const value = field === "vin" ? cleanVinInput(event.target, form.vin) : event.target.value;
       setForm((previous) => ({ ...previous, [field]: value }));
     };
   }
