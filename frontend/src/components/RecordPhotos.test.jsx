@@ -51,15 +51,15 @@ describe("RecordPhotos", () => {
   });
 
   it.each([
-    ["maintenance", "photos", "No photos yet.", "Add a photo"],
-    ["receipt", "receipts", "No receipt attached.", "Attach a receipt"],
-  ])("a failed %s load shows only the error; reopening loads again", async (kind, noun, empty, attach) => {
+    ["maintenance", "photos", "No photos yet.", "Add a photo", "Could not load the photos. Close and reopen to try again."],
+    ["receipt", "receipts", "No receipt attached.", "Attach a receipt", "Could not load the receipts. Close and reopen to try again."],
+  ])("a failed %s load shows only the error; reopening loads again", async (kind, noun, empty, attach, message) => {
     const user = userEvent.setup();
     listPhotos.mockRejectedValueOnce(new Error("relation does not exist")).mockResolvedValue([]);
     renderPhotos(kind);
 
     await user.click(screen.getByRole("button", { name: `Show ${noun} for ${LABEL}` }));
-    expect(await screen.findByRole("alert")).toHaveTextContent("Could not load the photos. Please try again.");
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
     expect(screen.queryByText(empty)).not.toBeInTheDocument();
     expect(screen.queryByText(attach)).not.toBeInTheDocument();
     expect(screen.queryByLabelText(`${attach} for ${LABEL}`)).not.toBeInTheDocument();

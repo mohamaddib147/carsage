@@ -302,7 +302,7 @@ function ExpensesPage() {
       setNotice(
         failed === 0
           ? `${categoryLabel(category)} expense added.`
-          : `Saved, but ${failed === 1 ? "1 photo couldn't be attached. You can add it from the list below." : `${failed} photos couldn't be attached. You can add them from the list below.`}`,
+          : `Saved, but ${failed === 1 ? "1 receipt couldn't be attached. You can add it from the list below." : `${failed} receipts couldn't be attached. You can add them from the list below.`}`,
       );
     } finally {
       addingRef.current = false;

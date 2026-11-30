@@ -47,7 +47,7 @@ function RecordPhotos({ kind, parentId, userId, label }) {
       })
       .catch(() => {
         // `photos` stays null: a failed load is not an empty record, and reopening loads again.
-        if (!cancelled) setError("Could not load the photos. Please try again.");
+        if (!cancelled) setError(`Could not load the ${kind === "receipt" ? "receipts" : "photos"}. Close and reopen to try again.`);
       });
     return () => {
       cancelled = true;

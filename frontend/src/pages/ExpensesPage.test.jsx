@@ -275,7 +275,7 @@ describe("ExpensesPage — adding an expense", () => {
       await user.upload(receiptInput(), receipt());
       await user.click(screen.getByRole("button", { name: "Add Expense" }));
 
-      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 1 photo couldn't be attached. You can add it from the list below.");
+      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 1 receipt couldn't be attached. You can add it from the list below.");
     });
 
     it.each([1, 2, 3])("attaches %i receipt photo(s), one addPhoto call each, to the saved expense", async (count) => {
@@ -319,13 +319,13 @@ describe("ExpensesPage — adding an expense", () => {
       }
       await user.click(screen.getByRole("button", { name: "Add Expense" }));
 
-      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 2 photos couldn't be attached. You can add them from the list below.");
+      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 2 receipts couldn't be attached. You can add them from the list below.");
     });
 
     // The failure QA saw before the 3-receipt migration: the database refused receipt rows 2 and 3 (unique
     // violation, 23505). This runs the REAL addPhoto against a mocked database, so it proves the message
     // appears for a genuine refused insert, and that a photo whose row was refused never reaches storage.
-    it("shows the 'Saved, but 2 photos couldn't be attached' message when the database refuses rows 2 and 3", async () => {
+    it("shows the 'Saved, but 2 receipts couldn't be attached' message when the database refuses rows 2 and 3", async () => {
       const user = userEvent.setup();
       const { addPhoto: realAddPhoto } = await vi.importActual("../lib/recordPhotos.js");
       addPhoto.mockImplementation((kind, args) => realAddPhoto(kind, { ...args, encode: async (file) => file }));
@@ -345,7 +345,7 @@ describe("ExpensesPage — adding an expense", () => {
       }
       await user.click(screen.getByRole("button", { name: "Add Expense" }));
 
-      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 2 photos couldn't be attached. You can add them from the list below.");
+      expect(await screen.findByRole("status")).toHaveTextContent("Saved, but 2 receipts couldn't be attached. You can add them from the list below.");
       expect(insert).toHaveBeenCalledTimes(3);
       expect(upload).toHaveBeenCalledTimes(1);
     });
