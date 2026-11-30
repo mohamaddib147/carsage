@@ -119,6 +119,38 @@ export function getVinError(value) {
 }
 
 /**
+ * Removes whitespace from a VIN input as it is typed, so spaces never count. When something is removed, the field and
+ * caret are set here: letting React rewrite the value would jump the caret to the end.
+ * @param {HTMLInputElement} input
+ * @returns {string} the field's value without whitespace.
+ */
+export function stripVinSpaces(input) {
+  const { value, selectionStart } = input;
+  const vin = value.replace(/\s/g, "");
+  if (vin !== value) {
+    const caret = value.slice(0, selectionStart).replace(/\s/g, "").length;
+    input.value = vin;
+    input.setSelectionRange(caret, caret);
+  }
+  return vin;
+}
+
+/**
+ * Paste into a VIN input: puts the clipboard text in the field without whitespace, cut to VIN_LENGTH. The browser's own
+ * paste applies maxLength first, so a leading space would push the last real character off. Replaces the whole value.
+ * @param {import('react').ClipboardEvent<HTMLInputElement>} event
+ * @returns {boolean} true when the field was set (the caller then updates its state); false when the clipboard holds
+ *   no text besides whitespace, and the browser's paste is left to run.
+ */
+export function pasteVin(event) {
+  const vin = event.clipboardData.getData("text").replace(/\s/g, "").slice(0, VIN_LENGTH);
+  if (!vin) return false;
+  event.preventDefault();
+  event.currentTarget.value = vin;
+  return true;
+}
+
+/**
  * Length / range errors for a car form's optional fields and its make and
  * model (required-ness is checked by each form itself).
  * @param {{ make?: string, model?: string, engineType?: string, drivetrain?: string,

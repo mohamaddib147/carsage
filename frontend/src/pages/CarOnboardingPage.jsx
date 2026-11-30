@@ -39,6 +39,8 @@ import {
   describeSaveError,
   getCarFieldErrors,
   VIN_LENGTH,
+  pasteVin,
+  stripVinSpaces,
 } from "../lib/limits.js";
 import { getCarPhotoError, uploadCarPhoto } from "../lib/carPhoto.js";
 import { getTankCapacityError } from "../lib/tankCapacity.js";
@@ -244,10 +246,15 @@ function CarOnboardingPage() {
     setPhotoFieldError("");
   }
 
-  /** @param {keyof typeof EMPTY_FORM} field */
+  /**
+   * Change handler for one form field; a VIN loses any whitespace on the way in.
+   * @param {keyof typeof EMPTY_FORM} field
+   * @returns {(event: import('react').SyntheticEvent<HTMLInputElement | HTMLSelectElement>) => void}
+   */
   function handleChange(field) {
     return (event) => {
-      setForm((previous) => ({ ...previous, [field]: event.target.value }));
+      const value = field === "vin" ? stripVinSpaces(event.target) : event.target.value;
+      setForm((previous) => ({ ...previous, [field]: value }));
       // Editing a field means the user has taken it over: its red error outline (from a
       // failed submit) is done with, and its value is no longer "auto-filled".
       setFieldErrors((previous) => {
@@ -679,6 +686,7 @@ function CarOnboardingPage() {
                 aria-describedby="vin-caption"
                 value={form.vin}
                 onChange={handleChange("vin")}
+                onPaste={(event) => pasteVin(event) && handleChange("vin")(event)}
               />
               <p id="vin-caption" className="form-field__note">
                 Optional: the identification number on your registration card

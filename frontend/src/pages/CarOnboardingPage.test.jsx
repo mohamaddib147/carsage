@@ -241,6 +241,64 @@ describe("CarOnboardingPage", () => {
       expect(screen.getByLabelText("VIN")).toHaveValue("1HGCM82633A004352");
     });
 
+    it("does not count typed spaces", async () => {
+      const user = userEvent.setup();
+      renderPage();
+
+      await user.type(screen.getByLabelText("VIN"), " 1HGCM 82633A 004352 ");
+
+      expect(screen.getByLabelText("VIN")).toHaveValue("1HGCM82633A004352");
+    });
+
+    it("leaves the caret in place when a space is typed in the middle", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const input = screen.getByLabelText("VIN");
+      await user.type(input, "1HGCM633A004352");
+
+      await user.type(input, " 82", { initialSelectionStart: 5, initialSelectionEnd: 5 });
+
+      expect(input).toHaveValue("1HGCM82633A004352");
+      expect(input.selectionStart).toBe(7);
+    });
+
+    it.each([
+      ["a leading space", " 1HGCM82633A004352", "1HGCM82633A004352"],
+      ["a trailing space", "1HGCM82633A004352 ", "1HGCM82633A004352"],
+      ["spaces, a tab and a line break inside", " 1HG CM826\t33A\n004 352 ", "1HGCM82633A004352"],
+      ["20 characters", "1HGCM82633A004352XYZ", "1HGCM82633A004352"],
+      ["lower case", " 1hgcm 82633a004352", "1hgcm82633a004352"],
+    ])("cleans a paste with %s and saves it", async (_label, pasted, shown) => {
+      const user = userEvent.setup();
+      const insert = mockInsert();
+      renderPage();
+      await fillRequiredFields(user);
+
+      await user.click(screen.getByLabelText("VIN"));
+      await user.paste(pasted);
+      expect(screen.getByLabelText("VIN")).toHaveValue(shown);
+
+      await user.click(screen.getByRole("button", { name: "Add Car" }));
+      await waitFor(() => expect(insert).toHaveBeenCalledWith(expect.objectContaining({ vin: "1HGCM82633A004352" })));
+    });
+
+    it("clears the VIN error when a VIN is pasted, and leaves the field alone for a blank paste", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const input = screen.getByLabelText("VIN");
+      await user.type(input, "SHORT");
+      await user.click(screen.getByRole("button", { name: "Add Car" }));
+      expect(input).toHaveAttribute("aria-invalid", "true");
+
+      await user.click(input);
+      await user.paste("   ");
+      expect(input).toHaveValue("SHORT");
+
+      await user.paste("1HGCM82633A004352");
+      expect(input).toHaveValue("1HGCM82633A004352");
+      expect(input).not.toHaveAttribute("aria-invalid", "true");
+    });
+
     it("keeps the VIN optional", async () => {
       const user = userEvent.setup();
       const insert = mockInsert();

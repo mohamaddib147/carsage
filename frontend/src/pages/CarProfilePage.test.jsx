@@ -1118,6 +1118,44 @@ describe("CarProfilePage — VIN on edit (QA fix: a <script> string was stored a
     await waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ vin: "JH4KA8260MC000000" })));
   });
 
+  it("does not count typed spaces, and leaves the caret in place when one is typed in the middle", async () => {
+    const user = userEvent.setup();
+    mockCarsTable({ selectResult: { data: SAMPLE_CAR, error: null } });
+    renderAt("/cars/mine");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const input = screen.getByLabelText("VIN");
+    await user.clear(input);
+    await user.type(input, "1HGCM633A004352");
+
+    await user.type(input, " 82", { initialSelectionStart: 5, initialSelectionEnd: 5 });
+
+    expect(input).toHaveValue("1HGCM82633A004352");
+    expect(input.selectionStart).toBe(7);
+  });
+
+  it.each([
+    ["a leading space", " JH4KA8260MC000000", "JH4KA8260MC000000"],
+    ["a trailing space", "JH4KA8260MC000000 ", "JH4KA8260MC000000"],
+    ["spaces, a tab and a line break inside", " JH4 KA826\t0MC\n000 000 ", "JH4KA8260MC000000"],
+    ["20 characters", "JH4KA8260MC000000XYZ", "JH4KA8260MC000000"],
+    ["lower case", " jh4ka 8260mc000000", "jh4ka8260mc000000"],
+  ])("replaces the saved VIN with a paste with %s, and saves it", async (_label, pasted, shown) => {
+    const user = userEvent.setup();
+    const { update } = mockCarsTable({
+      selectResult: { data: SAMPLE_CAR, error: null },
+      updateResult: { data: { ...SAMPLE_CAR, vin: "JH4KA8260MC000000" }, error: null },
+    });
+    renderAt("/cars/mine");
+
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    await user.click(screen.getByLabelText("VIN"));
+    await user.paste(pasted); // the field still holds the saved 17-character VIN
+    expect(screen.getByLabelText("VIN")).toHaveValue(shown);
+
+    await user.click(screen.getByRole("button", { name: "Save" }));
+    await waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ vin: "JH4KA8260MC000000" })));
+  });
+
   it("lets the VIN be cleared, because it is optional", async () => {
     const user = userEvent.setup();
     const { update } = mockCarsTable({

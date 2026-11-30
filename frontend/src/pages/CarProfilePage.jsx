@@ -31,6 +31,8 @@ import {
   describeSaveError,
   getCarFieldErrors,
   VIN_LENGTH,
+  pasteVin,
+  stripVinSpaces,
 } from "../lib/limits.js";
 import { deleteCarPhoto, getCarPhotoError, getCarPhotoUrl, uploadCarPhoto } from "../lib/carPhoto.js";
 import { getTankCapacityError } from "../lib/tankCapacity.js";
@@ -464,10 +466,15 @@ function CarProfilePage() {
     }
   }
 
-  /** @param {keyof typeof FIELD_LABELS} field */
+  /**
+   * Change handler for one form field; a VIN loses any whitespace on the way in.
+   * @param {keyof typeof FIELD_LABELS} field
+   * @returns {(event: import('react').SyntheticEvent<HTMLInputElement | HTMLSelectElement>) => void}
+   */
   function handleChange(field) {
     return (event) => {
-      setForm((previous) => ({ ...previous, [field]: event.target.value }));
+      const value = field === "vin" ? stripVinSpaces(event.target) : event.target.value;
+      setForm((previous) => ({ ...previous, [field]: value }));
     };
   }
 
@@ -731,7 +738,7 @@ function CarProfilePage() {
 
             <div className="form-field">
               <label htmlFor="vin">VIN</label>
-              <input id="vin" placeholder="e.g. 4S4BSANC8M3801249" type="text" maxLength={VIN_LENGTH} value={form.vin} onChange={handleChange("vin")} />
+              <input id="vin" placeholder="e.g. 4S4BSANC8M3801249" type="text" maxLength={VIN_LENGTH} value={form.vin} onChange={handleChange("vin")} onPaste={(event) => pasteVin(event) && handleChange("vin")(event)} />
               {fieldErrors.vin && (
                 <p role="alert" className="auth-form__error">
                   {fieldErrors.vin}
