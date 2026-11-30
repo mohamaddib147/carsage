@@ -564,7 +564,7 @@ function ExpensesPage() {
                   <th scope="col">Category</th>
                   <th scope="col">Amount</th>
                   <th scope="col">Note</th>
-                  <th scope="col">Receipt</th>
+                  <th scope="col">Receipts</th>
                   <th scope="col"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>

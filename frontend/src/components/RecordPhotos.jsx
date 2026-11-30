@@ -18,6 +18,8 @@ import {
 import { getPhotoFileError } from "../lib/photoReencode.js";
 
 /**
+ * A toggle that opens the photos of one record, where they can be viewed, added (up to 3) and removed.
+ *
  * @param {{ kind: "maintenance" | "receipt", parentId: string, userId: string, label: string }} props
  *   `label` names what the photos belong to, for the buttons' accessible names.
  * @returns {JSX.Element}
@@ -25,7 +27,7 @@ import { getPhotoFileError } from "../lib/photoReencode.js";
 function RecordPhotos({ kind, parentId, userId, label }) {
   const isReceipt = kind === "receipt";
   const max = MAX_MAINTENANCE_PHOTOS;
-  const noun = isReceipt ? "Receipt" : "Photos";
+  const noun = isReceipt ? "Receipts" : "Photos";
 
   const [open, setOpen] = useState(false);
   // null = not loaded yet.
@@ -105,6 +107,7 @@ function RecordPhotos({ kind, parentId, userId, label }) {
   }
 
   const count = photos?.length ?? 0;
+  const attachReceipt = count === 0 ? "Attach a receipt" : "Attach another receipt";
   return (
     <div className="attached-photos">
       <button
@@ -155,7 +158,7 @@ function RecordPhotos({ kind, parentId, userId, label }) {
               {count < max && (
                 <>
                   <label className="maintenance-link-btn attached-photos__add" htmlFor={inputId}>
-                    {busy ? "Saving..." : isReceipt ? "Attach a receipt" : "Add a photo"}
+                    {busy ? "Saving..." : isReceipt ? attachReceipt : "Add a photo"}
                   </label>
                   <input
                     id={inputId}
@@ -164,7 +167,7 @@ function RecordPhotos({ kind, parentId, userId, label }) {
                     type="file"
                     accept="image/*"
                     disabled={busy}
-                    aria-label={isReceipt ? `Attach a receipt for ${label}` : `Add a photo for ${label}`}
+                    aria-label={isReceipt ? `${attachReceipt} for ${label}` : `Add a photo for ${label}`}
                     onChange={handleFile}
                   />
                 </>
