@@ -102,7 +102,7 @@ export function getFuelPriceError(value) {
 /** A VIN: exactly 17 letters and digits, never I, O or Q (they are left out of real VINs so they cannot be mistaken for 1 and 0). */
 export const VIN_PATTERN = /^[A-HJ-NPR-Z0-9]{17}$/i;
 
-/** The length of a VIN; the car forms' VIN input stops at this (the database allows up to 32, LIMITS.VIN). */
+/** The length of a VIN; the car forms cut the VIN field to this (the database allows up to 32, LIMITS.VIN). */
 export const VIN_LENGTH = 17;
 
 /**
@@ -119,35 +119,23 @@ export function getVinError(value) {
 }
 
 /**
- * Removes whitespace from a VIN input as it is typed, so spaces never count. When something is removed, the field and
- * caret are set here: letting React rewrite the value would jump the caret to the end.
+ * Cleans a VIN input after any change (typing, paste, drop, keyboard suggestion, autofill): removes whitespace, then
+ * cuts to VIN_LENGTH. The input has no maxLength, because the browser would apply it first and a space would push the
+ * last real character off. When the value changes, the field and caret are set here: letting React rewrite the value
+ * would jump the caret to the end.
  * @param {HTMLInputElement} input
- * @returns {string} the field's value without whitespace.
+ * @returns {string} the field's cleaned value.
  */
-export function stripVinSpaces(input) {
+export function cleanVinInput(input) {
   const { value, selectionStart } = input;
-  const vin = value.replace(/\s/g, "");
+  const vin = value.replace(/\s/g, "").slice(0, VIN_LENGTH);
   if (vin !== value) {
+    // setSelectionRange clamps a position past the end, so a caret in the cut-off part lands at the end.
     const caret = value.slice(0, selectionStart).replace(/\s/g, "").length;
     input.value = vin;
     input.setSelectionRange(caret, caret);
   }
   return vin;
-}
-
-/**
- * Paste into a VIN input: puts the clipboard text in the field without whitespace, cut to VIN_LENGTH. The browser's own
- * paste applies maxLength first, so a leading space would push the last real character off. Replaces the whole value.
- * @param {import('react').ClipboardEvent<HTMLInputElement>} event
- * @returns {boolean} true when the field was set (the caller then updates its state); false when the clipboard holds
- *   no text besides whitespace, and the browser's paste is left to run.
- */
-export function pasteVin(event) {
-  const vin = event.clipboardData.getData("text").replace(/\s/g, "").slice(0, VIN_LENGTH);
-  if (!vin) return false;
-  event.preventDefault();
-  event.currentTarget.value = vin;
-  return true;
 }
 
 /**

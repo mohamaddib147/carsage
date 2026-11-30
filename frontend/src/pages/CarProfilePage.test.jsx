@@ -778,7 +778,6 @@ describe("CarProfilePage — input limits (CAR-23)", () => {
     ["License Plate", 20],
     ["Drivetrain", 60],
     ["Transmission", 60],
-    ["VIN", 17],
   ])("caps the %s field at %i characters", async (label, max) => {
     const user = userEvent.setup();
     await openEdit(user);
@@ -790,7 +789,6 @@ describe("CarProfilePage — input limits (CAR-23)", () => {
     ["Model *", 61, "Model must be 60 characters or fewer."],
     ["Engine Type", 61, "Engine type must be 60 characters or fewer."],
     ["License Plate", 21, "License plate must be 20 characters or fewer."],
-    ["VIN", 33, "VIN must be 32 characters or fewer."],
   ])("still refuses an oversized %s if the input cap is bypassed, without saving", async (label, length, message) => {
     const user = userEvent.setup();
     const { update } = await openEdit(user);
@@ -1139,7 +1137,7 @@ describe("CarProfilePage — VIN on edit (QA fix: a <script> string was stored a
     ["spaces, a tab and a line break inside", " JH4 KA826\t0MC\n000 000 ", "JH4KA8260MC000000"],
     ["20 characters", "JH4KA8260MC000000XYZ", "JH4KA8260MC000000"],
     ["lower case", " jh4ka 8260mc000000", "jh4ka8260mc000000"],
-  ])("replaces the saved VIN with a paste with %s, and saves it", async (_label, pasted, shown) => {
+  ])("replaces the selected saved VIN with a paste with %s, and saves it", async (_label, pasted, shown) => {
     const user = userEvent.setup();
     const { update } = mockCarsTable({
       selectResult: { data: SAMPLE_CAR, error: null },
@@ -1148,12 +1146,62 @@ describe("CarProfilePage — VIN on edit (QA fix: a <script> string was stored a
     renderAt("/cars/mine");
 
     await user.click(await screen.findByRole("button", { name: "Edit" }));
-    await user.click(screen.getByLabelText("VIN"));
-    await user.paste(pasted); // the field still holds the saved 17-character VIN
+    await user.tripleClick(screen.getByLabelText("VIN")); // selects the saved VIN, so the paste replaces it
+    await user.paste(pasted);
     expect(screen.getByLabelText("VIN")).toHaveValue(shown);
 
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(update).toHaveBeenCalledWith(expect.objectContaining({ vin: "JH4KA8260MC000000" })));
+  });
+
+  it("completes a VIN when the last 6 characters are pasted after 11 typed ones", async () => {
+    const user = userEvent.setup();
+    mockCarsTable({ selectResult: { data: SAMPLE_CAR, error: null } });
+    renderAt("/cars/mine");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const input = screen.getByLabelText("VIN");
+    await user.clear(input);
+    await user.type(input, "1HGCM82633A");
+
+    await user.paste("004352");
+
+    expect(input).toHaveValue("1HGCM82633A004352");
+  });
+
+  it("leaves the caret after text pasted in the middle", async () => {
+    const user = userEvent.setup();
+    mockCarsTable({ selectResult: { data: SAMPLE_CAR, error: null } });
+    renderAt("/cars/mine");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const input = screen.getByLabelText("VIN");
+    await user.clear(input);
+    await user.type(input, "1HGCM3A004352");
+    input.setSelectionRange(5, 5);
+
+    await user.paste(" 8263 ");
+
+    expect(input).toHaveValue("1HGCM82633A004352");
+    expect(input.selectionStart).toBe(9);
+  });
+
+  // jsdom performs no real drop or keyboard suggestion, so these fire the events a browser fires once it has changed the
+  // value. A value set this way ignores maxLength, hence the check that the browser has no limit of its own to apply.
+  it.each([
+    ["dropped text", "insertFromDrop"],
+    ["a keyboard suggestion", "insertReplacementText"],
+  ])("cleans %s, which arrives as one input event", async (_label, inputType) => {
+    const user = userEvent.setup();
+    mockCarsTable({ selectResult: { data: SAMPLE_CAR, error: null } });
+    renderAt("/cars/mine");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    const input = screen.getByLabelText("VIN");
+    await user.clear(input);
+    expect(input).not.toHaveAttribute("maxlength");
+
+    if (inputType === "insertFromDrop") fireEvent.drop(input);
+    fireEvent.input(input, { target: { value: " 1HGCM 82633A 004352XYZ" }, inputType });
+
+    expect(input).toHaveValue("1HGCM82633A004352");
   });
 
   it("lets the VIN be cleared, because it is optional", async () => {

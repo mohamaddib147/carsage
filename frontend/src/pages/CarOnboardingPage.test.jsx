@@ -210,7 +210,7 @@ describe("CarOnboardingPage", () => {
       return insert;
     }
 
-    it.each(["<script>alert(1)</script>", "1HGCM82633A00435I", "SHORTVIN", "1HGCM82633A0043521"])("refuses %j without saving", async (vin) => {
+    it.each(["<script>alert(1)</script>", "1HGCM82633A00435I", "SHORTVIN"])("refuses %j without saving", async (vin) => {
       const user = userEvent.setup();
       const insert = mockInsert();
       renderPage();
@@ -282,7 +282,7 @@ describe("CarOnboardingPage", () => {
       await waitFor(() => expect(insert).toHaveBeenCalledWith(expect.objectContaining({ vin: "1HGCM82633A004352" })));
     });
 
-    it("clears the VIN error when a VIN is pasted, and leaves the field alone for a blank paste", async () => {
+    it("clears the VIN error when a VIN is pasted over a bad one, and a blank paste adds nothing", async () => {
       const user = userEvent.setup();
       renderPage();
       const input = screen.getByLabelText("VIN");
@@ -290,13 +290,53 @@ describe("CarOnboardingPage", () => {
       await user.click(screen.getByRole("button", { name: "Add Car" }));
       expect(input).toHaveAttribute("aria-invalid", "true");
 
-      await user.click(input);
-      await user.paste("   ");
-      expect(input).toHaveValue("SHORT");
-
+      await user.tripleClick(input); // selects the bad value, so the paste replaces it
       await user.paste("1HGCM82633A004352");
       expect(input).toHaveValue("1HGCM82633A004352");
       expect(input).not.toHaveAttribute("aria-invalid", "true");
+
+      await user.paste("   ");
+      expect(input).toHaveValue("1HGCM82633A004352");
+    });
+
+    it("completes a VIN when the last 6 characters are pasted after 11 typed ones", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const input = screen.getByLabelText("VIN");
+      await user.type(input, "1HGCM82633A");
+
+      await user.paste("004352");
+
+      expect(input).toHaveValue("1HGCM82633A004352");
+    });
+
+    it("leaves the caret after text pasted in the middle", async () => {
+      const user = userEvent.setup();
+      renderPage();
+      const input = screen.getByLabelText("VIN");
+      await user.type(input, "1HGCM3A004352");
+      input.setSelectionRange(5, 5);
+
+      await user.paste(" 8263 ");
+
+      expect(input).toHaveValue("1HGCM82633A004352");
+      expect(input.selectionStart).toBe(9);
+    });
+
+    // jsdom performs no real drop or keyboard suggestion, so these fire the events a browser fires once it has changed the
+    // value. A value set this way ignores maxLength, hence the check that the browser has no limit of its own to apply.
+    it.each([
+      ["dropped text", "insertFromDrop"],
+      ["a keyboard suggestion", "insertReplacementText"],
+    ])("cleans %s, which arrives as one input event", (_label, inputType) => {
+      renderPage();
+      const input = screen.getByLabelText("VIN");
+      expect(input).not.toHaveAttribute("maxlength");
+
+      if (inputType === "insertFromDrop") fireEvent.drop(input);
+      fireEvent.input(input, { target: { value: " 1HGCM 82633A 004352XYZ" }, inputType });
+
+      expect(input).toHaveValue("1HGCM82633A004352");
     });
 
     it("keeps the VIN optional", async () => {
@@ -630,7 +670,6 @@ describe("CarOnboardingPage — input limits (CAR-23)", () => {
     ["License Plate", 20],
     ["Drivetrain", 60],
     ["Transmission", 60],
-    ["VIN", 17],
   ];
 
   it.each(TEXT_LIMITS)("caps the %s field at %i characters", (label, max) => {
@@ -642,7 +681,6 @@ describe("CarOnboardingPage — input limits (CAR-23)", () => {
   it.each([
     ["Make *", 61, "Make must be 60 characters or fewer."],
     ["Model *", 61, "Model must be 60 characters or fewer."],
-    ["VIN", 33, "VIN must be 32 characters or fewer."],
     ["License Plate", 21, "License plate must be 20 characters or fewer."],
   ])(
     "still refuses an oversized %s if the input cap is bypassed, without saving",
