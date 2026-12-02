@@ -166,3 +166,167 @@ def test_an_invalid_url_error_becomes_a_clean_maps_error_not_a_crash(monkeypatch
         get_route_summary("A" * 100, "B")
 
     assert "too long" not in str(excinfo.value)
+
+
+# --- PLAN-11: a bad address (user fault, 400) vs. a maps outage (503) -----
+
+
+@pytest.mark.parametrize("status", ["NOT_FOUND", "ZERO_RESULTS", "MAX_ROUTE_LENGTH_EXCEEDED"])
+def test_address_statuses_are_flagged_as_the_users_fault(monkeypatch, status):
+    _stub(monkeypatch, {"status": status, "routes": []})
+
+    with pytest.raises(GoogleMapsError) as excinfo:
+        get_route_summary("A", "B")
+
+    assert excinfo.value.user_fault is True
+
+
+@pytest.mark.parametrize(
+    "status",
+    ["OVER_QUERY_LIMIT", "OVER_DAILY_LIMIT", "REQUEST_DENIED", "INVALID_REQUEST", "UNKNOWN_ERROR", None],
+)
+def test_service_statuses_are_not_the_users_fault(monkeypatch, status):
+    _stub(monkeypatch, {"status": status})
+
+    with pytest.raises(GoogleMapsError) as excinfo:
+        get_route_summary("A", "B")
+
+    assert excinfo.value.user_fault is False
+
+
+@pytest.mark.parametrize(
+    "error",
+    [
+        httpx.ConnectError("refused"),
+        httpx.ReadTimeout("timed out"),
+        httpx.ConnectTimeout("timed out"),
+        httpx.InvalidURL("too long"),
+    ],
+)
+def test_transport_errors_and_timeouts_are_not_the_users_fault(monkeypatch, error):
+    def raise_error(*args, **kwargs):
+        raise error
+
+    monkeypatch.setattr("app.services.google_maps.httpx.get", raise_error)
+
+    with pytest.raises(GoogleMapsError) as excinfo:
+        get_route_summary("A", "B")
+
+    assert excinfo.value.user_fault is False
+
+
+def test_an_http_error_status_is_not_the_users_fault(monkeypatch):
+    monkeypatch.setattr(
+        "app.services.google_maps.httpx.get",
+        lambda *args, **kwargs: _mock_response({}, status_code=502),
+    )
+
+    with pytest.raises(GoogleMapsError) as excinfo:
+        get_route_summary("A", "B")
+
+    assert excinfo.value.user_fault is False
+
+
+def test_a_body_that_is_not_json_is_a_service_fault_not_a_crash(monkeypatch):
+    response = _mock_response(None)
+    response.json.side_effect = ValueError("Expecting value")
+    monkeypatch.setattr("app.services.google_maps.httpx.get", lambda *args, **kwargs: response)
+
+    with pytest.raises(GoogleMapsError) as excinfo:
+        get_route_summary("A", "B")
+
+    assert excinfo.value.user_fault is False
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        ["not", "a", "dict"],
+        {"status": []},  # an unhashable status used to crash the status lookup
+        {"status": "OK", "routes": [{"legs": [{"distance": {"value": 1000}, "duration": {"value": float("inf")}}]}]},
+        {"status": "OK", "routes": [{"legs": [{"distance": {"value": float("nan")}, "duration": {"value": 60}}]}]},
+        # an int too big for a float (JSON allows it) overflows math.isfinite
+        {"status": "OK", "routes": [{"legs": [{"distance": {"value": 10**400}, "duration": {"value": 60}}]}]},
+        {"status": "OK", "routes": []},
+        {"status": "OK", "routes": [{"legs": [{"distance": {"value": 1000}}]}]},
+        # duration_in_traffic present but malformed: used to escape as a 500.
+        {"status": "OK", "routes": [{"legs": [{
+            "distance": {"value": 1000}, "duration": {"value": 60}, "duration_in_traffic": {},
+        }]}]},
+        {"status": "OK", "routes": [{"legs": [{
+            "distance": {"value": 1000}, "duration": {"value": 60}, "duration_in_traffic": "soon",
+        }]}]},
+    ],
+)
+def test_an_unexpected_response_shape_is_a_service_fault(monkeypatch, payload):
+    _stub(monkeypatch, payload)
+
+    with pytest.raises(GoogleMapsError) as excinfo:
+        get_route_summary("A", "B")
+
+    assert excinfo.value.user_fault is False
+
+
+# --- PLAN-11: service faults are logged; secrets and addresses never are ---
+
+_KEY = "SECRET-TEST-KEY-123"
+
+
+def _maps_warnings(caplog):
+    """Returns the WARNING records the maps service logged during a test."""
+    return [r for r in caplog.records if r.name == "app.services.google_maps" and r.levelname == "WARNING"]
+
+
+def test_a_quota_status_logs_one_warning_with_the_status_but_no_key_or_addresses(monkeypatch, caplog):
+    monkeypatch.setattr("app.services.google_maps.GOOGLE_MAPS_API_KEY", _KEY)
+    _stub(monkeypatch, {"status": "OVER_QUERY_LIMIT"})
+
+    with caplog.at_level("WARNING"), pytest.raises(GoogleMapsError):
+        get_route_summary("12 Secret Street", "Hidden Avenue")
+
+    [record] = _maps_warnings(caplog)
+    line = record.getMessage()
+    assert "OVER_QUERY_LIMIT" in line
+    assert "200" in line
+    for secret in (_KEY, "Secret Street", "Hidden Avenue", "googleapis"):
+        assert secret not in line
+
+
+def test_an_http_error_logs_its_http_status(monkeypatch, caplog):
+    monkeypatch.setattr(
+        "app.services.google_maps.httpx.get",
+        lambda *args, **kwargs: _mock_response({}, status_code=502),
+    )
+
+    with caplog.at_level("WARNING"), pytest.raises(GoogleMapsError):
+        get_route_summary("A", "B")
+
+    [record] = _maps_warnings(caplog)
+    assert "502" in record.getMessage()
+
+
+def test_a_transport_error_log_never_carries_the_errors_text(monkeypatch, caplog):
+    # httpx error text can include the request URL, which holds the key and
+    # both addresses, so only the error's class name may be logged.
+    def raise_error(*args, **kwargs):
+        raise httpx.ReadTimeout(f"timed out: https://maps.googleapis.com/?key={_KEY}&origin=Home+Road")
+
+    monkeypatch.setattr("app.services.google_maps.httpx.get", raise_error)
+
+    with caplog.at_level("WARNING"), pytest.raises(GoogleMapsError):
+        get_route_summary("Home Road", "B")
+
+    [record] = _maps_warnings(caplog)
+    line = record.getMessage()
+    assert "ReadTimeout" in line
+    for secret in (_KEY, "Home", "googleapis"):
+        assert secret not in line
+
+
+def test_a_user_fault_is_not_logged_as_a_warning(monkeypatch, caplog):
+    _stub(monkeypatch, {"status": "ZERO_RESULTS", "routes": []})
+
+    with caplog.at_level("WARNING"), pytest.raises(GoogleMapsError):
+        get_route_summary("A", "B")
+
+    assert _maps_warnings(caplog) == []

@@ -55,6 +55,9 @@ TRIP_ESTIMATE_FEATURE = "trip_estimate"
 USAGE_CHECK_FAILED_MESSAGE = (
     "Trip estimates are unavailable right now. Please try again in a few minutes."
 )
+MAPS_UNAVAILABLE_MESSAGE = (
+    "The maps service is not answering right now. Please try again in a minute."
+)
 
 # CAR-24: authentication is required for EVERY route on this router, declared
 # once at the router level (`dependencies=[...]`) so an endpoint added later is
@@ -254,9 +257,10 @@ def post_estimate(
         which km/L was used (EstimateTripResponse).
 
     Raises:
-        HTTPException: 400 no origin / no km/L / electric car / no route,
-            404 car not the caller's, 429 today's limit reached, 503 fuel
-            price or usage counter unavailable.
+        HTTPException: 400 no origin / no km/L / electric car / no route
+            for these addresses, 404 car not the caller's, 429 today's limit
+            reached, 503 fuel price, usage counter or maps service
+            unavailable.
     """
     if not payload.origin:
         raise HTTPException(
@@ -334,10 +338,14 @@ def post_estimate(
         logger.exception("Trip estimate usage-limit check failed: %s", error)
         raise HTTPException(status_code=503, detail=USAGE_CHECK_FAILED_MESSAGE) from error
 
+    # PLAN-11: a bad address is the user's to fix (400, today's wording); an
+    # outage is not (503). An outage here still counts as one use today.
     try:
         route = get_route_summary(payload.origin, payload.destination)
     except GoogleMapsError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
+        if error.user_fault:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        raise HTTPException(status_code=503, detail=MAPS_UNAVAILABLE_MESSAGE) from error
 
     liters_needed = route["distance_km"] / fuel_efficiency
     estimated_cost_lbp = round(liters_needed * fuel_price, 0)
