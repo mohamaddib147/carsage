@@ -85,7 +85,7 @@ class TestUnexpectedServerErrors:
         assert response.json() == {"detail": "Missing or invalid Authorization header."}
 
     def test_invalid_input_is_still_a_422(self, signed_in_client):
-        response = signed_in_client.post("/trip-planner/directions", json={"origin": "A"})
+        response = signed_in_client.post("/trip-planner/estimate", json={"origin": "A"})
 
         assert response.status_code == 422
 

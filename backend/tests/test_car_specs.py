@@ -1,7 +1,9 @@
 # Tests GET /cars/spec-suggestions: the normal case (passes make/model/
 # year through to the lookup and returns its result), a missing required
 # query param, and that a lookup finding nothing still returns 200 with
-# all-null fields rather than an error (never blocks onboarding).
+# all-null fields rather than an error (never blocks onboarding), and the
+# daily 'spec_lookup' cap, which fails OPEN: a limit hit or a broken usage
+# counter both answer 200 with empty suggestions and skip the paid lookups.
 
 from unittest.mock import patch
 
@@ -10,6 +12,7 @@ from fastapi.testclient import TestClient
 
 from app.auth import get_current_user_id
 from app.main import app
+from app.services.usage_limiter import UsageCheckFailed, UsageLimitExceeded
 
 client = TestClient(app)
 
@@ -22,6 +25,14 @@ def _logged_in_user():
     app.dependency_overrides[get_current_user_id] = lambda: "user-123"
     yield
     app.dependency_overrides.pop(get_current_user_id, None)
+
+
+@pytest.fixture(autouse=True)
+def _default_no_usage_limiting():
+    """Every test runs as though the daily 'spec_lookup' check passes,
+    except the cap tests at the bottom, which patch it themselves."""
+    with patch("app.routers.car_specs.enforce_usage"):
+        yield
 
 
 def test_returns_suggestions_for_a_valid_request():
@@ -165,3 +176,66 @@ def test_boundary_years_and_a_60_character_make_are_accepted(year):
         )
 
     assert response.status_code == 200
+
+
+# --- Daily 'spec_lookup' cap (40 per user, api_limits) ----------------------
+# Fails OPEN: autofill is a convenience, so a limit hit or a broken usage
+# counter must never error and never block Car Onboarding. Both answer 200
+# with every field empty (the user types the specs in) and skip the paid
+# NHTSA / API Ninjas / LLM lookups.
+
+EMPTY_SUGGESTIONS = {
+    "vehicle_confirmed": False,
+    "engine_type": None,
+    "fuel_efficiency": None,
+    "cylinders": None,
+    "drivetrain": None,
+    "transmission": None,
+    "fuel_tank_capacity_liters": None,
+    "fuel_tank_capacity_source": None,
+}
+CIVIC = {"make": "Honda", "model": "Civic", "year": 2020}
+
+
+def _lookup_with_usage(usage_error=None):
+    """GETs spec suggestions with enforce_usage raising `usage_error` (or
+    passing when None). Returns (response, usage_mock, lookup_mock)."""
+    with patch("app.routers.car_specs.enforce_usage", side_effect=usage_error) as usage, patch(
+        "app.routers.car_specs.get_spec_suggestions",
+        return_value={**EMPTY_SUGGESTIONS, "vehicle_confirmed": True, "cylinders": 4},
+    ) as lookup:
+        response = client.get("/cars/spec-suggestions", params=CIVIC)
+    return response, usage, lookup
+
+
+def test_under_the_cap_counts_one_spec_lookup_and_returns_the_suggestions():
+    response, usage, lookup = _lookup_with_usage()
+
+    assert response.status_code == 200
+    assert response.json()["cylinders"] == 4
+    usage.assert_called_once_with("user-123", "spec_lookup")
+    lookup.assert_called_once_with("Honda", "Civic", 2020)
+
+
+def test_at_the_cap_returns_empty_suggestions_not_an_error():
+    response, _, lookup = _lookup_with_usage(UsageLimitExceeded("You've reached today's limit of 40."))
+
+    assert response.status_code == 200
+    assert response.json() == EMPTY_SUGGESTIONS
+    lookup.assert_not_called()
+
+
+def test_an_unreachable_counter_returns_empty_suggestions_not_an_error():
+    response, _, lookup = _lookup_with_usage(UsageCheckFailed("connection refused"))
+
+    assert response.status_code == 200
+    assert response.json() == EMPTY_SUGGESTIONS
+    lookup.assert_not_called()
+
+
+def test_invalid_input_is_still_a_422_and_never_uses_up_the_allowance():
+    with patch("app.routers.car_specs.enforce_usage") as usage:
+        response = client.get("/cars/spec-suggestions", params={**CIVIC, "year": 1899})
+
+    assert response.status_code == 422
+    usage.assert_not_called()

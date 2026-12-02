@@ -41,8 +41,12 @@ def test_a_422_says_where_and_why_but_never_echoes_the_rejected_value():
         secret_marker = "ECHO-ME-" + "Z" * 5000
         with patch("app.routers.trip_planner.get_route_summary") as mock_route:
             response = TestClient(fastapi_app).post(
-                "/trip-planner/directions",
-                json={"origin": "Beirut", "destination": secret_marker},
+                "/trip-planner/estimate",
+                json={
+                    "car_id": "00000000-0000-4000-8000-000000000001",
+                    "origin": "Beirut",
+                    "destination": secret_marker,
+                },
             )
     finally:
         fastapi_app.dependency_overrides.pop(get_current_user_id, None)
