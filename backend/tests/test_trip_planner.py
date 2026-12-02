@@ -11,6 +11,7 @@
 
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
@@ -367,7 +368,7 @@ class TestPostEstimate:
         ) as mock_route, patch(
             "app.routers.trip_planner.get_current_fuel_prices"
         ) as mock_prices:
-            mock_route.side_effect = GoogleMapsError("Could not find a route.")
+            mock_route.side_effect = GoogleMapsError("Could not find a route.", user_fault=True)
             mock_prices.return_value = {"95_octane": 90000.0}
 
             response = client.post(
@@ -377,6 +378,86 @@ class TestPostEstimate:
 
         assert response.status_code == 400
         assert response.json() == {"detail": "Could not find a route."}
+
+
+# --- PLAN-11: bad address (400) vs. maps outage (503) ---------------------
+# Only httpx.get is mocked, so the real get_route_summary classifies each
+# Google reply exactly as it would in production.
+
+
+def _estimate_with_google_reply(google_get):
+    """Posts an estimate with httpx.get replaced by `google_get` (a fake reply
+    function, or an exception to raise); returns (response, captured insert)."""
+    mock_supabase, captured = _mock_supabase_for_estimate(
+        {"fuel_efficiency": 10, "fuel_type": "Gasoline"}
+    )
+    with patch("app.routers.trip_planner.supabase", mock_supabase), patch(
+        "app.routers.trip_planner.get_current_fuel_prices",
+        return_value={"95_octane": 90000.0},
+    ), patch("app.services.google_maps.httpx.get", side_effect=google_get):
+        response = client.post(
+            "/trip-planner/estimate",
+            json={"car_id": "00000000-0000-4000-8000-000000000001", "origin": "A", "destination": "B"},
+        )
+    return response, captured
+
+
+def _google_json(body, status_code=200):
+    """A fake httpx reply carrying `body` as JSON."""
+    reply = MagicMock()
+    reply.status_code = status_code
+    reply.json.return_value = body
+    return reply
+
+
+OUTAGE_MESSAGE = "The maps service is not answering right now. Please try again in a minute."
+
+
+@pytest.mark.parametrize(
+    "status, message",
+    [
+        ("ZERO_RESULTS", "Could not find a route between that origin and destination. Check that both addresses are valid."),
+        ("NOT_FOUND", "Could not find a route between that origin and destination. Check that both addresses are valid."),
+        ("MAX_ROUTE_LENGTH_EXCEEDED", "Could not calculate a route for the given addresses."),
+    ],
+)
+def test_a_bad_address_stays_400_with_the_old_wording(status, message):
+    response, captured = _estimate_with_google_reply(lambda *a, **k: _google_json({"status": status}))
+
+    assert response.status_code == 400
+    assert response.json() == {"detail": message}
+    assert "row" not in captured
+
+
+@pytest.mark.parametrize(
+    "google_get",
+    [
+        lambda *a, **k: _google_json({"status": "OVER_QUERY_LIMIT"}),
+        lambda *a, **k: _google_json({"status": "REQUEST_DENIED"}),
+        lambda *a, **k: _google_json({"status": "OK", "routes": [{"legs": [{
+            "distance": {"value": 1000}, "duration": {"value": 60}, "duration_in_traffic": {},
+        }]}]}),
+        httpx.ReadTimeout("timed out"),
+        httpx.ConnectError("refused"),
+    ],
+    ids=["over_query_limit", "request_denied", "bad_traffic_shape", "timeout", "transport"],
+)
+def test_a_maps_outage_is_503_never_400_or_500(google_get):
+    response, captured = _estimate_with_google_reply(google_get)
+
+    assert response.status_code == 503
+    assert response.json() == {"detail": OUTAGE_MESSAGE}
+    assert "row" not in captured
+
+
+def test_over_query_limit_logs_one_warning_with_the_status(caplog):
+    with caplog.at_level("WARNING"):
+        response, _ = _estimate_with_google_reply(lambda *a, **k: _google_json({"status": "OVER_QUERY_LIMIT"}))
+
+    warnings = [r for r in caplog.records if r.name == "app.services.google_maps" and r.levelname == "WARNING"]
+    assert response.status_code == 503
+    assert len(warnings) == 1
+    assert "OVER_QUERY_LIMIT" in warnings[0].getMessage()
 
 
 def test_estimate_requires_authentication():
