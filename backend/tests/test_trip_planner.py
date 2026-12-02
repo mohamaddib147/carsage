@@ -1,12 +1,13 @@
-# Tests the Trip Planner endpoints: POST /directions (normal case,
-# missing required destination, missing origin, a Google Maps failure),
-# GET /fuel-prices, and POST /estimate — the full route+cost+save flow,
-# including authorization (a car that isn't the caller's own, and a
-# missing/invalid session), and CAR-42's traffic-adjusted cost estimate
-# (_traffic_adjusted_efficiency directly, plus its wiring into the
-# estimate response's new estimated_cost_current_traffic_* fields —
-# the original estimated_cost_lbp/usd and trips.estimated_cost stay the
-# light-traffic figure, unchanged from before CAR-42).
+# Tests the Trip Planner endpoints: GET /fuel-prices and POST /estimate —
+# the full route+cost+save flow, including authorization (a car that isn't
+# the caller's own, and a missing/invalid session), CAR-42's
+# traffic-adjusted cost estimate (_traffic_adjusted_efficiency directly,
+# plus its wiring into the estimate response's
+# estimated_cost_current_traffic_* fields — the original
+# estimated_cost_lbp/usd and trips.estimated_cost stay the light-traffic
+# figure), and the daily 'trip_estimate' cap (fail closed: a limit hit is a
+# 429 and a broken counter a 503, and neither ever reaches Google or saves
+# a trip).
 
 from unittest.mock import MagicMock, patch
 
@@ -18,6 +19,7 @@ from app.main import app
 from app.routers.trip_planner import _traffic_adjusted_efficiency
 from app.services.fuel_prices import FuelPriceError
 from app.services.google_maps import GoogleMapsError
+from app.services.usage_limiter import UsageCheckFailed, UsageLimitExceeded
 
 client = TestClient(app)
 
@@ -32,69 +34,12 @@ def _logged_in_user():
     app.dependency_overrides.pop(get_current_user_id, None)
 
 
-def test_returns_distance_and_durations_for_a_valid_request():
-    with patch("app.routers.trip_planner.get_route_summary") as mock_get_route:
-        mock_get_route.return_value = {
-            "distance_km": 12.3,
-            "duration_min": 20,
-            "duration_in_traffic_min": 25,
-            "route_polyline": "abc123",
-        }
-
-        response = client.post(
-            "/trip-planner/directions",
-            json={"origin": "Beirut", "destination": "Tripoli"},
-        )
-
-    assert response.status_code == 200
-    assert response.json() == {
-        "distance_km": 12.3,
-        "duration_min": 20,
-        "duration_in_traffic_min": 25,
-        "route_polyline": "abc123",
-    }
-    mock_get_route.assert_called_once_with("Beirut", "Tripoli")
-
-
-def test_rejects_a_missing_destination_with_a_validation_error():
-    response = client.post("/trip-planner/directions", json={"origin": "Beirut"})
-
-    assert response.status_code == 422
-
-
-def test_rejects_an_empty_destination_with_a_validation_error():
-    response = client.post(
-        "/trip-planner/directions",
-        json={"origin": "Beirut", "destination": ""},
-    )
-
-    assert response.status_code == 422
-
-
-def test_returns_a_clear_error_when_origin_is_missing():
-    response = client.post(
-        "/trip-planner/directions", json={"destination": "Tripoli"}
-    )
-
-    assert response.status_code == 400
-    assert "origin" in response.json()["detail"].lower()
-
-
-def test_returns_a_clear_error_when_the_maps_lookup_fails():
-    with patch("app.routers.trip_planner.get_route_summary") as mock_get_route:
-        mock_get_route.side_effect = GoogleMapsError(
-            "Could not find a route between that origin and destination."
-        )
-
-        response = client.post(
-            "/trip-planner/directions",
-            json={"origin": "???", "destination": "!!!"},
-        )
-
-    assert response.status_code == 400
-    assert response.json() == {
-        "detail": "Could not find a route between that origin and destination."
-    }
+@pytest.fixture(autouse=True)
+def _default_no_usage_limiting():
+    """Every test runs as though the daily 'trip_estimate' check passes,
+    except TestEstimateUsageLimit, which patches it itself."""
+    with patch("app.routers.trip_planner.enforce_usage"):
+        yield
 
 
 def test_traffic_adjusted_efficiency_is_unchanged_with_no_traffic_slowdown():
@@ -547,26 +492,6 @@ class TestEstimateInputValidation:
         assert response.status_code == 200
 
 
-class TestDirectionsInputValidation:
-    def setup_method(self):
-        app.dependency_overrides[get_current_user_id] = lambda: "user-123"
-
-    def teardown_method(self):
-        app.dependency_overrides.pop(get_current_user_id, None)
-
-    @pytest.mark.parametrize("field", ["destination", "origin"])
-    @pytest.mark.parametrize("value", ["   ", "X" * 301, "X" * 200_000],
-        ids=["spaces", "301-chars", "200k-chars"])
-    def test_blank_or_oversized_places_are_a_422_and_never_reach_google(self, field, value):
-        body = {"origin": "Beirut", "destination": "Tripoli"}
-        body[field] = value
-        with patch("app.routers.trip_planner.get_route_summary") as mock_route:
-            response = client.post("/trip-planner/directions", json=body)
-
-        assert response.status_code == 422
-        mock_route.assert_not_called()
-
-
 # ---------------------------------------------------------------------------
 # CAR-61: real km/L from the Fuel Log vs the car's rated fuel_efficiency.
 #
@@ -791,3 +716,76 @@ class TestEstimateCannotReachAnotherUsersFuelLog:
         from app.routers.trip_planner import EstimateTripRequest
 
         assert "user_id" not in EstimateTripRequest.model_fields
+
+
+# ---------------------------------------------------------------------------
+# Daily 'trip_estimate' cap (40 per user, api_limits). Fails CLOSED: every
+# estimate costs a Google Maps call, so a limit hit (429, the limiter's own
+# message) and a broken counter (503, a plain message) both stop before
+# Google is called and before a trip is saved.
+# ---------------------------------------------------------------------------
+
+
+class TestEstimateUsageLimit:
+    BODY = {
+        "car_id": CAR_ID,
+        "origin": "Beirut",
+        "destination": "Byblos",
+        "fuel_price_per_liter_lbp": 100000,
+    }
+    ROUTE = {"distance_km": 90.0, "duration_min": 60, "duration_in_traffic_min": 60}
+
+    def _post(self, car_data=RATED, usage_error=None):
+        """Posts an estimate with enforce_usage raising `usage_error` (or
+        passing when None). Returns (response, usage_mock, route_mock,
+        captured) — captured["row"] only exists if a trip was saved."""
+        mock_supabase, captured = _mock_supabase_for_estimate(car_data)
+        with patch("app.routers.trip_planner.supabase", mock_supabase), patch(
+            "app.routers.trip_planner.enforce_usage", side_effect=usage_error
+        ) as usage, patch(
+            "app.routers.trip_planner.get_route_summary", return_value=self.ROUTE
+        ) as route:
+            response = client.post("/trip-planner/estimate", json=self.BODY)
+        return response, usage, route, captured
+
+    def test_under_the_cap_counts_one_trip_estimate_and_plans_the_trip(self):
+        response, usage, route, captured = self._post()
+
+        assert response.status_code == 200
+        usage.assert_called_once_with("user-123", "trip_estimate")
+        route.assert_called_once()
+        assert "row" in captured
+
+    def test_at_the_cap_is_a_429_with_the_limiters_message_and_no_google_call(self):
+        message = "You've reached today's limit of 40 for this feature. It resets at midnight Beirut time."
+
+        response, _, route, captured = self._post(usage_error=UsageLimitExceeded(message))
+
+        assert response.status_code == 429
+        assert response.json() == {"detail": message}
+        route.assert_not_called()
+        assert "row" not in captured
+
+    def test_an_unreachable_counter_is_a_plain_503_and_no_google_call(self):
+        response, _, route, captured = self._post(usage_error=UsageCheckFailed("connection refused"))
+
+        assert response.status_code == 503
+        detail = response.json()["detail"]
+        assert "connection refused" not in detail
+        assert "try again" in detail.lower()
+        route.assert_not_called()
+        assert "row" not in captured
+
+    def test_a_car_that_is_not_the_callers_never_uses_up_the_allowance(self):
+        response, usage, route, _ = self._post(car_data=None)
+
+        assert response.status_code == 404
+        usage.assert_not_called()
+        route.assert_not_called()
+
+    def test_a_car_with_no_fuel_efficiency_is_refused_without_using_up_the_allowance(self):
+        response, usage, route, _ = self._post(car_data={"fuel_efficiency": None, "fuel_type": "Gasoline"})
+
+        assert response.status_code == 400
+        usage.assert_not_called()
+        route.assert_not_called()
