@@ -47,19 +47,29 @@ IGNORED_WORDS = frozenset(
     }
 )
 
+# Car words too short to pass the length rule but specific enough to
+# identify a problem ("oil change", "ABS light").
+SHORT_CAR_WORDS = frozenset({"oil", "gas", "fan", "cap", "abs"})
+
 _WORD = re.compile(r"\w+")
 
 
 def _words(text) -> set[str]:
-    """Splits text into lowercase words longer than three characters.
+    """Splits text into lowercase words longer than three characters,
+    keeping the short car words in SHORT_CAR_WORDS.
 
     Args:
         text: Any value; it is converted with str() (a year may be an int).
 
     Returns:
-        The set of lowercase words of four or more characters.
+        The set of lowercase words of four or more characters, plus any
+        SHORT_CAR_WORDS present.
     """
-    return {w for w in _WORD.findall(str(text).lower()) if len(w) > 3}
+    return {
+        w
+        for w in _WORD.findall(str(text).lower())
+        if len(w) > 3 or w in SHORT_CAR_WORDS
+    }
 
 
 def _build_query(car_context: dict, description: str) -> str:
@@ -80,13 +90,13 @@ def _build_query(car_context: dict, description: str) -> str:
 
 
 def _pick_relevant(items, car_context: dict, description: str) -> dict | None:
-    """Picks the first search result whose title is plausibly about the problem.
+    """Picks the search result whose title is most plausibly about the problem.
 
     A title qualifies only if it shares a meaningful word with the
     description; the car's make, model and year never count, since the
-    query itself contains them. Among qualifying titles, the first one
-    that also names the make or model (not the year) wins; otherwise the
-    first one.
+    query itself contains them. Among qualifying titles, the one sharing
+    the most problem words wins; an equal count goes to the title naming
+    the make or model (never the year), then to YouTube's order.
 
     shortcut: exact word match, no stemming ("brake" won't match
     "Brakes") — misses mean no video, the safe side; add stemming if
@@ -106,7 +116,7 @@ def _pick_relevant(items, car_context: dict, description: str) -> dict | None:
     if not problem_words or not isinstance(items, list):
         return None
 
-    first_match = None
+    best, best_score = None, (0, False)
     for item in items:
         try:
             video_id = item["id"]["videoId"]
@@ -116,16 +126,14 @@ def _pick_relevant(items, car_context: dict, description: str) -> dict | None:
         if not video_id or not isinstance(title, str) or not title:
             continue
         title_words = _words(title)
-        if not title_words & problem_words:
-            continue
-        video = {
-            "video_title": title,
-            "video_url": f"https://www.youtube.com/watch?v={video_id}",
-        }
-        if title_words & car_words:
-            return video
-        first_match = first_match or video
-    return first_match
+        # (shared problem words, names make/model); strict > keeps YouTube's order on ties
+        score = (len(title_words & problem_words), bool(title_words & car_words))
+        if score[0] and score > best_score:
+            best, best_score = {
+                "video_title": title,
+                "video_url": f"https://www.youtube.com/watch?v={video_id}",
+            }, score
+    return best
 
 
 def search_diy_video(car_context: dict, description: str) -> dict | None:

@@ -235,6 +235,50 @@ def test_the_year_does_not_break_a_tie(monkeypatch):
     assert result["video_url"] == "https://www.youtube.com/watch?v=v0"
 
 
+def test_the_title_sharing_the_most_problem_words_wins(monkeypatch):
+    """"oil change" prefers the oil video over an earlier "change" one."""
+    result, _ = _search(
+        monkeypatch,
+        _items("Change your wiper blades", "Top 10 cars", "How to change your oil"),
+        {"make": "Toyota"},
+        "oil change",
+    )
+    assert result["video_url"] == "https://www.youtube.com/watch?v=v2"
+
+
+def test_more_shared_words_beat_naming_the_make(monkeypatch):
+    """Overlap counts first; make or model only breaks an equal count."""
+    result, _ = _search(
+        monkeypatch,
+        _items(
+            "Honda squeaking door",
+            "Squeaking brakes when cold",
+            "Honda squeaking brakes",
+        ),
+        {"make": "Honda"},
+        "squeaking brakes cold",
+    )
+    assert result["video_url"] == "https://www.youtube.com/watch?v=v1"
+
+
+@pytest.mark.parametrize(
+    "description, title",
+    [
+        ("low oil", "Oil drip under the engine"),
+        ("out of gas", "Gas gauge reads empty"),
+        ("noisy fan", "Fan noise at idle"),
+        ("lost fuel cap", "Cap won't close"),
+        ("abs light", "ABS sensor"),
+        ("flat tyre", "Tyre puncture plug"),
+        ("flat tire", "Tire puncture plug"),
+    ],
+)
+def test_short_car_words_alone_can_qualify_a_title(monkeypatch, description, title):
+    """oil, gas, fan, cap, abs (and tyre/tire) count despite being short."""
+    result, _ = _search(monkeypatch, _items(title), {"make": "Kia"}, description)
+    assert result is not None and result["video_title"] == title
+
+
 @pytest.mark.parametrize(
     "titles, expected",
     [
