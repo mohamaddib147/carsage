@@ -9,11 +9,13 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 /**
  * Calls a FastAPI endpoint and returns its parsed JSON body.
  * @param {string} path - e.g. "/trip-planner/estimate"
- * @param {{ method?: string, body?: object, accessToken?: string }} [options]
+ * @param {{ method?: string, body?: object, accessToken?: string, trackColdStart?: boolean }} [options]
+ *   `trackColdStart` (default true): false keeps this call out of the "waking up the
+ *   server" banner, for calls that are slow by nature (a photo scan read by Gemini).
  * @returns {Promise<object>}
  * @throws {Error} with the backend's `detail` message if the response isn't ok.
  */
-export async function apiFetch(path, { method = "GET", body, accessToken } = {}) {
+export async function apiFetch(path, { method = "GET", body, accessToken, trackColdStart = true } = {}) {
   // A FormData body (a file upload, e.g. the Fuel Log camera) is
   // sent as-is — the browser sets its own multipart Content-Type with the
   // boundary, which we must not override. Every other call keeps JSON.
@@ -27,7 +29,7 @@ export async function apiFetch(path, { method = "GET", body, accessToken } = {})
   // first request after that can take up to a minute to wake it back up.
   // Flags that (via ColdStartBanner) instead of leaving the page looking
   // stuck, without touching the request/response itself.
-  const stopTracking = trackRequest();
+  const stopTracking = trackColdStart ? trackRequest() : () => {};
 
   let response;
   try {
