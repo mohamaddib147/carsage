@@ -3,8 +3,8 @@
 # EVERY operation the API publishes (its OpenAPI inventory), so a newly added
 # endpoint that forgets
 # authentication makes this test fail instead of shipping public. (Before
-# CAR-24, /trip-planner/directions, /trip-planner/fuel-prices and
-# /cars/spec-suggestions answered anyone on the internet, spending our Google
+# CAR-24, /trip-planner/directions (since removed), /trip-planner/fuel-prices
+# and /cars/spec-suggestions answered anyone on the internet, spending our Google
 # Maps / NHTSA / API Ninjas / LLM quotas.)
 #
 # No network: a request without credentials is rejected by the dependency
@@ -64,7 +64,6 @@ def test_the_route_inventory_finds_the_apis_routes():
         ("GET", "/health"),
         ("POST", "/ai-advisor/classify"),
         ("POST", "/trip-planner/estimate"),
-        ("POST", "/trip-planner/directions"),
         ("GET", "/trip-planner/fuel-prices"),
         ("GET", "/cars/spec-suggestions"),
     ]:
@@ -117,14 +116,13 @@ def test_a_valid_session_gets_past_authentication_on_a_protected_route():
     user_response.user.id = "user-123"
 
     with patch("app.auth.supabase") as mock_supabase, patch(
-        "app.routers.trip_planner.get_route_summary",
-        return_value={"distance_km": 1.0, "duration_min": 1, "duration_in_traffic_min": 1},
+        "app.routers.trip_planner.get_current_fuel_prices",
+        return_value={"95_octane": 90000.0},
     ):
         mock_supabase.auth.get_user.return_value = user_response
-        response = client.post(
-            "/trip-planner/directions",
+        response = client.get(
+            "/trip-planner/fuel-prices",
             headers={"Authorization": "Bearer a-valid-token"},
-            json={"origin": "Beirut", "destination": "Tripoli"},
         )
 
     assert response.status_code == 200
@@ -137,7 +135,10 @@ def test_an_unauthenticated_call_never_reaches_the_paid_services():
     ) as specs, patch("app.routers.trip_planner.get_current_fuel_prices") as prices, patch(
         "app.routers.ai_advisor.classify_issue"
     ) as llm:
-        client.post("/trip-planner/directions", json={"origin": "A", "destination": "B"})
+        client.post(
+            "/trip-planner/estimate",
+            json={"car_id": "00000000-0000-4000-8000-000000000001", "origin": "A", "destination": "B"},
+        )
         client.get("/cars/spec-suggestions", params={"make": "Honda", "model": "Civic", "year": 2020})
         client.get("/trip-planner/fuel-prices")
         client.post("/ai-advisor/classify", json={"car_id": "x", "description": "brakes"})

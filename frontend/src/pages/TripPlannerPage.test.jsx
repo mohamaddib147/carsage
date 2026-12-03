@@ -270,6 +270,24 @@ describe("TripPlannerPage — planning a trip", () => {
     );
     expect(screen.queryByText("Fuel Cost")).not.toBeInTheDocument();
   });
+
+  it("shows the backend's plain message when today's trip estimate limit is reached (edge case)", async () => {
+    const user = userEvent.setup();
+    mockCarsLookup([{ id: "car-1" }]);
+    apiFetch.mockRejectedValue(
+      new Error("You've reached today's limit of 40 for this feature. It resets at midnight Beirut time."),
+    );
+
+    renderPage();
+    await user.type(await screen.findByLabelText(/Starting Location/), "Beirut, Lebanon");
+    await user.type(await screen.findByLabelText("Destination *"), "Byblos, Lebanon");
+    await user.click(screen.getByRole("button", { name: "Plan Trip" }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "You've reached today's limit of 40 for this feature. It resets at midnight Beirut time.",
+    );
+    expect(screen.queryByText("Fuel Cost")).not.toBeInTheDocument();
+  });
 });
 
 describe("TripPlannerPage — car selector (CAR-37)", () => {

@@ -1,10 +1,10 @@
-# Trip Planner endpoints: Google Maps route lookup (distance + duration),
-# the current default fuel price, and the full cost-estimate flow that
-# ties a route + a car's fuel efficiency + a fuel price into a saved
-# trip. All monetary figures (fuel_price_used, estimated_cost, in both
-# `trips` and this router's responses) are LBP — the unit fuel_prices.py
-# standardizes on — since liters * LBP/liter = LBP; USD is a display-only
-# conversion, never the stored unit.
+# Trip Planner endpoints: the current default fuel price, and the full
+# cost-estimate flow that ties a Google Maps route + a car's fuel
+# efficiency + a fuel price into a saved trip. All monetary figures
+# (fuel_price_used, estimated_cost, in both `trips` and this router's
+# responses) are LBP — the unit fuel_prices.py standardizes on — since
+# liters * LBP/liter = LBP; USD is a display-only conversion, never the
+# stored unit.
 #
 # CAR-42: the estimate response also includes a current-traffic-adjusted
 # cost alongside the original light-traffic figure — see
@@ -20,6 +20,11 @@
 # km of measured driving; otherwise the rated
 # `cars.fuel_efficiency`, exactly as before. The response says which one was
 # used (`efficiency_source`) and the figure (`efficiency_km_per_l`).
+#
+# Each estimate counts against the caller's daily 'trip_estimate' cap
+# (api_limits, app/services/usage_limiter.py). It FAILS CLOSED: every
+# estimate is a paid Google Maps call, so a limit hit (429) and a broken
+# usage counter (503) both stop before Google is called or a trip is saved.
 
 import logging
 from typing import Literal
@@ -40,10 +45,19 @@ from app.services.real_efficiency import (
     MIN_INTERVALS_FOR_ESTIMATE,
     real_efficiency,
 )
+from app.services.usage_limiter import UsageCheckFailed, UsageLimitExceeded, enforce_usage
 from app.supabase_client import supabase
 from app.validation import FuelPriceLbp, PlaceText, RecordId
 
 logger = logging.getLogger(__name__)
+
+TRIP_ESTIMATE_FEATURE = "trip_estimate"
+USAGE_CHECK_FAILED_MESSAGE = (
+    "Trip estimates are unavailable right now. Please try again in a few minutes."
+)
+MAPS_UNAVAILABLE_MESSAGE = (
+    "The maps service is not answering right now. Please try again in a minute."
+)
 
 # CAR-24: authentication is required for EVERY route on this router, declared
 # once at the router level (`dependencies=[...]`) so an endpoint added later is
@@ -55,45 +69,6 @@ router = APIRouter(
     tags=["trip-planner"],
     dependencies=[Depends(get_current_user_id)],
 )
-
-
-class DirectionsRequest(BaseModel):
-    # PlaceText: trimmed, 1-300 characters (CAR-23) — blank, whitespace-only
-    # and oversized places are refused with a 422 before Google is called.
-    destination: PlaceText
-    origin: PlaceText | None = None
-
-
-class DirectionsResponse(BaseModel):
-    distance_km: float
-    duration_min: int
-    duration_in_traffic_min: int
-    # CAR-48: encoded overview polyline of the driving route, for the
-    # decorative static map. None if Google didn't return one.
-    route_polyline: str | None = None
-
-
-@router.post("/directions", response_model=DirectionsResponse)
-def post_directions(payload: DirectionsRequest):
-    """
-    Looks up driving distance and duration between an origin and a
-    destination via Google Maps.
-
-    `origin` is optional at the request-schema level (the frontend isn't
-    forced to always send one), but a route can't actually be calculated
-    without it yet — there's no saved default location on a user's
-    profile — so it's required for now until that exists.
-    """
-    if not payload.origin:
-        raise HTTPException(
-            status_code=400,
-            detail="Origin is required to calculate a route.",
-        )
-
-    try:
-        return get_route_summary(payload.origin, payload.destination)
-    except GoogleMapsError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
 
 
 class FuelPrice(BaseModel):
@@ -267,6 +242,25 @@ def post_estimate(
     checked against that user's own cars — the backend uses the service
     role key elsewhere, which bypasses RLS, so this check is done
     explicitly here rather than relied on implicitly.
+
+    Counts one use of the caller's daily 'trip_estimate' allowance just
+    before Google is called (fail closed, see the module header).
+
+    Args:
+        payload: car_id, origin, destination and an optional fuel price
+            override in LBP per liter.
+        user_id: the authenticated caller, from the verified JWT.
+
+    Returns:
+        The saved trip's id plus the distance, durations, fuel price used,
+        light- and current-traffic cost (LBP and USD), route polyline and
+        which km/L was used (EstimateTripResponse).
+
+    Raises:
+        HTTPException: 400 no origin / no km/L / electric car / no route
+            for these addresses, 404 car not the caller's, 429 today's limit
+            reached, 503 fuel price, usage counter or maps service
+            unavailable.
     """
     if not payload.origin:
         raise HTTPException(
@@ -334,10 +328,24 @@ def post_estimate(
         except FuelPriceError as error:
             raise HTTPException(status_code=503, detail=str(error)) from error
 
+    # Last step before the paid Google call, so a request refused above
+    # (no km/L, electric car, no fuel price) never uses up the allowance.
+    try:
+        enforce_usage(user_id, TRIP_ESTIMATE_FEATURE)
+    except UsageLimitExceeded as error:
+        raise HTTPException(status_code=429, detail=str(error)) from error
+    except UsageCheckFailed as error:
+        logger.exception("Trip estimate usage-limit check failed: %s", error)
+        raise HTTPException(status_code=503, detail=USAGE_CHECK_FAILED_MESSAGE) from error
+
+    # PLAN-11: a bad address is the user's to fix (400, today's wording); an
+    # outage is not (503). An outage here still counts as one use today.
     try:
         route = get_route_summary(payload.origin, payload.destination)
     except GoogleMapsError as error:
-        raise HTTPException(status_code=400, detail=str(error)) from error
+        if error.user_fault:
+            raise HTTPException(status_code=400, detail=str(error)) from error
+        raise HTTPException(status_code=503, detail=MAPS_UNAVAILABLE_MESSAGE) from error
 
     liters_needed = route["distance_km"] / fuel_efficiency
     estimated_cost_lbp = round(liters_needed * fuel_price, 0)
