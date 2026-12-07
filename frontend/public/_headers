@@ -9,3 +9,29 @@
 # picked up straight away.
 /assets/*
   Cache-Control: public, max-age=31536000, immutable
+
+# Security headers on every response. Netlify merges matching rules, so the
+# hashed assets above get these as well as their Cache-Control; this rule sets
+# no Cache-Control, so index.html still revalidates.
+#
+# camera stays allowed for this origin: photo scans use file inputs that can
+# open the camera. Nothing in the app uses geolocation or the other features.
+#
+# The Content-Security-Policy is report-only for now: the browser logs what it
+# would block but blocks nothing. Why each origin is listed:
+#   ehjvbkhoafldqfsivtrn.supabase.co - Supabase REST, auth and storage calls,
+#     and the signed URLs that show car, receipt and record photos
+#   carsage-cp21.onrender.com - the FastAPI backend (VITE_API_BASE_URL)
+#   places.googleapis.com - Trip Planner address suggestions
+#   maps.googleapis.com - Trip Planner static route map image
+#   img.youtube.com - AI Advisor DIY video thumbnails
+#   blob: - previews of photos picked but not yet uploaded (receipts, car photo)
+# The API origin differs per environment: on another deploy, change
+# https://carsage-cp21.onrender.com in connect-src to that deploy's
+# VITE_API_BASE_URL origin. The Supabase origin follows VITE_SUPABASE_URL.
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: DENY
+  Permissions-Policy: camera=(self), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=(), midi=(), accelerometer=(), gyroscope=(), magnetometer=(), display-capture=()
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' blob: https://ehjvbkhoafldqfsivtrn.supabase.co https://maps.googleapis.com https://img.youtube.com; font-src 'self'; connect-src 'self' https://ehjvbkhoafldqfsivtrn.supabase.co https://carsage-cp21.onrender.com https://places.googleapis.com; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
