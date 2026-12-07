@@ -3,11 +3,12 @@
 Creates two throwaway Supabase users (A and B), seeds each with a car, trip,
 conversation and message, then checks — through the same REST API the browser
 uses — that:
-  0. legitimate owner actions still work (positive controls),
+  0. legitimate owner actions still work (positive controls), and
+     cars_vin_format_check refuses a malformed VIN and accepts a valid one,
   1-6. user B cannot read, forge, modify, re-assign or delete user A's rows in
        profiles / cars / trips / advisor_conversations / advisor_messages
        (including through embedded joins and by pointing B's own rows at A's car),
-  7. owners cannot rewrite chat history,
+  7. owners cannot rewrite chat history; only the owner can mark an AI DIY reply as fixed,
   8. anonymous visitors (public anon key only) can do nothing,
   9. fuel_prices is service-role only,
  10. fuel_logs (CAR-53): owner-only read/insert, no cross-user car references, no
@@ -24,7 +25,7 @@ uses — that:
  12. car_expenses (CAR-64): owner-only read; an expense only on the caller's own car;
      the owner may delete one but nobody can edit one; nothing for anonymous visitors;
      the database's own limits, including the fixed category list.
- 13. api_limits / api_usage / api_usage_global (AI usage limiting, no Jira task yet):
+ 13. api_limits / api_usage / api_usage_global / storage_cleanup_queue (service-only tables):
      unlike every table above, these have NO owner at all -- RLS is on with zero
      policies, so a logged-in user gets exactly the same (total) refusal as anon.
      Only the backend's service-role key, which bypasses RLS, can read or write them.
@@ -34,8 +35,12 @@ uses — that:
      overwrites, over-2-MB and non-JPEG files, the public URL, the 101st photo, user B and
      anonymous visitors are all refused; undoing a completion and deleting a car queue
      every path, and the drainer removes the files and empties the queue.
+ 15. car-photos (CAR-58): the owner uploads to and deletes from their own folder; user B
+     cannot read, overwrite or delete the file; anonymous visitors cannot read it.
 It also asserts the key shipped to the browser is the `anon` key.
-Everything it creates is deleted at the end. Exit code is 1 on any gap.
+Everything it creates is deleted at the end; each user is recorded for cleanup the moment
+it exists, and every cleanup call that fails is reported. Exit code is 1 on any gap or
+failed cleanup.
 
 Needs backend/.env (SUPABASE_URL, SUPABASE_SERVICE_KEY) and
 frontend/.env (VITE_SUPABASE_ANON_KEY). Run from the backend folder:
@@ -70,12 +75,18 @@ assert jwt_role(ANON) == "anon"
 ADMIN = {"apikey": SERVICE, "Authorization": f"Bearer {SERVICE}", "Content-Type": "application/json", "Prefer": "return=representation"}
 
 
+created = []  # every throwaway user, recorded the moment it exists so `finally` deletes it even if a later step fails
+
+
 def make_user(tag):
     email = f"car24-qa-{tag}-{uuid.uuid4().hex[:8]}@example.com"
     pw = f"Qa-{uuid.uuid4().hex}-x1"
     uid = httpx.post(f"{URL}/auth/v1/admin/users", headers=ADMIN, json={"email": email, "password": pw, "email_confirm": True}, timeout=30).json()["id"]
+    user = {"id": uid, "tag": tag}
+    created.append(user)
     tok = httpx.post(f"{URL}/auth/v1/token?grant_type=password", headers={"apikey": ANON}, json={"email": email, "password": pw}, timeout=30).json()["access_token"]
-    return {"id": uid, "email": email, "tok": tok, "h": {"apikey": ANON, "Authorization": f"Bearer {tok}", "Content-Type": "application/json", "Prefer": "return=representation"}}
+    user.update(email=email, tok=tok, h={"apikey": ANON, "Authorization": f"Bearer {tok}", "Content-Type": "application/json", "Prefer": "return=representation"})
+    return user
 
 
 def svc(method, path, **kw):
@@ -113,9 +124,8 @@ def affected(r):
     return None
 
 
-A = B = None
-extra_users = []  # section 14's third user (the 100-photo cap)
-uploaded_paths = []  # every file section 14 put in record-photos, removed at the end
+uploaded = {"record-photos": [], "car-photos": []}  # every file sections 14-15 uploaded, removed at the end
+cleanup_failures = []
 try:
     A, B = make_user("a"), make_user("b")
     # Seed each user's rows with the service role (the backend writes trips/advisor rows this way).
@@ -151,6 +161,11 @@ try:
     tmp = r.json()[0]["id"] if r.status_code == 201 else None
     r = as_(A, "PATCH", f"cars?id=eq.{tmp}", json={"make": "Temp2"})
     works("A updates HIS car", affected(r) == 1, str(r.status_code))
+    # cars_vin_format_check: 17 characters from A-Z/0-9 minus I, O and Q.
+    r = as_(A, "PATCH", f"cars?id=eq.{A['car']}", json={"vin": "1HGCM82633A00435I"})
+    check("the database rejects a malformed VIN on A's car (contains the letter I)", r.status_code in (400, 409), f"-> {r.status_code} {r.text[:70]}")
+    r = as_(A, "PATCH", f"cars?id=eq.{A['car']}", json={"vin": uuid.uuid4().hex[:17].upper()})
+    works("a valid 17-character VIN is accepted on A's car", affected(r) == 1, f"-> {r.status_code} {r.text[:70]}")
     r = as_(A, "DELETE", f"cars?id=eq.{tmp}")
     works("A deletes HIS car", affected(r) == 1, str(r.status_code))
     r = as_(A, "PATCH", f"profiles?id=eq.{A['id']}", json={"full_name": "Alice"})
@@ -230,7 +245,14 @@ try:
 
     print("\n== 7. OWNER limits (least privilege on the owner's own rows) ==")
     r = as_(A, "PATCH", f"advisor_messages?id=eq.{A['msg']}", json={"message_text": "edited"})
-    print(f"  (info) A edits HIS OWN message -> {r.status_code}, rows={affected(r)}  [0/blocked = users can't rewrite chat history]")
+    check("A edits the text of HIS OWN message (chat history cannot be rewritten)", affected(r) in (0, None), f"-> {r.status_code}")
+    ai_msg = svc("POST", "advisor_messages", json={"conversation_id": A["conv"], "sender": "ai", "message_text": "Replace the fuse.", "recommendation": "diy"}).json()[0]["id"]
+    r = as_(B, "PATCH", f"advisor_messages?id=eq.{ai_msg}", json={"marked_fixed": True})
+    check("B marks A's AI DIY reply as fixed", affected(r) in (0, None), f"-> {r.status_code}")
+    still = svc("GET", f"advisor_messages?id=eq.{ai_msg}&select=marked_fixed").json()
+    check("A's AI reply is still unmarked after B's attempt (service role)", still == [{"marked_fixed": None}], str(still))
+    r = as_(A, "PATCH", f"advisor_messages?id=eq.{ai_msg}", json={"marked_fixed": True})
+    works("A marks HIS OWN AI DIY reply as fixed", affected(r) == 1, f"-> {r.status_code}")
     r = as_(A, "DELETE", f"advisor_conversations?id=eq.{A['conv']}")
     print(f"  (info) A deletes HIS OWN conversation -> {r.status_code}, rows={affected(r)}")
 
@@ -503,6 +525,7 @@ try:
         ("api_limits", {"feature": rls_probe_feature, "per_user_daily": 1}),
         ("api_usage", {"user_id": A["id"], "feature": rls_probe_feature, "usage_date": "2026-01-01"}),
         ("api_usage_global", {"feature": rls_probe_feature, "usage_date": "2026-01-01"}),
+        ("storage_cleanup_queue", {"bucket_id": "record-photos", "object_path": f"{A['id']}/rls-probe.jpg"}),
     ):
         for who, label in ((A, "a logged-in user"), (None, "anon")):
             r = as_(who, "GET", f"{table}?select=*")
@@ -529,16 +552,16 @@ try:
         headers = {"apikey": ANON, "Authorization": f"Bearer {token}", **kw.pop("headers", {})}
         return httpx.request(method, f"{URL}/storage/v1/{path}", headers=headers, timeout=60, **kw)
 
-    def upload(who, path, data=JPEG, content_type="image/jpeg", upsert=False):
-        r = st(who, "POST", f"object/record-photos/{path}", content=data,
+    def upload(who, path, data=JPEG, content_type="image/jpeg", upsert=False, bucket="record-photos"):
+        r = st(who, "POST", f"object/{bucket}/{path}", content=data,
                   headers={"Content-Type": content_type, "x-upsert": "true" if upsert else "false"})
         if r.status_code == 200:
-            uploaded_paths.append(path)
+            uploaded[bucket].append(path)
         return r
 
-    def objects_in(prefix):
+    def objects_in(prefix, bucket="record-photos"):
         """What is really in the bucket under `prefix`, seen with the service key."""
-        r = httpx.post(f"{URL}/storage/v1/object/list/record-photos", headers=ADMIN, json={"prefix": prefix, "limit": 1000}, timeout=60)
+        r = httpx.post(f"{URL}/storage/v1/object/list/{bucket}", headers=ADMIN, json={"prefix": prefix, "limit": 1000}, timeout=60)
         return [o["name"] for o in r.json()] if r.status_code == 200 else None
 
     def queued(prefix):
@@ -691,7 +714,6 @@ try:
 
     print("    -- the 100-photo cap (photos + receipts, per user) --")
     C = make_user("c")
-    extra_users.append(C)
     C["car"] = svc("POST", "cars", json={"user_id": C["id"], "make": "Kia", "model": "Rio", "year": 2015, "fuel_type": "Gasoline"}).json()[0]["id"]
     c_item = svc("POST", "maintenance_items", json={"user_id": C["id"], "car_id": C["car"], **photo_item}).json()[0]["id"]
     c_records = svc("POST", "maintenance_records", json=[{"user_id": C["id"], "item_id": c_item, "done_on": "2026-10-10"} for _ in range(34)]).json()
@@ -730,26 +752,55 @@ try:
     works("the drainer empties A's queue", drain_until_empty(A["id"]), f"{len(queued(A['id']))} still queued")
     works("A's files are gone from the bucket (service role)", objects_in(f"{A['id']}/maintenance/{A['prec']}") == [] and objects_in(f"{A['id']}/receipts/{A['pexp']}") == [])
 
+    print("\n== 15. car-photos: the car profile photo (CAR-58), folder-scoped to its owner ==")
+    car_photo = f"{A['id']}/{A['car']}-{uuid.uuid4()}.jpg"  # the app's own path shape: {user_id}/{car_id}-{uuid}.jpg
+    r = upload(A, car_photo, bucket="car-photos")
+    works("A uploads a car photo into HIS OWN folder", r.status_code == 200, f"-> {r.status_code} {r.text[:90]}")
+    r = st(B, "POST", f"object/sign/car-photos/{car_photo}", json={"expiresIn": 300})
+    check("B gets a signed URL for A's car photo", r.status_code >= 400, f"-> {r.status_code} {r.text[:90]}")
+    r = st(B, "GET", f"object/authenticated/car-photos/{car_photo}")
+    check("B downloads A's car photo", r.status_code >= 400, f"-> {r.status_code}")
+    r = upload(B, car_photo, upsert=True, bucket="car-photos")
+    check("B overwrites A's car photo", r.status_code >= 400, f"-> {r.status_code}")
+    r = st(B, "DELETE", "object/car-photos", json={"prefixes": [car_photo]})
+    check("B deletes A's car photo (API answer)", r.status_code >= 400 or r.json() == [], f"-> {r.status_code} {r.text[:90]}")
+    left = objects_in(A["id"], bucket="car-photos") or []
+    check("A's car photo is still there after B's attempts (service role)", car_photo.split("/")[1] in left)
+    r = st(None, "GET", f"object/authenticated/car-photos/{car_photo}")
+    check("anon reads A's car photo", r.status_code >= 400, f"-> {r.status_code}")
+    r = st(A, "DELETE", "object/car-photos", json={"prefixes": [car_photo]})
+    works("A deletes HIS OWN car photo (the API returns the removed object)", r.status_code == 200 and len(r.json()) == 1, f"-> {r.status_code} {r.text[:90]}")
+    works("A's car photo is really gone (service role)", objects_in(A["id"], bucket="car-photos") == [], str(objects_in(A["id"], bucket="car-photos")))
+
 finally:
-    for u in (A, B, *extra_users):
-        if not u:
-            continue
+    def clean(label, method, url, **kw):
+        """One service-role cleanup call; a failure is recorded, never raised, so the rest of the cleanup still runs."""
+        try:
+            r = httpx.request(method, url, headers=ADMIN, timeout=60, **kw)
+            if r.status_code >= 400:
+                cleanup_failures.append(f"{label} -> HTTP {r.status_code}")
+        except Exception as e:  # noqa: BLE001
+            cleanup_failures.append(f"{label} -> {type(e).__name__}")
+
+    rest = f"{URL}/rest/v1"
+    for u in created:
         for table in ("car_expense_receipts", "maintenance_record_photos", "car_expenses", "maintenance_records", "maintenance_items", "fuel_logs", "advisor_conversations", "trips", "cars"):
-            svc("DELETE", f"{table}?user_id=eq.{u['id']}")
-        svc("DELETE", f"profiles?id=eq.{u['id']}")
-        httpx.delete(f"{URL}/auth/v1/admin/users/{u['id']}", headers=ADMIN, timeout=30)
+            clean(f"user {u['tag']}: {table} rows", "DELETE", f"{rest}/{table}?user_id=eq.{u['id']}")
+        clean(f"user {u['tag']}: profile", "DELETE", f"{rest}/profiles?id=eq.{u['id']}")
+        clean(f"user {u['tag']}: auth user", "DELETE", f"{URL}/auth/v1/admin/users/{u['id']}")
     # section 13's inserts should all have been refused, but clean up defensively anyway
     for table in ("api_usage", "api_usage_global", "api_limits"):
-        svc("DELETE", f"{table}?feature=like.rls_probe_*")
-    # section 14: any file still in record-photos, then every queued path for these users
-    if uploaded_paths:
-        httpx.request("DELETE", f"{URL}/storage/v1/object/record-photos", headers=ADMIN, json={"prefixes": uploaded_paths}, timeout=60)
-    for u in (A, B, *extra_users):
-        if u:
-            svc("DELETE", f"storage_cleanup_queue?object_path=like.{u['id']}*")
-    # also remove rows created by gap probes that reference the users' cars (cascade handles most)
-    print(f"\ncleanup done. RESULT: {passes} blocked as required, {len(gaps)} GAP(S)")
+        clean(f"{table}: rls_probe rows", "DELETE", f"{rest}/{table}?feature=like.rls_probe_*")
+    # sections 14-15: any file still in either bucket, then every queued path for these users
+    for bucket, paths in uploaded.items():
+        if paths:
+            clean(f"{bucket}: {len(paths)} uploaded file(s)", "DELETE", f"{URL}/storage/v1/object/{bucket}", json={"prefixes": paths})
+    for u in created:
+        clean(f"user {u['tag']}: storage_cleanup_queue rows", "DELETE", f"{rest}/storage_cleanup_queue?object_path=like.{u['id']}*")
+    print(f"\ncleanup done ({len(cleanup_failures)} failed). RESULT: {passes} blocked as required, {len(gaps)} GAP(S)")
+    for f in cleanup_failures:
+        print("  CLEANUP FAILED:", f)
     for g in gaps:
         print("  GAP:", g)
 
-sys.exit(1 if gaps else 0)
+sys.exit(1 if gaps or cleanup_failures else 0)
