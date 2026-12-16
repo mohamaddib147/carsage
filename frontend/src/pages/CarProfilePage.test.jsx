@@ -879,6 +879,9 @@ describe("CarProfilePage — car photo (CAR-58)", () => {
 
     expect(await screen.findByTitle("Add photo")).toBeInTheDocument();
     expect(screen.queryByRole("img", { name: /Toyota Corolla/ })).not.toBeInTheDocument();
+    // The camera label names the file input with hidden text (aria-label is not allowed on a <label>).
+    expect(screen.getByLabelText("Add photo")).toHaveAttribute("type", "file");
+    expect(screen.getByTitle("Add photo")).not.toHaveAttribute("aria-label");
     expect(screen.queryByRole("button", { name: "Remove photo" })).not.toBeInTheDocument();
     expect(supabase.storage.from).not.toHaveBeenCalled();
   });

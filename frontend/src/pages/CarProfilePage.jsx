@@ -794,9 +794,10 @@ function CarProfilePage() {
           <label
             className="overlay-icon-btn overlay-icon-btn--sm overlay-icon-btn--change"
             htmlFor="carPhotoFile"
-            aria-label={photoUrl ? "Change photo" : "Add photo"}
             title={photoUrl ? "Change photo" : "Add photo"}
           >
+            {/* Visually hidden text, not aria-label: aria-label is not allowed on a <label>. */}
+            <span className="sr-only">{photoUrl ? "Change photo" : "Add photo"}</span>
             <CameraIcon size={11} />
           </label>
           <input
