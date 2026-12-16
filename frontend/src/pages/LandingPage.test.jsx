@@ -51,6 +51,7 @@ describe("LandingPage", () => {
     expect(headline).toHaveTextContent("Know your costs. Stay ahead of repairs.");
     expect(headline.querySelector("em")).toHaveTextContent("Stay ahead of repairs.");
     expect(screen.getByText("Built for drivers in Lebanon")).toHaveClass("bp-hero__eyebrow");
+    expect(screen.getByText("Estimate trip costs with Lebanon’s fuel prices, track fill-ups and see when your next service is due.")).toHaveClass("bp-hero__text");
     expect(screen.queryByRole("heading", { name: "CarSage" })).not.toBeInTheDocument();
   });
 

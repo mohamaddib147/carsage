@@ -25,7 +25,7 @@ const LARGE = { width: 1536, height: 1024 };
 
 /** @type {Record<string, { src: string, width: number, height: number, eyebrow: string, heading: string, description: string, layout: "landing" | "inside" | "account" | "not-found" }>} */
 export const HEROES = {
-  "01-landing": { src: landing, ...LARGE, layout: "landing", eyebrow: "Built for drivers in Lebanon", heading: "Know your costs. Stay ahead of repairs.", description: "Estimate trip costs with Lebanon’s fuel prices, track fill-ups and get reminders before your next service." },
+  "01-landing": { src: landing, ...LARGE, layout: "landing", eyebrow: "Built for drivers in Lebanon", heading: "Know your costs. Stay ahead of repairs.", description: "Estimate trip costs with Lebanon’s fuel prices, track fill-ups and see when your next service is due." },
   "02-dashboard": { src: dashboard, ...SMALL, layout: "inside", eyebrow: "Dashboard", heading: "Welcome back", description: "Your mileage, spending and next service at a glance." },
   "03-add-car": { src: addCar, ...SMALL, layout: "inside", eyebrow: "Your garage", heading: "Add your car", description: "Start with the basics. CarSage will look up the specs it can find." },
   "04-car-profile": { src: carProfile, ...SMALL, layout: "inside", eyebrow: "Car profile", heading: "Your car details", description: "View your specifications and keep your car details up to date." },
@@ -35,7 +35,7 @@ export const HEROES = {
   "08-expenses": { src: expenses, ...SMALL, layout: "inside", eyebrow: "Expenses", heading: "Where your money goes", description: "Add costs beyond fuel and see your total spending each month." },
   "09-advisor": { src: advisor, ...SMALL, layout: "inside", eyebrow: "AI Advisor", heading: "What’s going on?", description: "Describe a sound, warning light or change in how your car feels." },
   "10-login": { src: login, ...SMALL, layout: "account", eyebrow: "Your garage", heading: "Welcome back", description: "Pick up where you left off." },
-  "11-signup": { src: signup, ...SMALL, layout: "account", eyebrow: "Free to join", heading: "Meet your co-pilot", description: "One place for fuel costs, service reminders and advice about your car." },
+  "11-signup": { src: signup, ...SMALL, layout: "account", eyebrow: "Free to join", heading: "Meet your co-pilot", description: "One place for fuel costs, maintenance tracking and advice about your car." },
   "12-forgot-password": { src: forgotPassword, ...SMALL, layout: "account", eyebrow: "Account recovery", heading: "Forgot your password?", description: "Enter your email to request a password reset link." },
   "13-reset-password": { src: resetPassword, ...SMALL, layout: "account", eyebrow: "Account recovery", heading: "A fresh start", description: "Choose a new password to return to your garage." },
   "14-terms": { src: terms, ...SMALL, layout: "inside", eyebrow: "CarSage", heading: "Terms of Service", description: "" },
