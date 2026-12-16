@@ -20,8 +20,8 @@ const PRIVACY_LAST_UPDATED = "21 October 2026";
 export function TermsPage() {
   return (
     <PageShell
-      title="Terms of Service"
-      description={`Last updated: ${LAST_UPDATED}`}
+      art="14-terms"
+      heroText={`Last updated: ${LAST_UPDATED}`}
     >
       <div className="legal-content">
         <p>
@@ -107,8 +107,8 @@ export function TermsPage() {
 export function PrivacyPage() {
   return (
     <PageShell
-      title="Privacy Policy"
-      description={`Last updated: ${PRIVACY_LAST_UPDATED}`}
+      art="15-privacy"
+      heroText={`Last updated: ${PRIVACY_LAST_UPDATED}`}
     >
       <div className="legal-content">
         <p>

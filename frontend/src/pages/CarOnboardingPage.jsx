@@ -444,10 +444,7 @@ function CarOnboardingPage() {
   const invalid = (field) => (fieldErrors[field] ? "true" : undefined);
 
   return (
-    <PageShell
-      title="Meet Your Car"
-      description="Add your vehicle details to get started."
-    >
+    <PageShell art="03-add-car">
       <form onSubmit={handleSubmit} noValidate className="car-form">
         <p className="form-legend">* Required</p>
         <p className="form-section-label">Core Specifications</p>

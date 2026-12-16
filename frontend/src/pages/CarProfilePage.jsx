@@ -529,7 +529,7 @@ function CarProfilePage() {
 
   if (loading) {
     return (
-      <PageShell title="Car Profile" description="">
+      <PageShell art="04-car-profile">
         <p role="status" className="sr-only">Loading your car...</p>
         <div className="profile-header" aria-hidden="true">
           <span className="skeleton-bar skeleton-bar--avatar" />
@@ -548,10 +548,7 @@ function CarProfilePage() {
   if (problem) {
     const missing = problem === "missing";
     return (
-      <PageShell
-        title={missing ? "Car not found" : "Couldn't load this car"}
-        description={missing ? "That car doesn't exist, or it isn't one of yours." : "Check your connection and try again."}
-      >
+      <PageShell art="04-car-profile" title={missing ? "Car not found" : "Couldn't load this car"} description={missing ? "That car doesn't exist, or it isn't one of yours." : "Check your connection and try again."}>
         <Link className="btn-primary" to="/dashboard">
           Go to Dashboard
         </Link>{" "}
@@ -564,10 +561,7 @@ function CarProfilePage() {
 
   if (notFound) {
     return (
-      <PageShell
-        title="Car Profile"
-        description="You haven't added a car yet."
-      >
+      <PageShell art="04-car-profile" description="You haven't added a car yet.">
         <Link className="btn-primary" to="/cars/new">
           Add Your Car
         </Link>
@@ -577,7 +571,7 @@ function CarProfilePage() {
 
   if (isEditing) {
     return (
-      <PageShell title="Edit Car" description={`${car.make} ${car.model}`}>
+      <PageShell art="04-car-profile" title="Edit Car" description={`${car.make} ${car.model}`}>
         <form onSubmit={handleSave} noValidate className="car-form">
           <div className="form-grid">
             <div className="form-field">
@@ -766,6 +760,7 @@ function CarProfilePage() {
   const isDefault = defaultCarId === car.id;
 
   return (
+    <PageShell art="04-car-profile">
     <div className="profile-page">
       {allCars.length > 1 && (
         <div className="form-field car-profile__switcher">
@@ -827,9 +822,10 @@ function CarProfilePage() {
           )}
         </span>
         <div className="profile-header__info">
-          <h1 className="profile-header__title">
+          {/* The real vehicle heading, under the hero's h1 (Blueprint remodel). */}
+          <h2 className="profile-header__title">
             {car.make} {car.model}
-          </h1>
+          </h2>
           {headerMeta && <p className="profile-header__meta">{headerMeta}</p>}
         </div>
         {allCars.length > 1 && (
@@ -925,6 +921,7 @@ function CarProfilePage() {
         </button>
       )}
     </div>
+    </PageShell>
   );
 }
 

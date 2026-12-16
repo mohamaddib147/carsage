@@ -339,7 +339,7 @@ function ExpensesPage() {
 
   if (loadingCars) {
     return (
-      <PageShell title="Expenses" description="">
+      <PageShell art="08-expenses">
         <p role="status" className="sr-only">Loading your cars...</p>
         <div className="skeleton-stack" aria-hidden="true">
           <div className="skeleton-bar skeleton-bar--w-40 skeleton-bar--h-md" />
@@ -351,7 +351,7 @@ function ExpensesPage() {
 
   if (cars.length === 0) {
     return (
-      <PageShell title="Expenses" description="Add a car before logging its costs.">
+      <PageShell art="08-expenses" description="Add a car before logging its costs.">
         <Link className="btn-primary" to="/cars/new">
           Add Your Car
         </Link>
@@ -365,10 +365,7 @@ function ExpensesPage() {
   const fieldError = (name) => (fieldErrors[name] ? <p role="alert" className="auth-form__error">{fieldErrors[name]}</p> : null);
 
   return (
-    <PageShell
-      title="Expenses"
-      description="Log what your car costs beyond fuel and see the full monthly picture, fuel included."
-    >
+    <PageShell art="08-expenses">
       <div className="route-params-card">
         <p className="form-section-label">Add an expense</p>
         <form onSubmit={handleAdd} noValidate className="car-form">

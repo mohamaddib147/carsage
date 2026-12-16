@@ -21,16 +21,15 @@ describe("public/favicon.svg (CAR-82)", () => {
     expect(markup.match(/<path\b/g)).toHaveLength(2);
   });
 
-  it("keeps its look: the dark green outline, the gold brain, the 1024 grid and an accessible title", () => {
-    expect(favicon).toMatch(/<path class="favicon-outline" fill="#1B5C41"/);
-    expect(favicon).toMatch(/<path fill="#C0A25A"/);
-    expect(favicon).toMatch(/viewBox="0 0 1024 1024"/);
+  // Blueprint remodel: the compact speedometer mark (open C, gold needle) on its own dark green tile, which reads on
+  // light and dark tabs alike, so the old dark-mode colour swap is no longer needed.
+  it("keeps its look: the Blueprint tile, the light C, the gold needle and an accessible title", () => {
+    expect(favicon).toMatch(/<rect width="64" height="64" rx="14" fill="#003d36"\/>/);
+    expect(favicon).toMatch(/<path fill="#fffdf6"/);
+    expect(favicon).toMatch(/<path fill="#ffd16b"/);
+    expect(favicon).toMatch(/viewBox="0 0 64 64"/);
     expect(favicon).toMatch(/<title id="faviconTitle">CarSage<\/title>/);
     expect(favicon).toMatch(/aria-labelledby="faviconTitle"/);
-  });
-
-  it("keeps the dark-mode swap: the outline turns white on a dark browser tab", () => {
-    expect(favicon).toMatch(/@media \(prefers-color-scheme: dark\) \{ \.favicon-outline \{ fill: #ffffff; \} \}/);
   });
 
   it("src/assets/favicon-icon.svg, the design-source copy index.html describes, is byte-identical", () => {
@@ -56,7 +55,7 @@ describe("no unreferenced image in src/assets (CAR-82)", () => {
   const NOT_IMPORTED_ON_PURPOSE = new Set(["favicon-icon.svg"]);
 
   it("found the real assets", () => {
-    expect(assets).toEqual(expect.arrayContaining(["logo.svg", "logo-on-dark.svg", "background-texture-icon.svg", "Mercedes-Benz-Logo.png", "favicon-icon.svg"]));
+    expect(assets).toEqual(expect.arrayContaining(["carsage-on-green.svg", "carsage-on-white.svg", "symbol-on-white.svg", "Mercedes-Benz-Logo.png", "favicon-icon.svg"]));
   });
 
   // PLAN-03: a 249 kB 3840x2160 PNG once shipped for a 32px badge. SVGs are excluded: the texture and logos are larger on purpose.
@@ -72,5 +71,26 @@ describe("no unreferenced image in src/assets (CAR-82)", () => {
     if (NOT_IMPORTED_ON_PURPOSE.has(name)) return;
     const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
     expect(code).toMatch(new RegExp(`(?:from\\s+|import\\s+|url\\()["']?[^"')\\n]*${escaped}`));
+  });
+});
+
+// Blueprint remodel: the hero illustrations live in src/assets/blueprint, hashed and cached for a year. They are large on
+// purpose, so they are not held to the 15 kB badge rule above, but each stays within what the handoff shipped.
+describe("Blueprint hero artwork (remodel)", () => {
+  const dir = "src/assets/blueprint";
+  const art = readdirSync(dir);
+  const heroes = readFileSync("src/lib/heroes.js", "utf8");
+
+  it("has the 16 handoff WebPs and nothing else (no PNG or embedded-PNG SVG copies)", () => {
+    expect(art).toHaveLength(16);
+    for (const name of art) expect(name).toMatch(/^\d\d-[a-z0-9-]+\.webp$/);
+  });
+
+  it.each(art)("%s is imported by lib/heroes.js", (name) => {
+    expect(heroes).toContain(`../assets/blueprint/${name}"`);
+  });
+
+  it.each(art)("%s is 140 kB or less (the landing sedan, the one wide cover image, 440 kB)", (name) => {
+    expect(statSync(join(dir, name)).size).toBeLessThanOrEqual(name.startsWith("01-") ? 440000 : 140000);
   });
 });

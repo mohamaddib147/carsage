@@ -3,7 +3,7 @@
 // ActiveCarProvider, App) at every protected path, with a spy on every way the app talks to a backend: each Supabase
 // data call (from, rpc) and fetch (the FastAPI client). Three situations:
 //   - the first session check has not answered yet: skeleton only, no heading, no request;
-//   - signed out: sent to Log In (the only page heading), no request;
+//   - signed out: sent to Log In (its hero is the only h1; the card title "Log In" is an h2), no request;
 //   - signed in (the control that proves the spies work): the same paths do send requests.
 
 import { render, screen, act } from "@testing-library/react";
@@ -85,11 +85,12 @@ describe.each(PROTECTED_PATHS)("protected route %s", (path) => {
     expect(requests()).toEqual([]);
   });
 
-  it("signed out: sent to Log In, which is the only page heading, and no request is sent", async () => {
+  it("signed out: sent to Log In, which has the only h1, and no request is sent", async () => {
     supabase.auth.getSession.mockResolvedValue({ data: { session: null } });
     renderApp(path);
 
-    expect(await screen.findByRole("heading", { level: 1, name: "Log In" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 2, name: "Log In" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Welcome back" })).toBeInTheDocument();
     await settle();
     expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
     expect(requests()).toEqual([]);

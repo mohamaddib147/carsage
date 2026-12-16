@@ -591,7 +591,7 @@ function FuelLogPage() {
 
   if (loadingCars) {
     return (
-      <PageShell title="Fuel Log" description="">
+      <PageShell art="06-fuel-log">
         <p role="status" className="sr-only">Loading your cars...</p>
         <div className="skeleton-stack" aria-hidden="true">
           <div className="skeleton-bar skeleton-bar--w-40 skeleton-bar--h-md" />
@@ -603,10 +603,7 @@ function FuelLogPage() {
 
   if (cars.length === 0) {
     return (
-      <PageShell
-        title="Fuel Log"
-        description="Add a car before logging fill-ups. Each fill-up belongs to one car."
-      >
+      <PageShell art="06-fuel-log" description="Add a car before logging fill-ups. Each fill-up belongs to one car.">
         <Link className="btn-primary" to="/cars/new">
           Add Your Car
         </Link>
@@ -617,10 +614,7 @@ function FuelLogPage() {
   const label = selectedCar ? carLabel(selectedCar) : "";
 
   return (
-    <PageShell
-      title="Fuel Log"
-      description="Log each time you fill your tank and see what you pay per liter and per 20 liters."
-    >
+    <PageShell art="06-fuel-log">
       <div className="route-params-card">
         <p className="form-section-label">Log a fill-up</p>
 

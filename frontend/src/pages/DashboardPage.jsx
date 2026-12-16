@@ -486,7 +486,7 @@ function DashboardPage() {
   }
 
   return (
-    <PageShell title="Welcome back" description="Your car at a glance: odometer, fuel economy and next service.">
+    <PageShell art="02-dashboard">
       <section className="dashboard-hero-section" aria-label="Your active car">
         {loading ? (
           <>

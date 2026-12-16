@@ -43,7 +43,7 @@ describe("Landing opened on a #hash before its lazy sections have loaded", () =>
     );
 
     // First render: the hero is there, the sections are not, and a placeholder holds their place.
-    expect(screen.getByText(/Know what your car costs/)).toBeInTheDocument();
+    expect(screen.getByText(/Know your costs/)).toBeInTheDocument();
     expect(document.getElementById("how-it-works")).toBeNull();
     expect(document.querySelector(".landing-sections-placeholder")).toBeInTheDocument();
     expect(scrollIntoView).not.toHaveBeenCalled();

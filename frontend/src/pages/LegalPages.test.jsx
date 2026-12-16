@@ -210,9 +210,10 @@ describe("legal pages", () => {
 });
 
 describe("landing page trust badge", () => {
-  it("says the data is never sold, not the broader 'stays private'", async () => {
+  // The Blueprint Landing hero dropped the trust row ("We never sell your data"); the broader claim must still not appear.
+  it("never makes the broader 'stays private' claim", async () => {
     renderAt("/");
-    expect(await screen.findByText("We never sell your data")).toBeInTheDocument();
+    await screen.findByRole("heading", { level: 1 });
     expect(screen.queryByText(/stays private/)).not.toBeInTheDocument();
   });
 });
