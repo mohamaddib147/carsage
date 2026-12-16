@@ -4500,6 +4500,23 @@ textarea[aria-invalid="true"] {
   .bp-hero__text {
     font-size: 15px;
   }
+
+  .bp-hero--landing .bp-hero__frame {
+    min-height: 440px;
+  }
+
+  .bp-hero--landing .bp-hero__title {
+    font-size: 4.9vw;
+  }
+
+  .bp-hero__actions {
+    gap: 12px;
+    font-size: 14px;
+  }
+
+  .bp-button {
+    padding: 13px 18px;
+  }
 }
 
 @media (max-width: 700px) {
@@ -4530,6 +4547,15 @@ textarea[aria-invalid="true"] {
   .bp-hero--not-found .bp-hero__title {
     margin: 12px 0;
     font-size: clamp(30px, 8vw, 42px);
+  }
+
+  .bp-hero--landing .bp-hero__title {
+    font-size: 9vw;
+  }
+
+  /* The approved mobile headline puts the gold sentence on its own lines. */
+  .bp-hero--landing .bp-hero__title em {
+    display: block;
   }
 
   .bp-hero__eyebrow {
