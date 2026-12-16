@@ -173,10 +173,23 @@ describe("the stylesheet keeps the accent colour for fills", () => {
     // Exactly these rules fill with the accent and set a text colour. A rule that loses the accent fails here by name, and a new accent
     // fill must be added on purpose. (.advisor-badge--diy and .maintenance-badge--due_soon used to be here; CAR-81 moved those two to
     // the fixed --status-* colours, which no theme changes: see statusColours.test.js. The Dashboard's accent "Log a fill-up" button was added on purpose.)
-    // The header's Sign Up / Log In pill moved to the fixed Blueprint gold in the remodel (checked in "header text" above).
-    const ACCENT_FILLS = [".btn-accent", ".cold-start-banner", ".dashboard-action--cta"];
+    // The header's Sign Up / Log In pill moved to the fixed Blueprint gold in the remodel (checked in "header text" above), and the
+    // site's own actions (.btn-accent, .dashboard-action--cta) moved to the fixed --brand-* fills (checked below).
+    const ACCENT_FILLS = [".cold-start-banner"];
     expect(fills.map((r) => r.selector).sort()).toEqual(ACCENT_FILLS);
     for (const r of fills) expect(r.decls.color, r.selector).toBe("var(--color-on-accent)");
+  });
+
+  it("the site's own actions use the fixed Blueprint brand fills, readable in every theme", () => {
+    const root = rule(":root").decls;
+    expect(contrast("#ffffff", root["--brand-primary"])).toBeGreaterThanOrEqual(AA);
+    expect(contrast("#ffffff", root["--brand-primary-hover"])).toBeGreaterThanOrEqual(AA);
+    expect(contrast(root["--brand-on-gold"], root["--brand-gold"])).toBeGreaterThanOrEqual(AA);
+    for (const sel of [".btn-primary", ".dashboard-action"]) expect(rule(sel)?.decls["background-color"], sel).toBe("var(--brand-primary)");
+    for (const sel of [".btn-accent", ".dashboard-action--cta"]) {
+      expect(rule(sel)?.decls["background-color"], sel).toBe("var(--brand-gold)");
+      expect(rule(sel)?.decls.color, sel).toBe("var(--brand-on-gold)");
+    }
   });
 
   it("the accent-text eyebrow rule uses --color-accent-text", () => {

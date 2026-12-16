@@ -16,6 +16,11 @@ iframe#nl-badge-frame {
 }
 
 :root {
+  /* Blueprint brand fills for the site's own actions; vehicle theming never changes these. */
+  --brand-primary: #00594c;
+  --brand-primary-hover: #00473d;
+  --brand-gold: #c9a24b;
+  --brand-on-gold: #2b2b2b;
   --color-primary: #00594c;
   --color-background: #f5f1e8;
   --color-text: #2b2b2b;
@@ -127,7 +132,7 @@ button {
 }
 
 .btn-primary {
-  background-color: var(--color-primary);
+  background-color: var(--brand-primary);
   color: #ffffff;
   border: none;
   border-radius: var(--radius-base);
@@ -140,7 +145,7 @@ button {
 }
 
 .btn-primary:hover {
-  background-color: var(--color-primary-hover);
+  background-color: var(--brand-primary-hover);
 }
 
 /* A disabled accent button must LOOK disabled. */
@@ -152,8 +157,8 @@ button {
 }
 
 .btn-accent {
-  background-color: var(--color-accent);
-  color: var(--color-on-accent);
+  background-color: var(--brand-gold);
+  color: var(--brand-on-gold);
   border: none;
   border-radius: var(--radius-base);
   padding: calc(var(--spacing-unit) * 1.5) calc(var(--spacing-unit) * 3);
@@ -1718,7 +1723,7 @@ textarea:focus {
   min-height: 44px;
   padding: calc(var(--spacing-unit) * 1) calc(var(--spacing-unit) * 1.5);
   border-radius: var(--radius-base);
-  background-color: var(--color-primary);
+  background-color: var(--brand-primary);
   color: #ffffff;
   text-decoration: none;
   font-weight: 600;
@@ -1726,17 +1731,17 @@ textarea:focus {
 }
 
 .dashboard-action:hover {
-  background-color: var(--color-primary-hover);
+  background-color: var(--brand-primary-hover);
 }
 
 /* With no odometer reading yet: "Log a fill-up" is the accent call to action, the other three are outlines. */
 .dashboard-action--cta {
-  background-color: var(--color-accent);
-  color: var(--color-on-accent);
+  background-color: var(--brand-gold);
+  color: var(--brand-on-gold);
 }
 
 .dashboard-action--cta:hover {
-  background-color: var(--color-accent);
+  background-color: var(--brand-gold);
 }
 
 .dashboard-action--outline,
