@@ -94,3 +94,27 @@ describe("Blueprint hero artwork (remodel)", () => {
     expect(statSync(join(dir, name)).size).toBeLessThanOrEqual(name.startsWith("01-") ? 440000 : 140000);
   });
 });
+
+// The social preview (Blueprint remodel): a 1200x630 PNG that the Open Graph and Twitter tags describe with matching
+// absolute URLs, size and alt text.
+describe("public/og-image.png social preview", () => {
+  const html = readFileSync("index.html", "utf8");
+  const meta = (attr, name) => new RegExp(`<meta ${attr}="${name}" content="([^"]*)"`).exec(html)?.[1];
+
+  it("is a 1200x630 PNG under 1 MB", () => {
+    const png = readFileSync("public/og-image.png");
+    expect(png.subarray(1, 4).toString()).toBe("PNG");
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([1200, 630]);
+    expect(png.length).toBeLessThan(1024 * 1024);
+  });
+
+  it("the Open Graph and Twitter tags point at it with its size and the same alt text", () => {
+    const url = "https://carsage.netlify.app/og-image.png";
+    expect(meta("property", "og:image")).toBe(url);
+    expect(meta("name", "twitter:image")).toBe(url);
+    expect(meta("name", "twitter:card")).toBe("summary_large_image");
+    expect([meta("property", "og:image:width"), meta("property", "og:image:height")]).toEqual(["1200", "630"]);
+    expect(meta("property", "og:image:alt")).toMatch(/^CarSage: Know your costs\./);
+    expect(meta("name", "twitter:image:alt")).toBe(meta("property", "og:image:alt"));
+  });
+});
