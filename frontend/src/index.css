@@ -4352,6 +4352,18 @@ textarea[aria-invalid="true"] {
   }
 }
 
+/* Forms span the panel, as in the references: the form card flattens into the panel instead of a narrow box inside it. */
+.bp-panel .car-form,
+.bp-panel .route-params-card {
+  max-width: none;
+}
+
+.bp-panel .route-params-card {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
 .bp-panel > .page-shell__description:first-child {
   margin-top: 0;
 }
