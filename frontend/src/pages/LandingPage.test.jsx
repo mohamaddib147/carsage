@@ -295,4 +295,17 @@ describe("LandingPage — hero artwork (Blueprint remodel)", () => {
     expect(art).toHaveAttribute("fetchpriority", "high");
     expect(screen.queryByRole("img", { name: "CarSage" })).not.toBeInTheDocument();
   });
+
+  it("offers 768, 1152 and 1536 px copies so a phone never downloads the full-size sedan", async () => {
+    supabase.auth.getSession.mockResolvedValue({ data: { session: null } });
+    renderPage();
+    await screen.findByText(/Know your costs/);
+
+    const art = document.querySelector(".bp-hero--landing .bp-hero__wall img");
+    const widths = art.getAttribute("srcset").split(", ").map((c) => c.split(" ")[1]);
+    expect(widths).toEqual(["768w", "1152w", "1536w"]);
+    expect(art.getAttribute("sizes")).toBe("(max-width: 700px) 100vw, min(67vw, 1126px)");
+    // srcset is written before src, so the fallback never starts downloading first.
+    expect(art.getAttributeNames().indexOf("srcset")).toBeLessThan(art.getAttributeNames().indexOf("src"));
+  });
 });

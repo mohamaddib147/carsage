@@ -4,6 +4,8 @@
 // visit downloads the one illustration the current view renders.
 
 import landing from "../assets/blueprint/01-landing.webp";
+import landing768 from "../assets/blueprint/01-landing-768.webp";
+import landing1152 from "../assets/blueprint/01-landing-1152.webp";
 import dashboard from "../assets/blueprint/02-dashboard.webp";
 import addCar from "../assets/blueprint/03-add-car.webp";
 import carProfile from "../assets/blueprint/04-car-profile.webp";
@@ -23,9 +25,14 @@ import notFound from "../assets/blueprint/16-404.webp";
 const SMALL = { width: 768, height: 512 };
 const LARGE = { width: 1536, height: 1024 };
 
-/** @type {Record<string, { src: string, width: number, height: number, eyebrow: string, heading: string, description: string, layout: "landing" | "inside" | "account" | "not-found" }>} */
+// The Landing sedan is the only full-width illustration, so it alone has smaller copies: the browser picks one from
+// srcSet and sizes (the wall is 67% of a frame capped at 1680 px, and the full width on phones) and downloads only that.
+const LANDING_SRCSET = `${landing768} 768w, ${landing1152} 1152w, ${landing} 1536w`;
+const LANDING_SIZES = "(max-width: 700px) 100vw, min(67vw, 1126px)";
+
+/** @type {Record<string, { src: string, srcSet?: string, sizes?: string, width: number, height: number, eyebrow: string, heading: string, description: string, layout: "landing" | "inside" | "account" | "not-found" }>} */
 export const HEROES = {
-  "01-landing": { src: landing, ...LARGE, layout: "landing", eyebrow: "Built for drivers in Lebanon", heading: "Know your costs. Stay ahead of repairs.", description: "Estimate trip costs with Lebanon’s fuel prices, track fill-ups and see when your next service is due." },
+  "01-landing": { src: landing, srcSet: LANDING_SRCSET, sizes: LANDING_SIZES, ...LARGE, layout: "landing", eyebrow: "Built for drivers in Lebanon", heading: "Know your costs. Stay ahead of repairs.", description: "Estimate trip costs with Lebanon’s fuel prices, track fill-ups and see when your next service is due." },
   "02-dashboard": { src: dashboard, ...SMALL, layout: "inside", eyebrow: "Dashboard", heading: "Welcome back", description: "Your mileage, spending and next service at a glance." },
   "03-add-car": { src: addCar, ...SMALL, layout: "inside", eyebrow: "Your garage", heading: "Add your car", description: "Start with the basics. CarSage will look up the specs it can find." },
   "04-car-profile": { src: carProfile, ...SMALL, layout: "inside", eyebrow: "Car profile", heading: "Your car details", description: "View your specifications and keep your car details up to date." },

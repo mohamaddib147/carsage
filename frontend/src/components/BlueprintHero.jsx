@@ -34,8 +34,11 @@ function BlueprintHero({ art, heading, description, children, aside }) {
           {children}
         </div>
         <div className="bp-hero__wall">
-          {/* Decorative: the heading says what the page is. The size attributes reserve the box before it loads. */}
+          {/* Decorative: the heading says what the page is. The size attributes reserve the box before it loads.
+              srcSet and sizes come before src so the browser never starts the fallback download first. */}
           <img
+            srcSet={hero.srcSet}
+            sizes={hero.sizes}
             src={hero.src}
             alt=""
             width={hero.width}

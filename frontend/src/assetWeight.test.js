@@ -81,8 +81,9 @@ describe("Blueprint hero artwork (remodel)", () => {
   const art = readdirSync(dir);
   const heroes = readFileSync("src/lib/heroes.js", "utf8");
 
-  it("has the 16 handoff WebPs and nothing else (no PNG or embedded-PNG SVG copies)", () => {
-    expect(art).toHaveLength(16);
+  it("has the 16 handoff WebPs plus the two smaller Landing copies, and nothing else (no PNG or embedded-PNG SVG copies)", () => {
+    expect(art).toHaveLength(18);
+    expect(art).toEqual(expect.arrayContaining(["01-landing-768.webp", "01-landing-1152.webp"]));
     for (const name of art) expect(name).toMatch(/^\d\d-[a-z0-9-]+\.webp$/);
   });
 
@@ -90,8 +91,9 @@ describe("Blueprint hero artwork (remodel)", () => {
     expect(heroes).toContain(`../assets/blueprint/${name}"`);
   });
 
-  it.each(art)("%s is 140 kB or less (the landing sedan, the one wide cover image, 440 kB)", (name) => {
-    expect(statSync(join(dir, name)).size).toBeLessThanOrEqual(name.startsWith("01-") ? 440000 : 140000);
+  it.each(art)("%s is 140 kB or less (the landing sedan, the one wide cover image, 440 kB, and its 1152 px copy 200 kB)", (name) => {
+    const limit = { "01-landing.webp": 440000, "01-landing-1152.webp": 200000 }[name] ?? 140000;
+    expect(statSync(join(dir, name)).size).toBeLessThanOrEqual(limit);
   });
 });
 
