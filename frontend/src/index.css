@@ -1366,6 +1366,11 @@ textarea:focus {
   min-height: 100vh;
 }
 
+/* Before the app first renders, the empty root paints the header and hero colour instead of the light page. */
+#root:empty {
+  background: linear-gradient(#003d36 386px, #f3f6f2 0);
+}
+
 /* CAR-67 follow-up: a thin bar across the top while a screen takes longer than
    ~300 ms to download (ScreenLoadingBar). Fixed and above everything, so it
    never moves the layout. The accent colour follows the car theme. */
@@ -4368,8 +4373,7 @@ textarea[aria-invalid="true"] {
   margin-top: 0;
 }
 
-/* Screens without a hero (the loading skeleton, the error boundary) and the Landing sections share the panel width. */
-.route-loading,
+/* Screens without a hero (the error boundary) and the Landing sections share the panel width. */
 .screen-error,
 .landing-page > :not(.bp-hero) {
   width: min(92%, var(--bp-panel));
@@ -4381,9 +4385,13 @@ textarea[aria-invalid="true"] {
   max-width: 980px;
 }
 
-.route-loading,
 .screen-error {
   margin-block: 32px;
+}
+
+/* The loading skeleton's empty hero band keeps the inside pages' height at every width. */
+.route-loading .bp-hero__frame {
+  min-height: 310px;
 }
 
 /* Landing: the wide frame and the full-bleed cutaway sedan, faded in from the left. */
