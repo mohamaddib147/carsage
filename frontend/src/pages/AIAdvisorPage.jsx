@@ -354,7 +354,7 @@ function AIAdvisorPage() {
 
   if (loadingCars) {
     return (
-      <PageShell title="AI Advisor" description="">
+      <PageShell art="09-advisor">
         <p role="status" className="sr-only">Loading your car...</p>
         <div className="skeleton-stack" aria-hidden="true">
           <div className="skeleton-bar skeleton-bar--w-40 skeleton-bar--h-md" />
@@ -366,10 +366,7 @@ function AIAdvisorPage() {
 
   if (cars.length === 0) {
     return (
-      <PageShell
-        title="AI Advisor"
-        description="Add a car before describing an issue. Guidance is tailored to your vehicle."
-      >
+      <PageShell art="09-advisor" description="Add a car before describing an issue. Guidance is tailored to your vehicle.">
         <Link className="btn-primary" to="/cars/new">
           Add Your Car
         </Link>
@@ -378,14 +375,10 @@ function AIAdvisorPage() {
   }
 
   return (
+    <PageShell art="09-advisor">
     <div className="advisor-page">
       <div className="advisor-header">
-        <div>
-          <h1>AI Advisor</h1>
-          <p className="advisor-header__subtitle">
-            Describe a car issue to get DIY-vs-mechanic guidance.
-          </p>
-        </div>
+        {/* Blueprint remodel: the hero carries the h1 and the intro; this row keeps the car and chat controls. */}
         <div className="advisor-header__actions">
           {cars.length > 1 && (
             <div className="form-field advisor-header__car-select">
@@ -615,6 +608,7 @@ function AIAdvisorPage() {
         inspection.
       </p>
     </div>
+    </PageShell>
   );
 }
 

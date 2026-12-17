@@ -8,10 +8,12 @@
 // Not wrapped in <ProtectedRoute>: on a slow connection the recovery
 // session may still be hydrating on first render, and ProtectedRoute would
 // redirect to /login before it finishes instead of waiting it out.
+// Blueprint remodel: the card sits in the account hero (its h1 and artwork), so the card title is an h2.
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
+import BlueprintHero from "../components/BlueprintHero.jsx";
 import Logo from "../components/Logo.jsx";
 import { LIMITS, describeAuthError } from "../lib/limits.js";
 import { ArrowRight } from "../components/icons.jsx";
@@ -60,13 +62,15 @@ function ResetPasswordPage() {
   }
 
   return (
-    <div className="auth-page">
+    <BlueprintHero
+      art="13-reset-password"
+      aside={
       <div className="auth-card">
         <div className="auth-card__badge" aria-hidden="true">
-          <Logo size={36} />
+          <Logo mark />
         </div>
 
-        <h1 className="auth-card__title">Set a new password</h1>
+        <h2 className="auth-card__title">Set a new password</h2>
 
         {loading ? (
           <p className="auth-card__subtitle">Loading...</p>
@@ -142,7 +146,8 @@ function ResetPasswordPage() {
           </form>
         )}
       </div>
-    </div>
+      }
+    />
   );
 }
 

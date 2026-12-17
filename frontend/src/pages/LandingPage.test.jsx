@@ -41,15 +41,17 @@ beforeEach(() => {
 });
 
 describe("LandingPage", () => {
-  // CAR-80: the headline a visitor reads is the page's only h1; before, the h1 was a visually
-  // hidden "CarSage" and the headline was a <p>. The brand name is now text beside the hero mark.
-  it("makes the hero headline the page's h1, with the wordmark as text (normal case)", async () => {
+  // CAR-80, Blueprint remodel: the headline a visitor reads is the page's only h1, as live text with its second
+  // sentence in gold (<em>). The brand is the header's wordmark, so the hero carries no second logo.
+  it("makes the Blueprint hero headline the page's h1 (normal case)", async () => {
     supabase.auth.getSession.mockResolvedValue({ data: { session: null } });
     renderPage();
 
     const headline = screen.getByRole("heading", { level: 1 });
-    expect(headline).toHaveTextContent("Know what your car costs, and what it needs next");
-    expect(screen.getByText("CarSage")).toHaveClass("landing-hero__brand");
+    expect(headline).toHaveTextContent("Know your costs. Stay ahead of repairs.");
+    expect(headline.querySelector("em")).toHaveTextContent("Stay ahead of repairs.");
+    expect(screen.getByText("Built for drivers in Lebanon")).toHaveClass("bp-hero__eyebrow");
+    expect(screen.getByText("Estimate trip costs with Lebanon’s fuel prices, track fill-ups and see when your next service is due.")).toHaveClass("bp-hero__text");
     expect(screen.queryByRole("heading", { name: "CarSage" })).not.toBeInTheDocument();
   });
 
@@ -98,7 +100,7 @@ describe("LandingPage", () => {
     expect(banner.closest(".landing-closing-cta")).not.toBeNull();
     // The old wording is gone everywhere, and no third sign-up button appeared.
     expect(screen.queryByText(/Get Started/)).not.toBeInTheDocument();
-    expect(document.querySelectorAll('a[href="/signup"].btn-primary, a[href="/signup"].btn-accent')).toHaveLength(2);
+    expect(document.querySelectorAll('a[href="/signup"].bp-button, a[href="/signup"].btn-accent')).toHaveLength(2);
     expect(screen.queryByRole("link", { name: /Go to Dashboard/ })).not.toBeInTheDocument();
   });
 
@@ -225,7 +227,7 @@ describe("LandingPage sections and anchors", () => {
 
     await screen.findByRole("region", { name: "More tools" });
     const text = document.body.textContent;
-    expect(text).toContain("Free car care app for drivers in Lebanon");
+    expect(text).toContain("Built for drivers in Lebanon");
     expect(text).not.toMatch(/row-level security|telemetry|predictive|triage|OBD/i);
   });
 
@@ -264,7 +266,7 @@ describe("LandingPage sections and anchors", () => {
     Element.prototype.scrollIntoView = scrollIntoView;
     try {
       renderPage("/#no-such-section");
-      await screen.findByText(/Know what your car costs/);
+      await screen.findByText(/Know your costs/);
 
       expect(scrollIntoView).not.toHaveBeenCalled();
     } finally {
@@ -280,46 +282,30 @@ describe("LandingPage sections and anchors", () => {
   });
 });
 
-describe("LandingPage — logo (CAR-51, CAR-80)", () => {
-  it("shows the brand mark in the hero, decorative, with the wordmark as the text beside it", async () => {
+describe("LandingPage — hero artwork (Blueprint remodel)", () => {
+  it("shows the cutaway sedan as decoration only, sized before it loads, and fetched first", async () => {
     supabase.auth.getSession.mockResolvedValue({ data: { session: null } });
     renderPage();
-    await screen.findByText(/Know what your car costs/);
+    await screen.findByText(/Know your costs/);
 
-    // CAR-80: the mark is cropped out of the lockup and the name is real text, so the image is
-    // decorative (alt="") — otherwise a screen reader would read "CarSage" twice.
-    // The footer (with its own logo) moved to App.jsx (CAR-52), rendered once for every screen —
-    // see LegalPages.test.jsx for its coverage.
+    const art = document.querySelector(".bp-hero--landing .bp-hero__wall img");
+    expect(art).toHaveAttribute("alt", "");
+    expect(art.getAttribute("src")).toMatch(/01-landing/);
+    expect([art.getAttribute("width"), art.getAttribute("height")]).toEqual(["1536", "1024"]);
+    expect(art).toHaveAttribute("fetchpriority", "high");
     expect(screen.queryByRole("img", { name: "CarSage" })).not.toBeInTheDocument();
-    const mark = document.querySelector(".landing-hero__brand .logo--mark");
-    expect(mark).not.toBeNull();
-    expect(mark.getAttribute("alt")).toBe("");
   });
 
-  // The crop is what hides the lockup's own wordmark and tagline. Without it the hero would show
-  // "CarSage" twice, and jsdom applies no stylesheet, so this is checked on the CSS text.
-  it("crops the lockup to its icon in CSS", () => {
-    expect(readFileSync("src/index.css", "utf8")).toMatch(
-      /\.logo--mark \{\s*aspect-ratio: 373 \/ 344;\s*object-fit: cover;\s*object-position: top;/,
-    );
-  });
+  it("offers 768, 1152 and 1536 px copies so a phone never downloads the full-size sedan", async () => {
+    supabase.auth.getSession.mockResolvedValue({ data: { session: null } });
+    renderPage();
+    await screen.findByText(/Know your costs/);
 
-  // The ratio above is measured off logo.svg, so it silently stops cropping if that artwork is
-  // re-laid-out — and logo.svg's own header says it is kept in sync by hand with two other files.
-  // Nothing else would fail: the hero would just show the lockup's "CarSage" under the icon again.
-  // So pin the geometry the ratio assumes. If this fails, re-measure the icon's extent in a browser
-  // (the bottom of the paths' bounding boxes) and update .logo--mark's aspect-ratio to 373:<that>.
-  it("logo.svg still has the geometry the crop ratio was measured from", () => {
-    const svg = readFileSync("src/assets/logo.svg", "utf8");
-    expect(svg).toMatch(/viewBox="0 0 373 480"/);
-    // The wordmark sits below the icon: its text box starts at y=345, past the 344-row crop.
-    expect(svg).toMatch(/<text x="186\.5" y="412"[^>]*font-size="62"/);
-    expect(svg).toMatch(/<text x="186\.5" y="448"[^>]*font-size="19"/);
-    // Three icon paths above it, and no fourth drawn element that could reach lower.
-    expect(svg.match(/<path\b/g)).toHaveLength(3);
-    expect(svg.match(/<text\b/g)).toHaveLength(2);
+    const art = document.querySelector(".bp-hero--landing .bp-hero__wall img");
+    const widths = art.getAttribute("srcset").split(", ").map((c) => c.split(" ")[1]);
+    expect(widths).toEqual(["768w", "1152w", "1536w"]);
+    expect(art.getAttribute("sizes")).toBe("(max-width: 700px) 100vw, min(67vw, 1126px)");
+    // srcset is written before src, so the fallback never starts downloading first.
+    expect(art.getAttributeNames().indexOf("srcset")).toBeLessThan(art.getAttributeNames().indexOf("src"));
   });
 });
-
-// The decorative background texture is rendered once, site-wide, in App.jsx
-// rather than per page — see App.test.jsx for its tests.

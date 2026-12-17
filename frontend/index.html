@@ -2,10 +2,9 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <!-- favicon.svg is a copy of frontend/src/assets/favicon-icon.svg — a
-         cleaner icon export (car+brain in a ring, no wordmark), with a
-         prefers-color-scheme style baked in so it auto-switches to white on
-         a dark browser tab. Keep in sync. -->
+    <!-- favicon.svg is a copy of frontend/src/assets/favicon-icon.svg: the Blueprint
+         compact speedometer mark (the handoff's simplified 16/32 px linework) on its
+         own dark green tile, so it reads on light and dark browser tabs. Keep in sync. -->
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <!-- CAR-68: the two brand font files are preloaded so they arrive in
          parallel with the CSS instead of after it. Vite rewrites these two
@@ -17,10 +16,10 @@
     <link rel="preload" href="/src/assets/fonts/manrope-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/src/assets/fonts/space-grotesk-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CarSage: The Mindful Driver's Co-Pilot</title>
+    <title>CarSage | Fuel Costs &amp; Car Maintenance in Lebanon</title>
     <meta
       name="description"
-      content="Everything about your car, in one place. Plan trips with real-world fuel cost estimates, and get clear DIY-or-mechanic guidance for any car issue."
+      content="Estimate trip costs with Lebanon’s fuel prices, track fill-ups and expenses, and stay ahead of car maintenance. Free for drivers in Lebanon."
     />
 
     <!-- Open Graph / social link previews (LinkedIn, Slack, Jira, ...).
@@ -30,23 +29,25 @@
          both if the production URL ever changes. -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="CarSage" />
-    <meta property="og:title" content="CarSage: The Mindful Driver's Co-Pilot" />
+    <meta property="og:title" content="CarSage | Know your costs. Stay ahead of repairs." />
     <meta
       property="og:description"
-      content="Everything about your car, in one place. Plan trips with real-world fuel cost estimates, and get clear DIY-or-mechanic guidance for any car issue."
+      content="Estimate trip costs with Lebanon’s fuel prices, track fill-ups and expenses, and stay ahead of car maintenance. Free for drivers in Lebanon."
     />
     <meta property="og:url" content="https://carsage.netlify.app/" />
     <meta property="og:image" content="https://carsage.netlify.app/og-image.png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="CarSage: Know your costs. Stay ahead of repairs. A blueprint drawing of a sedan on dark green." />
 
     <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content="CarSage: The Mindful Driver's Co-Pilot" />
+    <meta name="twitter:title" content="CarSage | Know your costs. Stay ahead of repairs." />
     <meta
       name="twitter:description"
-      content="Everything about your car, in one place. Plan trips with real-world fuel cost estimates, and get clear DIY-or-mechanic guidance for any car issue."
+      content="Estimate trip costs with Lebanon’s fuel prices, track fill-ups and expenses, and stay ahead of car maintenance. Free for drivers in Lebanon."
     />
     <meta name="twitter:image" content="https://carsage.netlify.app/og-image.png" />
+    <meta name="twitter:image:alt" content="CarSage: Know your costs. Stay ahead of repairs. A blueprint drawing of a sedan on dark green." />
   </head>
   <body>
     <div id="root"></div>

@@ -68,12 +68,14 @@ beforeEach(() => {
 });
 
 describe("CarOnboardingPage", () => {
-  it("has the heading 'Meet Your Car' (CAR-52) and a helpful subheading, not the old 'Add Your Car'", async () => {
+  // Blueprint remodel: the approved hero copy replaces CAR-52's "Meet Your Car" heading.
+  it("has the Blueprint hero: 'Add your car' as the only h1, with its eyebrow and intro", async () => {
     renderPage();
 
-    expect(await screen.findByRole("heading", { name: "Meet Your Car" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Add Your Car" })).not.toBeInTheDocument();
-    expect(screen.getByText(/Add your vehicle details to get started/)).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { level: 1, name: "Add your car" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
+    expect(screen.getByText("Your garage")).toBeInTheDocument();
+    expect(screen.getByText("Start with the basics. CarSage will look up the specs it can find.")).toBeInTheDocument();
   });
 
   it("inserts a new car with the logged-in user's id and navigates to its profile (normal case)", async () => {

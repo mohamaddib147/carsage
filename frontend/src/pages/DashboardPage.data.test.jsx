@@ -382,8 +382,8 @@ describe("quick actions and the three lower cards", () => {
     expect(indexCss).toMatch(/\.dashboard-chip__dot \{[^}]*border-radius:\s*50%[^}]*var\(--chip-dot\)/);
   });
 
-  it("styles the accent and outline variants in the stylesheet", () => {
-    expect(indexCss).toMatch(/\.dashboard-action--cta[^{]*\{[^}]*var\(--color-accent\)/);
+  it("styles the gold call-to-action and outline variants in the stylesheet", () => {
+    expect(indexCss).toMatch(/\.dashboard-action--cta[^{]*\{[^}]*var\(--brand-gold\)/);
     expect(indexCss).toMatch(/\.dashboard-action--outline[^{]*\{[^}]*transparent/);
   });
 

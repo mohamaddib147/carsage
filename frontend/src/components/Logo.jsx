@@ -1,42 +1,32 @@
-// CarSage brand mark (CAR-51): the finalized logo — a real, transparent SVG
-// (circular car+brain icon, "CarSage" wordmark and "The Mindful Driver's
-// Co-Pilot" tagline), replacing both the earlier hand-coded placeholder SVG
-// and the interim raster (JPEG) version. Used everywhere the brand mark
-// appears: the site header (every screen, via SiteNav) and the Landing
-// page's hero and footer.
+// CarSage brand mark (Blueprint remodel): the outlined wordmark whose C is an open speedometer (19 ticks, gold needle,
+// no numerals), and the square symbol on its own for small badges. Artwork comes from the approved handoff
+// (Remodel/brand): carsage-on-green.svg on the dark header, carsage-on-white.svg on light surfaces (the footer),
+// symbol-on-white.svg for the auth card badge. Every lettering stroke is a path, so an <img> renders it without fonts.
 //
-// Two color variants, since the artwork's outline and wordmark are dark
-// green (#114E38): on the site header's own dark green background
-// (--color-primary) that's nearly invisible, so `onDark` swaps in
-// logo-on-dark.svg — the same artwork with the outline/text in white
-// instead (generated from logo.svg; see that file's own comment). The gold
-// brain accent is unchanged in both, since gold already reads on both.
+// Imported with ?no-inline: the files are under Vite's 4 kB inline limit, and a data: URI would be blocked by the
+// Content-Security-Policy img-src (public/_headers), which allows 'self' and not data:.
+// Size is set in CSS (.logo--wordmark / .logo--mark), so the header can follow the --bp-logo-width breakpoints.
 
-import logo from "../assets/logo.svg";
-import logoOnDark from "../assets/logo-on-dark.svg";
+import wordmarkOnGreen from "../assets/carsage-on-green.svg?no-inline";
+import wordmarkOnWhite from "../assets/carsage-on-white.svg?no-inline";
+import symbolOnWhite from "../assets/symbol-on-white.svg?no-inline";
 
 /**
- * The full CarSage brand lockup. `size` is the rendered height in px; width
- * follows the image's own aspect ratio, so it never looks stretched.
- *
- * `mark` (CAR-80) shows the icon alone, for a caller that sets the wordmark
- * as real text beside it. The artwork is vertical — the icon in the top 344
- * rows of a 373x480 grid, then "CarSage" and the tagline as <text> baselined
- * at y=412 and y=448 — so the icon is cropped out of the same file in CSS
- * (`.logo--mark`, which carries the measurement) rather than imported
- * separately: no second asset to keep in sync, nothing added to the bundle,
- * and the on-dark variant still applies. The image is then decorative
- * (alt=""), since the text beside it carries the name.
- * @param {{ size?: number, onDark?: boolean, mark?: boolean, className?: string }} props
+ * The CarSage logo image.
+ * @param {{ onDark?: boolean, mark?: boolean, className?: string }} props
+ *   onDark: the light-lettered wordmark for the dark green header.
+ *   mark: the symbol alone, decorative (alt=""), for a caller whose surroundings already carry the name.
  * @returns {JSX.Element}
  */
-function Logo({ size = 32, onDark = false, mark = false, className = "" }) {
+function Logo({ onDark = false, mark = false, className = "" }) {
+  const src = mark ? symbolOnWhite : onDark ? wordmarkOnGreen : wordmarkOnWhite;
   return (
     <img
-      src={onDark ? logoOnDark : logo}
+      src={src}
       alt={mark ? "" : "CarSage"}
-      className={`logo ${mark ? "logo--mark " : ""}${className}`}
-      style={{ height: size, width: "auto" }}
+      className={`logo ${mark ? "logo--mark" : "logo--wordmark"} ${className}`.trim()}
+      width={mark ? 64 : 331}
+      height={mark ? 64 : 80}
     />
   );
 }
