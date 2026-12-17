@@ -120,3 +120,29 @@ describe("public/og-image.png social preview", () => {
     expect(meta("name", "twitter:image:alt")).toBe(meta("property", "og:image:alt"));
   });
 });
+
+// Approved page and sharing copy (Blueprint release). The description keeps its typographic apostrophe (U+2019), and the title's
+// ampersand is escaped in the HTML.
+describe("index.html page and sharing metadata", () => {
+  const html = readFileSync("index.html", "utf8");
+  const meta = (attr, name) => new RegExp(`<meta\\s+${attr}="${name}"\\s+content="([^"]*)"`).exec(html)?.[1];
+  const DESCRIPTION = "Estimate trip costs with Lebanon\u2019s fuel prices, track fill-ups and expenses, and stay ahead of car maintenance. Free for drivers in Lebanon.";
+  const SHARE_TITLE = "CarSage | Know your costs. Stay ahead of repairs.";
+
+  it("has the approved page title and meta description", () => {
+    expect(/<title>([^<]*)<\/title>/.exec(html)[1]).toBe("CarSage | Fuel Costs &amp; Car Maintenance in Lebanon");
+    expect(meta("name", "description")).toBe(DESCRIPTION);
+  });
+
+  it("has the approved Open Graph and Twitter title and description", () => {
+    expect(meta("property", "og:title")).toBe(SHARE_TITLE);
+    expect(meta("name", "twitter:title")).toBe(SHARE_TITLE);
+    expect(meta("property", "og:description")).toBe(DESCRIPTION);
+    expect(meta("name", "twitter:description")).toBe(DESCRIPTION);
+  });
+
+  it("declares UTF-8 first and keeps none of the old tagline (edge case)", () => {
+    expect(html).toMatch(/<head>\s*<meta charset="UTF-8" \/>/);
+    expect(html).not.toMatch(/Mindful Driver|Everything about your car/);
+  });
+});
