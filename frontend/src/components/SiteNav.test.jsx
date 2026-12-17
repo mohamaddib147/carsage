@@ -307,12 +307,12 @@ describe("SiteNav brand logo (CAR-51)", () => {
     expect(brandLink.querySelector("img")).toBeInTheDocument();
   });
 
-  it("uses the on-dark (white) logo variant — the header background is dark green", async () => {
+  it("uses the green-surface (light lettering) wordmark: the header is the dark Blueprint surface", async () => {
     supabase.auth.getSession.mockResolvedValue({ data: { session: null } });
     renderNav();
 
     const brandLink = await screen.findByRole("link", { name: "CarSage home" });
-    expect(brandLink.querySelector("img").src).toMatch(/on-dark/);
+    expect(brandLink.querySelector("img").src).toMatch(/carsage-on-green/);
   });
 });
 

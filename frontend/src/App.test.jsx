@@ -47,9 +47,9 @@ function renderAtPath(path) {
 describe("App routing — public screens", () => {
   it("renders the Landing screen at /", () => {
     renderAtPath("/");
-    // CAR-80: the hero headline is the page's h1 (it was a visually hidden "CarSage" before).
+    // CAR-80, Blueprint remodel: the hero headline is the page's h1.
     expect(
-      screen.getByRole("heading", { name: /Know what your car costs/ }),
+      screen.getByRole("heading", { level: 1, name: "Know your costs. Stay ahead of repairs." }),
     ).toBeInTheDocument();
   });
 
@@ -70,7 +70,7 @@ describe("App routing — public screens", () => {
     renderAtPath("/this-route-does-not-exist");
     // CAR-67: Not Found is lazily loaded, so wait for its chunk.
     expect(
-      await screen.findByRole("heading", { name: "Page Not Found" }),
+      await screen.findByRole("heading", { level: 1, name: "A wrong turn" }),
     ).toBeInTheDocument();
   });
 
@@ -206,31 +206,13 @@ describe("App routing — every route is either protected or deliberately public
   });
 });
 
-describe("App — decorative background texture (CAR-51 follow-up)", () => {
-  // Rendered once here (not per page) so it shows on every screen without
-  // each page having to place it itself.
-  it.each([["/"], ["/login"], ["/signup"]])(
-    "shows the background texture at %s",
-    (path) => {
-      renderAtPath(path);
-
-      expect(document.querySelector(".app-background-texture")).toBeInTheDocument();
-    },
-  );
-
-  it("is purely decorative — invisible to assistive tech, never mistaken for a real image", () => {
+describe("App: Blueprint shell (remodel)", () => {
+  it("scopes the Blueprint tokens around the header, page and footer, and no longer draws the tire watermark", () => {
     renderAtPath("/");
 
-    const texture = document.querySelector(".app-background-texture");
-    expect(texture).toHaveAttribute("aria-hidden", "true");
-    expect(texture).toHaveAttribute("alt", "");
-    // Doesn't show up as an accessible image alongside the real logo.
-    expect(screen.queryAllByRole("img")).not.toContainEqual(texture);
-  });
-
-  it("renders exactly once, not duplicated per route change", () => {
-    renderAtPath("/dashboard"); // redirects to Log In, but the texture is outside the route table
-
-    expect(document.querySelectorAll(".app-background-texture")).toHaveLength(1);
+    const scope = document.querySelector(".carsage-blueprint");
+    expect(scope).toContainElement(document.querySelector("nav"));
+    expect(scope).toContainElement(document.querySelector("main"));
+    expect(document.querySelector(".app-background-texture")).not.toBeInTheDocument();
   });
 });

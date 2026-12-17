@@ -23,4 +23,12 @@ describe("RouteLoading", () => {
     expect(container.querySelector(".skeleton-stack")).toHaveAttribute("aria-hidden", "true");
     expect(screen.getAllByRole("status")).toHaveLength(1);
   });
+
+  it("sits under an empty, hidden Blueprint hero band so no light page flashes before the real hero", () => {
+    const { container } = render(<RouteLoading />);
+    const band = container.querySelector(".route-loading > .bp-hero");
+    expect(band).toHaveAttribute("aria-hidden", "true");
+    expect(band).toHaveTextContent("");
+    expect(container.querySelector(".route-loading > .bp-panel")).toContainElement(screen.getByRole("status"));
+  });
 });

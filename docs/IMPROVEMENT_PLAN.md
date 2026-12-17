@@ -2321,3 +2321,25 @@ Then stop and wait for my OK.
 - **The deployed site and backend.** Everything was checked on a local build; the Netlify headers, the Render service and the fuel-price scraper on the host's network were not.
 - **The CSS and JS costs in each item** are estimates, except the measured figures in PLAN-01 and PLAN-02.
 - **A screen reader.** Only automated rules and keyboard order were checked.
+
+## PLAN-15 result: live RLS re-test, 2026-12-07
+
+`backend/scripts/verify_rls.py` ran once against the live project (after the PLAN-15 additions to the script). **Exit code 0: 302 checks passed, 0 gaps, 0 failed cleanup steps.**
+
+| Section | Table or bucket | Passed | Gaps |
+|---|---|---|---|
+| 0 | Owner positive controls, incl. `cars_vin_format_check` (bad VIN refused, valid VIN accepted) | 15 | 0 |
+| 1 to 6 | `profiles`, `cars`, `trips`, `advisor_conversations`, `advisor_messages`: another user cannot read, forge, edit, re-assign or delete | 33 | 0 |
+| 7 | `advisor_messages`: the owner cannot edit a message's text; another user cannot mark an AI DIY reply as fixed; the owner can | 4 | 0 |
+| 8 | Anonymous visitors on every table above, `fuel_prices` and `fuel_logs` | 17 | 0 |
+| 9 | `fuel_prices` (service only) | 2 | 0 |
+| 10 | `fuel_logs`: owner-only read, insert and delete; nobody edits; database limits and odometer | 45 | 0 |
+| 11 | `maintenance_items`, `maintenance_records` | 56 | 0 |
+| 12 | `car_expenses` | 41 | 0 |
+| 13 | `api_limits`, `api_usage`, `api_usage_global`, `storage_cleanup_queue` (service only) | 17 | 0 |
+| 14 | `record-photos` bucket, `maintenance_record_photos`, `car_expense_receipts` (3 receipts accepted, the 4th refused; the 101st photo refused; the cleanup queue drained) | 63 | 0 |
+| 15 | `car-photos` bucket: the owner uploads and deletes in their own folder; another user cannot read, overwrite or delete; anonymous cannot read | 9 | 0 |
+
+**Leftover check (read-only, after the run):** no throwaway users in auth, no profiles or rows without an owner in any user table, `storage_cleanup_queue` empty, no `rls_probe` rows, no storage files in `record-photos` or `car-photos` whose folder belongs to a missing user. Nothing to remove by hand.
+
+**Known, not changed by this item:** trips can still be edited by their owner (an UPDATE policy and grants exist; section 0 checks that it works). Leaked-password protection is off in Supabase Auth (security advisor warning; a dashboard setting).

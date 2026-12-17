@@ -43,10 +43,10 @@ describe("wide screens: the desktop bar is untouched (CAR-74)", () => {
 });
 
 describe("860 px and below: one fixed row with a Menu button (CAR-74)", () => {
-  it("the bar is a 64 px flex row that cannot wrap", () => {
+  it("the bar is a 62 px flex row (Blueprint) that cannot wrap", () => {
     const bar = inMedia(narrow, ".site-nav");
     expect(bar).toMatch(/display: flex/);
-    expect(bar).toMatch(/height: 64px/);
+    expect(bar).toMatch(/height: 62px/);
     expect(bar).not.toMatch(/flex-wrap: wrap/);
   });
 
@@ -94,18 +94,18 @@ describe("no layout jump while a page loads (CAR-74)", () => {
 });
 
 describe("sticky header, scroll shadow and active bar (CAR-77)", () => {
-  it("is sticky at the top, 72 px tall on desktop, and above the page", () => {
+  it("is sticky at the top, 76 px tall on desktop (Blueprint masthead), and above the page", () => {
     const bar = rule(".site-nav");
     expect(bar).toMatch(/position: sticky/);
     expect(bar).toMatch(/top: 0/);
-    expect(bar).toMatch(/height: 72px/);
+    expect(bar).toMatch(/height: 76px/);
     expect(bar).toMatch(/z-index: 50/);
   });
 
-  it("stays sticky in the 64 px narrow row, and the panel still drops from it", () => {
+  it("stays sticky in the 62 px narrow row, and the panel still drops from it", () => {
     const bar = inMedia(narrow, ".site-nav");
     expect(bar).toMatch(/position: sticky/);
-    expect(bar).toMatch(/height: 64px/);
+    expect(bar).toMatch(/height: 62px/);
     expect(inMedia(narrow, ".site-nav__panel")).toMatch(/position: absolute/);
   });
 
@@ -117,20 +117,21 @@ describe("sticky header, scroll shadow and active bar (CAR-77)", () => {
   });
 
   it("scroll-padding-top on <html> keeps anchors and focus clear of the bar, by more than the bar's height", () => {
-    expect(rule("html")).toMatch(/scroll-padding-top: 88px/); // desktop bar is 72 px
-    expect(inMedia(narrow, "html")).toMatch(/scroll-padding-top: 80px/); // narrow bar is 64 px
+    expect(rule("html")).toMatch(/scroll-padding-top: 92px/); // desktop bar is 76 px
+    expect(inMedia(narrow, "html")).toMatch(/scroll-padding-top: 78px/); // narrow bar is 62 px
   });
 
   it("no per-element scroll-margin is left to disagree with it", () => {
     expect(css).not.toMatch(/scroll-margin-top: 96px/);
   });
 
-  it("the active link has a 2 px white bar (a 3 px left-edge bar in the panel), and no accent underline", () => {
+  it("the active link has a 2 px Blueprint gold bar (a 3 px left-edge bar in the panel), and no underline", () => {
     const bar = /\.site-nav__links > li > a\.active::after,\s+\.site-nav__menu-btn\.active::after \{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(bar).toMatch(/height: 2px/);
-    expect(bar).toMatch(/background-color: #ffffff/);
+    expect(bar).toMatch(/background-color: var\(--bp-action\)/);
     expect(narrow).toMatch(/\.site-nav__menu-btn\.active::after \{[^}]*width: 3px/);
-    expect(rule(".site-nav__menu-btn.active")).toBe("");
+    // Blueprint: the current item (link or Manage car button) is gold text, and nothing else changes on it.
+    expect(rule(".site-nav__menu-btn.active").trim()).toBe("color: var(--bp-action);");
     const hover = /\.site-nav__links a:hover,\s+\.site-nav__links a\.active \{([^}]*)\}/.exec(css)?.[1] ?? "";
     expect(hover).not.toMatch(/text-decoration/);
   });

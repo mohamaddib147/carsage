@@ -1,8 +1,8 @@
 // Sign Up / Log In screen — combined auth entry point per the wireframes.
 // Handles both modes with one form, wired to Supabase Auth via useAuth().
-// Layout matches docs/stitch_carsage_landing_page/carsage_sign_up_authentication:
-// centered card, segmented Sign Up/Log In tab switcher, filled rounded
-// inputs. Out-of-scope elements from that reference (VIN quick-add,
+// Blueprint remodel: the card sits in the account hero (BlueprintHero "aside"), whose h1 and artwork follow the
+// mode (login, signup, forgot password); the card's own title is an h2. Card layout from the earlier Stitch
+// reference: segmented Sign Up/Log In tab switcher, filled rounded inputs. Out-of-scope elements from that reference (VIN quick-add,
 // marketing/trust footer) are intentionally omitted.
 // Mentor feedback (no Jira task): adds a "Continue with Google" option —
 // Apple/"Sign in with Apple" is left out for now, since it needs a paid
@@ -11,6 +11,7 @@
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "../auth/AuthContext.jsx";
+import BlueprintHero from "../components/BlueprintHero.jsx";
 import Logo from "../components/Logo.jsx";
 import { loginDestination } from "../auth/loginDestination.js";
 import { LIMITS, describeAuthError } from "../lib/limits.js";
@@ -161,10 +162,12 @@ function AuthPage() {
   }
 
   return (
-    <div className="auth-page">
+    <BlueprintHero
+      art={mode === "forgot" ? "12-forgot-password" : isSignUp ? "11-signup" : "10-login"}
+      aside={
       <div className="auth-card">
         <div className="auth-card__badge" aria-hidden="true">
-          <Logo size={36} />
+          <Logo mark />
         </div>
 
         <div className="auth-tabs">
@@ -194,7 +197,7 @@ function AuthPage() {
 
         {mode === "forgot" ? (
           <>
-            <h1 className="auth-card__title">Reset your password</h1>
+            <h2 className="auth-card__title">Reset your password</h2>
             <p className="auth-card__subtitle">
               Enter your account email and we&apos;ll send you a link to set a new password.
             </p>
@@ -247,7 +250,7 @@ function AuthPage() {
           </>
         ) : (
           <>
-            <h1 className="auth-card__title">{isSignUp ? "Sign Up" : "Log In"}</h1>
+            <h2 className="auth-card__title">{isSignUp ? "Sign Up" : "Log In"}</h2>
             <p className="auth-card__subtitle">
               {isSignUp
                 ? "Create your free account to start tracking your cars."
@@ -353,7 +356,8 @@ function AuthPage() {
           </>
         )}
       </div>
-    </div>
+      }
+    />
   );
 }
 

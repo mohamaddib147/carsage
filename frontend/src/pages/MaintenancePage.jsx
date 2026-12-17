@@ -546,7 +546,7 @@ function MaintenancePage() {
 
   if (loadingCars) {
     return (
-      <PageShell title="Maintenance" description="">
+      <PageShell art="07-maintenance">
         <p role="status" className="sr-only">Loading your cars...</p>
         <div className="skeleton-stack" aria-hidden="true">
           <div className="skeleton-bar skeleton-bar--w-40 skeleton-bar--h-md" />
@@ -558,7 +558,7 @@ function MaintenancePage() {
 
   if (cars.length === 0) {
     return (
-      <PageShell title="Maintenance" description="Add a car before tracking its maintenance.">
+      <PageShell art="07-maintenance" description="Add a car before tracking its maintenance.">
         <Link className="btn-primary" to="/cars/new">
           Add Your Car
         </Link>
@@ -571,10 +571,7 @@ function MaintenancePage() {
   const setPanelField = (field, value) => setPanelValues((values) => ({ ...values, [field]: value }));
 
   return (
-    <PageShell
-      title="Maintenance"
-      description="Keep track of your car's regular servicing and see what's due."
-    >
+    <PageShell art="07-maintenance">
       <div className="maintenance-toolbar">
         {cars.length > 1 ? (
           <div className="form-field maintenance-toolbar__car">

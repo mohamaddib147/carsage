@@ -273,7 +273,7 @@ function SiteNav() {
       onBlur={handleNavBlur}
     >
       <NavLink to="/" end className="site-nav__brand" aria-label="CarSage home">
-        <Logo onDark size={48} />
+        <Logo onDark />
       </NavLink>
 
       {status === "loading" ? (

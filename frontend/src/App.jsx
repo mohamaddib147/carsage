@@ -1,4 +1,4 @@
-// Root component — defines client-side routing for all CarSage screens (the 7
+// Root component â€” defines client-side routing for all CarSage screens (the 7
 // original ones plus the Fuel Log, CAR-53, Maintenance, CAR-62, and Expenses, CAR-64) and the
 // placeholder Terms / Privacy pages linked from the footer.
 //
@@ -16,7 +16,6 @@
 
 import { Suspense, useLayoutEffect, useRef } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
-import backgroundTexture from "./assets/background-texture-icon.svg";
 import ColdStartBanner from "./components/ColdStartBanner.jsx";
 import RouteLoading from "./components/RouteLoading.jsx";
 import ScreenErrorBoundary from "./components/ScreenErrorBoundary.jsx";
@@ -63,20 +62,7 @@ function App() {
   }, [pathname]);
 
   return (
-    <>
-      {/* Decorative only, never a second brand mark (CAR-51 follow-up):
-          fixed to fill the viewport so it shows on every screen without
-          each page having to place it. background-texture-icon.svg is a
-          crop of background-texture-svg.svg down to just the gear/tire/
-          wrench circle — no baked-in text, unlike the source file. aria-
-          hidden + empty alt keep it invisible to assistive tech; low
-          opacity and z-index: -1 keep it behind all real content. */}
-      <img
-        src={backgroundTexture}
-        alt=""
-        aria-hidden="true"
-        className="app-background-texture"
-      />
+    <div className="carsage-blueprint">
       <ScreenLoadingBar active={slowScreenLoad} />
       <SiteNav />
       <ColdStartBanner />
@@ -176,7 +162,7 @@ function App() {
             Privacy Policy are linked from every screen's footer. */}
         <SiteFooter />
       </main>
-    </>
+    </div>
   );
 }
 

@@ -492,7 +492,7 @@ function TripPlannerPage() {
 
   if (loadingCar) {
     return (
-      <PageShell title="Trip Planner" description="">
+      <PageShell art="05-trip-planner">
         <p role="status" className="sr-only">Loading your car...</p>
         <div className="skeleton-stack" aria-hidden="true">
           <div className="skeleton-bar skeleton-bar--w-40 skeleton-bar--h-md" />
@@ -504,10 +504,7 @@ function TripPlannerPage() {
 
   if (cars.length === 0) {
     return (
-      <PageShell
-        title="Trip Planner"
-        description="Add a car before planning a trip. Fuel cost is calculated from its fuel efficiency."
-      >
+      <PageShell art="05-trip-planner" description="Add a car before planning a trip. Fuel cost is calculated from its fuel efficiency.">
         <Link className="btn-primary" to="/cars/new">
           Add Your Car
         </Link>
@@ -536,10 +533,7 @@ function TripPlannerPage() {
   const hasTrafficComparison = result?.estimated_cost_current_traffic_lbp != null;
 
   return (
-    <PageShell
-      title="Trip Planner"
-      description="Enter a destination to get estimated fuel cost and travel time."
-    >
+    <PageShell art="05-trip-planner">
       <div className="route-params-card">
         <p className="form-section-label">Route Parameters</p>
 

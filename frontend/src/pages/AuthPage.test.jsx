@@ -104,6 +104,11 @@ describe("AuthPage — Log In", () => {
 });
 
 describe("AuthPage — Sign Up", () => {
+  it("shows the Blueprint signup description", () => {
+    renderAuthPage("/signup");
+    expect(screen.getByText("One place for fuel costs, maintenance tracking and advice about your car.")).toBeInTheDocument();
+  });
+
   it("creates an account and redirects when no email confirmation is required (normal case)", async () => {
     const user = userEvent.setup();
     supabase.auth.signUp.mockResolvedValue({

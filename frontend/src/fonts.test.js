@@ -91,8 +91,8 @@ describe("tokens and where they are used", () => {
 
   // CAR-80: the hero headline is now an h1, so it is covered by the heading levels; the hero's
   // wordmark is the styled non-heading text that still has to be listed by name.
-  it("every heading level and the Landing hero wordmark use the heading font", () => {
-    const rule = /(h1,\s*h2,\s*h3,\s*h4,\s*h5,\s*h6,\s*\.landing-hero__brand)\s*\{([^}]*)\}/.exec(indexCss);
+  it("every heading level uses the heading font (the Landing wordmark is now the logo image)", () => {
+    const rule = /(h1,\s*h2,\s*h3,\s*h4,\s*h5,\s*h6)\s*\{([^}]*)\}/.exec(indexCss);
     expect(rule).not.toBeNull();
     expect(rule[2]).toContain("font-family: var(--font-heading);");
   });

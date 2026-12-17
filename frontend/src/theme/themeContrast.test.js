@@ -111,12 +111,33 @@ describe.each(themes)("theme: %s", (name, theme) => {
   });
 });
 
+// Blueprint remodel: the header is the fixed Blueprint surface, not the car's primary, so its text is checked once, on it.
+describe("header text on the Blueprint surface", () => {
+  const token = (name) => new RegExp(`--${name}: (#[0-9a-f]{6});`).exec(css)?.[1];
+  const surface = token("bp-surface");
+
+  it("the links and the Manage car button use the light on-surface colour, at full strength, and reach 4.5:1", () => {
+    for (const selector of [".site-nav__links a", ".site-nav__menu-btn"]) {
+      expect(rule(selector)?.decls.color, selector).toBe("var(--bp-on-surface)");
+      expect(rule(selector)?.decls.opacity, selector).toBeUndefined();
+    }
+    expect(contrast(token("bp-on-surface"), surface)).toBeGreaterThanOrEqual(AA);
+  });
+
+  it("the gold of the current link, and the gold Sign Up / Log In pill's dark text, reach 4.5:1", () => {
+    expect(contrast(token("bp-action"), surface)).toBeGreaterThanOrEqual(AA);
+    expect(rule(".site-nav__auth-link")?.decls.color).toBe("var(--bp-action-text)");
+    expect(rule(".site-nav__auth-link")?.decls["background-color"]).toBe("var(--bp-action)");
+    expect(contrast(token("bp-action-text"), token("bp-action"))).toBeGreaterThanOrEqual(AA);
+  });
+});
+
 describe("semi-transparent white text on the primary colour", () => {
   // Selectors whose text is white at less than full strength, drawn on the primary colour (or a primary-coloured bubble).
-  const opacityRules = [".site-nav__links a", ".site-nav__menu-btn"];
+  const opacityRules = [];
   const rgbaRules = [".landing-closing-cta p", ".advisor-fix-feedback__prompt", ".advisor-fix-feedback__answered"];
 
-  it.each(opacityRules)("%s keeps 4.5:1 on every theme's primary at its opacity", (selector) => {
+  it.skipIf(opacityRules.length === 0).each(opacityRules)("%s keeps 4.5:1 on every theme's primary at its opacity", (selector) => {
     const alpha = Number(rule(selector)?.decls.opacity);
     expect(alpha, `${selector} has an opacity`).toBeGreaterThan(0);
     for (const [name, theme] of themes) {
@@ -152,9 +173,23 @@ describe("the stylesheet keeps the accent colour for fills", () => {
     // Exactly these rules fill with the accent and set a text colour. A rule that loses the accent fails here by name, and a new accent
     // fill must be added on purpose. (.advisor-badge--diy and .maintenance-badge--due_soon used to be here; CAR-81 moved those two to
     // the fixed --status-* colours, which no theme changes: see statusColours.test.js. The Dashboard's accent "Log a fill-up" button was added on purpose.)
-    const ACCENT_FILLS = [".btn-accent", ".cold-start-banner", ".dashboard-action--cta", ".site-nav__auth-link"];
+    // The header's Sign Up / Log In pill moved to the fixed Blueprint gold in the remodel (checked in "header text" above), and the
+    // site's own actions (.btn-accent, .dashboard-action--cta) moved to the fixed --brand-* fills (checked below).
+    const ACCENT_FILLS = [".cold-start-banner"];
     expect(fills.map((r) => r.selector).sort()).toEqual(ACCENT_FILLS);
     for (const r of fills) expect(r.decls.color, r.selector).toBe("var(--color-on-accent)");
+  });
+
+  it("the site's own actions use the fixed Blueprint brand fills, readable in every theme", () => {
+    const root = rule(":root").decls;
+    expect(contrast("#ffffff", root["--brand-primary"])).toBeGreaterThanOrEqual(AA);
+    expect(contrast("#ffffff", root["--brand-primary-hover"])).toBeGreaterThanOrEqual(AA);
+    expect(contrast(root["--brand-on-gold"], root["--brand-gold"])).toBeGreaterThanOrEqual(AA);
+    for (const sel of [".btn-primary", ".dashboard-action"]) expect(rule(sel)?.decls["background-color"], sel).toBe("var(--brand-primary)");
+    for (const sel of [".btn-accent", ".dashboard-action--cta"]) {
+      expect(rule(sel)?.decls["background-color"], sel).toBe("var(--brand-gold)");
+      expect(rule(sel)?.decls.color, sel).toBe("var(--brand-on-gold)");
+    }
   });
 
   it("the accent-text eyebrow rule uses --color-accent-text", () => {
