@@ -42,12 +42,31 @@ describe("icon tiles (CAR-76)", () => {
   });
 
   it("every icon tile uses the tile colour with the accent text colour", () => {
-    const block = /(\.scan-card__icon,[^{]*)\{([^}]*)\}/.exec(css);
+    const block = /(\.dashboard-tile__icon,[^{]*)\{([^}]*)\}/.exec(css);
     expect(block, "the shared icon tile rule").not.toBeNull();
-    for (const selector of [".scan-card__icon", ".dashboard-tile__icon", ".landing-feature-card__icon", ".landing-pillar__icon", ".car-profile__field-icon"]) {
+    for (const selector of [".dashboard-tile__icon", ".landing-feature-card__icon", ".landing-pillar__icon", ".car-profile__field-icon"]) {
       expect(block[1]).toContain(selector);
     }
     expect(block[2]).toMatch(/background-color: var\(--color-icon-tile\)/);
     expect(block[2]).toMatch(/color: var\(--color-accent-text\)/);
+  });
+});
+
+// Blueprint polish: the Fuel Log scan tiles and the Trip Planner start marker use fixed Blueprint gold, not the car's colours.
+describe("Blueprint gold scan tiles and start marker", () => {
+  const decls = (selector) => new RegExp(selector.replace(/[.-]/g, "\\$&") + " \\{([^}]*)\\}").exec(css)?.[1] ?? "";
+  const root = (name) => new RegExp(`${name}: (#[0-9a-f]{6});`).exec(css)[1];
+
+  it("the scan tile is gold at 16% over white with a dark gold icon at 3:1 or more", () => {
+    expect(css).toMatch(/--brand-gold-tile: color-mix\(in srgb, var\(--brand-gold\) 16%, #ffffff\);/);
+    expect(decls(".scan-card__icon")).toMatch(/background-color: var\(--brand-gold-tile\);[^]*color: var\(--brand-gold-text\);/);
+    expect(contrast(root("--brand-gold-text"), tile(root("--brand-gold")))).toBeGreaterThanOrEqual(3);
+  });
+
+  it("the start marker is gold with a dark gold ring at 3:1 or more on the input fill", () => {
+    const marker = decls(".route-input-row__marker--origin");
+    expect(marker).toMatch(/background-color: var\(--brand-gold\);/);
+    expect(marker).toMatch(/border: 2px solid var\(--brand-gold-text\);/);
+    expect(contrast(root("--brand-gold-text"), root("--color-input-bg"))).toBeGreaterThanOrEqual(3);
   });
 });
