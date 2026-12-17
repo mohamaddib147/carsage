@@ -15,17 +15,16 @@ describe("public/favicon.svg (CAR-82)", () => {
     expect(statSync("public/favicon.svg").size).toBeLessThanOrEqual(5000);
   });
 
-  it("is two drawn paths only: no hidden (display none) path left to download", () => {
+  it("has no hidden (display none) path left to download", () => {
     const markup = favicon.replace(/<!--[\s\S]*?-->/g, "");
     expect(markup).not.toMatch(/display\s*=\s*"none"/);
-    expect(markup.match(/<path\b/g)).toHaveLength(2);
   });
 
-  // Blueprint remodel: the compact speedometer mark (open C, gold needle) on its own dark green tile, which reads on
-  // light and dark tabs alike, so the old dark-mode colour swap is no longer needed.
-  it("keeps its look: the Blueprint tile, the light C, the gold needle and an accessible title", () => {
+  // Blueprint release: the handoff's outlined gauge mark (brand/icons/on-green-180.svg: ring, ticks, gold needle) on its
+  // own dark green tile, which reads on light and dark tabs alike.
+  it("keeps its look: the Blueprint tile, the outlined light ring, the gold needle and an accessible title", () => {
     expect(favicon).toMatch(/<rect width="64" height="64" rx="14" fill="#003d36"\/>/);
-    expect(favicon).toMatch(/<path fill="#fffdf6"/);
+    expect(favicon).toMatch(/<g fill="none" stroke="#fffdf6"/);
     expect(favicon).toMatch(/<path fill="#ffd16b"/);
     expect(favicon).toMatch(/viewBox="0 0 64 64"/);
     expect(favicon).toMatch(/<title id="faviconTitle">CarSage<\/title>/);
