@@ -491,13 +491,13 @@ describe("the real economy tile equals the Fuel Log's real average (shared backe
 });
 
 describe("the blocks reserve their height while loading (no slow-connection jump)", () => {
-  it("the hero renders a skeleton that matches its loaded shape (head, four tiles, four actions)", async () => {
+  it("the hero renders a skeleton that matches its loaded shape (head, six tiles, four actions)", async () => {
     mockTables({ cars: [car(1)], pending: ["cars"] });
     renderAt("/dashboard");
     await screen.findByText("Loading your cars...");
     const skeleton = document.querySelector(".dashboard-hero--skeleton");
     expect(skeleton).toBeInTheDocument();
-    expect(skeleton.querySelectorAll(".dashboard-tile")).toHaveLength(4);
+    expect(skeleton.querySelectorAll(".dashboard-tile")).toHaveLength(6);
     expect(skeleton.querySelectorAll(".skeleton-bar--action")).toHaveLength(4);
   });
 
@@ -515,5 +515,69 @@ describe("the blocks reserve their height while loading (no slow-connection jump
     const tileRule = /\.dashboard-tile \{([^}]*)\}/.exec(indexCss);
     expect(tileRule[1]).toMatch(/min-height:\s*[\d.]+rem/);
     expect(indexCss).toMatch(/\.dashboard-lower__card \{[^}]*min-height:\s*[\d.]+rem/);
+  });
+});
+
+describe("the Cost per km and Full tank today tiles (fuel accuracy)", () => {
+  const PRICES = {
+    prices: { "95_octane": { lbp_per_liter: 90_000 }, "98_octane": { lbp_per_liter: 95_000 }, diesel: { lbp_per_liter: 80_000 } },
+    details: { "95_octane": { stale: false }, "98_octane": { stale: false }, diesel: { stale: false } },
+    lbp_per_usd: 89_700,
+  };
+  const gasoline98 = { fuel_type: "Gasoline", preferred_fuel_grade: "98_octane", fuel_tank_capacity_liters: 50, fuel_efficiency: 12 };
+
+  it("prices the car's own grade: cost per km from the real average, and a full tank", async () => {
+    apiFetch.mockResolvedValue(PRICES);
+    mockTables({ cars: [car(1, gasoline98)], fuelLogs: enough(1, 10) });
+    renderAt("/dashboard");
+    await settled();
+
+    // 95,000 LBP/L at the real 10 km/L; 50 L at 95,000.
+    await waitFor(() => expect(tile("Cost per km")).toHaveTextContent("9,500 LBP/km"));
+    expect(tile("Cost per km")).toHaveTextContent("Gasoline 98 · real average");
+    expect(tile("Full tank today")).toHaveTextContent("4,750,000 LBP");
+    expect(tile("Full tank today")).toHaveTextContent("50 L · Gasoline 98");
+    expect(apiFetch).toHaveBeenCalledWith("/trip-planner/fuel-prices", { accessToken: "token" });
+  });
+
+  it("falls back to the rated km/L before the real average is reliable, and a diesel car uses the diesel price", async () => {
+    apiFetch.mockResolvedValue(PRICES);
+    mockTables({ cars: [car(1, { ...gasoline98, fuel_type: "Diesel", fuel_efficiency: 16 })] });
+    renderAt("/dashboard");
+    await settled();
+
+    await waitFor(() => expect(tile("Cost per km")).toHaveTextContent("5,000 LBP/km"));
+    expect(tile("Cost per km")).toHaveTextContent("Diesel · rated km/L");
+    expect(tile("Full tank today")).toHaveTextContent("4,000,000 LBP");
+  });
+
+  it("never works out a cost per km from an outdated price, and flags the full-tank figure", async () => {
+    apiFetch.mockResolvedValue({ ...PRICES, details: { ...PRICES.details, "98_octane": { stale: true } } });
+    mockTables({ cars: [car(1, gasoline98)], fuelLogs: enough(1, 10) });
+    renderAt("/dashboard");
+    await settled();
+
+    await waitFor(() => expect(tile("Cost per km")).toHaveTextContent("Waiting for this week's fuel price."));
+    expect(tile("Full tank today")).toHaveTextContent("50 L · Gasoline 98 · outdated price");
+  });
+
+  it("says so plainly when the price request fails or the tank size is missing; the other tiles are unaffected", async () => {
+    apiFetch.mockRejectedValue(new Error("offline"));
+    mockTables({ cars: [car(1, gasoline98)], fuelLogs: enough(1, 10) });
+    renderAt("/dashboard");
+    await settled();
+    await waitFor(() => expect(tile("Cost per km")).toHaveTextContent("Fuel price unavailable right now."));
+    expect(tile("Full tank today")).toHaveTextContent("Fuel price unavailable right now.");
+    expect(tile("Fuel economy")).toHaveTextContent("10.0 km/L");
+  });
+
+  it("links to Car Profile when the tank size is missing", async () => {
+    apiFetch.mockResolvedValue(PRICES);
+    mockTables({ cars: [car(1, { ...gasoline98, fuel_tank_capacity_liters: null })], fuelLogs: enough(1, 10) });
+    renderAt("/dashboard");
+    await settled();
+
+    await waitFor(() => expect(tile("Full tank today")).toHaveTextContent("Add the tank size in Car Profile"));
+    expect(within(tile("Full tank today")).getByRole("link", { name: "Car Profile" })).toHaveAttribute("href", "/cars/car-1");
   });
 });
