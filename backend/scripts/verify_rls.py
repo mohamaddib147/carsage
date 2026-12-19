@@ -355,6 +355,28 @@ try:
     check("B changes A's odometer reading", affected(r) in (0, None), f"-> {r.status_code}")
     still = svc("GET", f"fuel_logs?id=eq.{odo_row}&select=odometer_km").json()
     check("Only the owner corrected the reading (service role)", still == [{"odometer_km": 84300}], str(still))
+    # Fuel accuracy: an owner's correction can never move a fill-up to another user or car (column grants), and a
+    # full tank always keeps its odometer reading (update policy + insert constraint).
+    r = as_(A, "PATCH", f"fuel_logs?id=eq.{odo_row}", json={"car_id": B["car"]})
+    check("A moves their fill-up onto B's car", r.status_code >= 400, f"-> {r.status_code}")
+    r = as_(A, "PATCH", f"fuel_logs?id=eq.{odo_row}", json={"user_id": B["id"]})
+    check("A hands their fill-up to user B", r.status_code >= 400, f"-> {r.status_code}")
+    r = as_(A, "PATCH", f"fuel_logs?id=eq.{odo_row}", json={"odometer_km": None})
+    check("A clears the reading of a full tank", r.status_code >= 400, f"-> {r.status_code}")
+    r = as_(A, "POST", "fuel_logs", json={**good, "full_tank": True, "odometer_km": None})
+    check("a full tank with no odometer reading is refused", r.status_code >= 400, f"-> {r.status_code}")
+    still = svc("GET", f"fuel_logs?id=eq.{odo_row}&select=user_id,car_id,odometer_km,full_tank").json()
+    check("A's corrected full tank is unchanged after those attempts (service role)",
+          still == [{"user_id": A["id"], "car_id": A["car"], "odometer_km": 84300, "full_tank": True}], str(still))
+    # cars.preferred_fuel_grade: the owner may choose 95 or 98, nothing else; B can't change A's.
+    r = as_(A, "PATCH", f"cars?id=eq.{A['car']}", json={"preferred_fuel_grade": "98_octane"})
+    works("A sets their car's gasoline grade to 98", affected(r) == 1, f"-> {r.status_code}")
+    r = as_(A, "PATCH", f"cars?id=eq.{A['car']}", json={"preferred_fuel_grade": "diesel"})
+    check("the database rejects a gasoline grade other than 95 or 98", r.status_code in (400, 409), f"-> {r.status_code}")
+    r = as_(B, "PATCH", f"cars?id=eq.{A['car']}", json={"preferred_fuel_grade": "95_octane"})
+    check("B changes A's gasoline grade", affected(r) in (0, None), f"-> {r.status_code}")
+    still = svc("GET", f"cars?id=eq.{A['car']}&select=preferred_fuel_grade").json()
+    check("A's grade is still 98 (service role)", still == [{"preferred_fuel_grade": "98_octane"}], str(still))
 
     print("\n== 11. maintenance_items / maintenance_records (CAR-62) ==")
     item_body = {"name": "Oil change", "interval_km": 5000, "interval_months": 6, "baseline_date": "2026-09-01", "baseline_km": 84000}
