@@ -780,8 +780,13 @@ function FuelLogPage() {
         ref={panelRef}
         className="fuel-panel"
         aria-labelledby="fuelPanelTitle"
-        onCancel={() => {
-          // Escape: the browser closes the panel; an edit in progress is dropped like "Cancel edit".
+        onCancel={(event) => {
+          // Escape: the browser closes the panel; an edit in progress is dropped like "Cancel edit". Never mid-save
+          // (the ref, since `saving` lags a render): a failed save's message must stay on screen.
+          if (savingRef.current) {
+            event.preventDefault();
+            return;
+          }
           if (editingId) loadForm();
         }}
       >

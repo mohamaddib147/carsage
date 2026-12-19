@@ -1450,6 +1450,29 @@ describe("FuelLogPage — fill-up panel", () => {
     expect(panel().open).toBe(false);
   });
 
+  it("lets Escape close the panel, but not while a save is in flight (its error must stay visible)", async () => {
+    const user = userEvent.setup();
+    const calls = mockDatabase({ logsByCar: { "car-1": { data: [], error: null } } });
+    const held = holdInserts(calls);
+    const escape = () => {
+      const event = new Event("cancel", { cancelable: true });
+      panel().dispatchEvent(event);
+      return event.defaultPrevented;
+    };
+
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Log a fill-up" }));
+    expect(escape()).toBe(false);
+
+    await fillForm(user, { liters: "20", cost: "30" });
+    await addFillUp(user);
+    await waitFor(() => expect(calls.inserts).toHaveLength(1));
+    expect(escape()).toBe(true);
+
+    await act(async () => held.finish());
+    expect(await screen.findByText("Fill-up added.")).toBeInTheDocument();
+  });
+
   it("opens with a fill-up's values for Edit, and Close drops the edit and restores the unfinished new entry", async () => {
     const user = userEvent.setup();
     mockDatabase({ logsByCar: { "car-1": { data: [ROW_B], error: null } } });
