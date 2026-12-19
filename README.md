@@ -44,7 +44,7 @@ Supporting screens: Landing page, Sign Up / Log In, and a Dashboard that lists y
 | Maps | Google Maps Platform: Directions API (backend), Places API (New) and Maps Static API (browser) |
 | AI (LLM) | Google Gemini (`gemini-3.6-flash`) as the primary model, with automatic fallback to Groq (`openai/gpt-oss-120b`). Both have free tiers. |
 | Vehicle data | NHTSA vPIC, Recalls and Complaints APIs; API Ninjas Cars API; fueleconomy.gov; auto-data.net (tank size) |
-| Other | YouTube Data API v3 (DIY videos); Lebanese fuel prices from IPT Lebanon with a dated L'Orient Today fallback |
+| Other | YouTube Data API v3 (DIY videos); Lebanese fuel prices from IPT Lebanon, then LBCI and L'Orient Today |
 | Testing | pytest (backend), Vitest and Testing Library (frontend) |
 
 ## How it fits together
@@ -269,7 +269,7 @@ cd backend       # on macOS / Linux use .venv/bin/python instead of .venv\Script
 
 ## Deployment
 
-Run migration 30 before deploying the updated app. The backend checks Lebanon's fuel prices on Tuesday and Friday at 10:15 UTC and catches up on startup or the next price request. It accepts complete, dated bulletins for 95, 98 and diesel, dividing each 20 L price by 20. A late bulletin leaves cached prices in place and triggers hourly retries while the server is awake.
+Run migration 30 before deploying the updated app. The backend checks Lebanon's fuel prices on Tuesday and Friday at 10:15 UTC and catches up on startup or the next price request. It accepts complete, dated bulletins for 95, 98 and diesel, dividing each 20 L price by 20. If IPT is unavailable or outdated, the backend checks LBCI's Arabic fuel bulletins and then L'Orient Today. If all three fail, CarSage leaves cached prices in place and triggers hourly retries while the server is awake.
 
 The GitHub Actions workflow in `.github/workflows/fuel-prices.yml` wakes the Render service on both days at 10:23 and 14:23 UTC. The second wake covers late releases. Scheduled workflows require Actions enabled on the default branch. The health check confirms database connectivity. Verify a publication by checking the three latest fuel price rows and their source dates in Supabase. Change the health URL if the host changes.
 

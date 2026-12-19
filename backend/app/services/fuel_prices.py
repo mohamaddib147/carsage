@@ -1,7 +1,7 @@
 # IPT Lebanon publishes a dated price table. Only accept a complete bulletin
-# from the current window. L'Orient Today is a fallback with the same date rule.
-# Both quote 20 L. Store LBP per liter and convert only for display.
-# Fallback scraping approach (documented because it WILL break if the site changes;
+# from the current window. Try LBCI, then L'Orient Today with the same date rule.
+# All quote 20 L. Store LBP per liter and convert only for display.
+# L'Orient Today scraping approach (documented because it WILL break if the site changes;
 # every step degrades to "no result" -> the cached price is used):
 #   1. There is no fixed "current prices" URL, so fetch the site's keyword
 #      listing pages (KEYWORD_LISTING_URLS — /keyword/<id>-fuel-prices and
@@ -38,7 +38,7 @@ from time import monotonic
 import re
 import urllib.request
 from datetime import datetime, timedelta, timezone
-from urllib.parse import urljoin
+from urllib.parse import quote, unquote, urljoin
 
 from bs4 import BeautifulSoup
 
@@ -47,6 +47,7 @@ from app.supabase_client import supabase
 
 IPT_URL = "https://www.iptgroup.com.lb/ipt/en/our-stations/fuel-prices"
 
+LBCI_URL = "https://www.lbcgroup.tv/news/lebanon-news/en"
 SITE_URL = "https://today.lorientlejour.com"
 KEYWORD_LISTING_URLS = (
     f"{SITE_URL}/keyword/23993-fuel-prices",
@@ -223,6 +224,67 @@ def _parse_ipt(html: str, now: datetime) -> tuple[dict[str, float], str] | None:
     return prices, f"{IPT_URL}#{issued.isoformat()}"
 
 
+def _current_article(meta, now: datetime) -> bool:
+    if not meta:
+        return False
+    try:
+        issued = datetime.fromisoformat(meta.get("content", ""))
+    except (ValueError, TypeError):
+        return False
+    return (
+        issued.tzinfo is not None
+        and issued <= now
+        and issued.astimezone(BEIRUT).date() >= publication_window(now).date()
+    )
+
+
+def _parse_lbci(html: str, now: datetime) -> dict[str, float] | None:
+    """Read only the Arabic article body, excluding related stories and LPG."""
+    page = BeautifulSoup(html, "html.parser")
+    if not _current_article(page.find("meta", itemprop="datePublished"), now):
+        return None
+    body = page.select_one(".LongDesc")
+    if not body:
+        return None
+    text = body.get_text(" ", strip=True)
+    prices = {}
+    for grade, label in (
+        ("95_octane", r"بنزين\s*95(?:\s*[أا]وكتان)?"),
+        ("98_octane", r"بنزين\s*98(?:\s*[أا]وكتان)?"),
+        ("diesel", "مازوت"),
+    ):
+        amounts = re.findall(label + r"\s*[:：]\s*([0-9]{1,3}(?:,[0-9]{3}){1,2})\s*ليرة", text)
+        if len(amounts) != 1:
+            return None
+        price = int(amounts[0].replace(",", "")) / LITERS_PER_PRICED_UNIT
+        if not MIN_PLAUSIBLE_LBP_PER_LITER <= price <= MAX_PLAUSIBLE_LBP_PER_LITER:
+            return None
+        prices[grade] = price
+    return prices
+
+
+def _lbci_bulletin(now: datetime) -> tuple[dict[str, float], str] | None:
+    try:
+        page = BeautifulSoup(_fetch_text(LBCI_URL), "html.parser")
+    except _FETCH_ERRORS:
+        return None
+    articles = {}
+    for link in page.select("a[href]"):
+        path = unquote(link["href"])
+        match = re.fullmatch(r"/news/[a-z-]+/([0-9]{1,10})/([^/]+)/ar", path)
+        if match and re.search("محروقات|بنزين|مازوت", match[2]):
+            articles[int(match[1])] = urljoin(LBCI_URL, quote(path))
+    for number in sorted(articles, reverse=True)[:3]:
+        url = articles[number]
+        try:
+            prices = _parse_lbci(_fetch_text(url), now)
+        except _FETCH_ERRORS:
+            continue
+        if prices:
+            return prices, url
+    return None
+
+
 def scrape_fuel_prices() -> tuple[dict[str, float], str]:
     """Get three prices in LBP/L and a source URL, or raise FuelPriceError."""
     now = datetime.now(timezone.utc)
@@ -232,6 +294,10 @@ def scrape_fuel_prices() -> tuple[dict[str, float], str]:
             return bulletin
     except _FETCH_ERRORS:
         pass
+
+    bulletin = _lbci_bulletin(now)
+    if bulletin:
+        return bulletin
 
     article_urls: list[str] = []
     listing_fetched = False
@@ -257,13 +323,7 @@ def scrape_fuel_prices() -> tuple[dict[str, float], str]:
         except _FETCH_ERRORS:
             continue
         meta = BeautifulSoup(article_html, "html.parser").find("meta", property="article:published_time")
-        if not meta:
-            continue
-        try:
-            issued = datetime.fromisoformat(meta.get("content", ""))
-        except ValueError:
-            continue
-        if issued.tzinfo is None or not publication_window(now).date() <= issued.astimezone(BEIRUT).date() <= now.astimezone(BEIRUT).date():
+        if not _current_article(meta, now):
             continue
         prices = _parse_prices_from_article(article_html)
         if prices is not None:

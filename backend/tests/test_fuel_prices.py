@@ -43,7 +43,7 @@ def _article(p95="2,810,000", p98="2,828,000", diesel="2,768,000"):
     """Mirrors the real article wording, including the extra sentence that
     mentions '20 liters of diesel' without a price and the increase notes."""
     return f"""
-    <html><head><meta property="article:published_time" content="{datetime.now(timezone.utc).isoformat()}"></head><body><article>
+    <html><head><meta property="article:published_time" content="{fuel_prices.publication_window(datetime.now(timezone.utc)).isoformat()}"></head><body><article>
       <p>The Ministry of Energy and Water published new prices today:</p>
       <ul>
         <li>20 liters of 95-octane gasoline: LL {p95}, an increase of 131,000 liras
@@ -544,3 +544,55 @@ def test_ipt_dates_units_and_missing_grade():
         assert fuel_prices._parse_ipt(text.replace("18 / 12", bad), now) is None
     assert fuel_prices._parse_ipt(text.replace("Diesel", "LPG"), now) is None
     assert fuel_prices._parse_ipt(text.replace("2,123,000", "21,230,000"), now) is None
+
+
+LBCI_PATH = "/news/lebanon-security/973165/جدول-جديد-للمحروقات/ar"
+LBCI_LINK = f'<a href="{LBCI_PATH}">Fuel</a>'
+LBCI_ARTICLE = """
+<meta itemprop="datePublished" content="{issued}">
+<div class="LongDesc">
+بنزين 95 أوكتان: 2,123,000 ليرة.<br>
+بنزين 98 أوكتان: 2,141,000 ليرة.<br>
+المازوت: 2,015,000 ليرة.<br>
+الغاز: 1,629,000 ليرة.
+</div>
+"""
+
+
+def test_ipt_outage_uses_lbci_before_news_fallback(monkeypatch):
+    from urllib.parse import quote
+
+    issued = fuel_prices.publication_window(datetime.now(timezone.utc)).isoformat()
+    article = "https://www.lbcgroup.tv" + quote(LBCI_PATH)
+    fetch = MagicMock(side_effect=_fake_site({
+        fuel_prices.LBCI_URL: LBCI_LINK * 2,
+        article: LBCI_ARTICLE.format(issued=issued),
+    }))
+    monkeypatch.setattr(fuel_prices, "_fetch_text", fetch)
+    assert scrape_fuel_prices() == (
+        {"95_octane": 106150, "98_octane": 107050, "diesel": 100750}, article
+    )
+    assert [call.args[0] for call in fetch.call_args_list] == [
+        fuel_prices.IPT_URL, fuel_prices.LBCI_URL, article
+    ]
+
+
+def test_lbci_rejects_stale_future_incomplete_or_ambiguous_reports():
+    now = datetime.fromisoformat("2026-12-19T11:00:00+00:00")
+    article = LBCI_ARTICLE.format(issued="2026-12-18T07:21:19Z")
+    for bad in ("2026-12-15", "2026-12-22", "invalid"):
+        assert fuel_prices._parse_lbci(article.replace("2026-12-18", bad), now) is None
+    for bad in ("", "المازوت: 20,000 ليرة.", "المازوت: 2,015,000 ليرة." * 2):
+        assert fuel_prices._parse_lbci(article.replace("المازوت: 2,015,000 ليرة.", bad), now) is None
+
+
+def test_all_sources_unreachable_uses_cache_and_retries_later(monkeypatch):
+    rows = {grade: _cached_row(100000, 7) for grade in fuel_prices.FUEL_TYPES}
+    monkeypatch.setattr(fuel_prices, "_get_cached_prices", lambda: rows)
+    fetch = MagicMock(side_effect=TimeoutError())
+    monkeypatch.setattr(fuel_prices, "_fetch_text", fetch)
+    for _ in range(2):
+        assert get_current_fuel_prices() == {grade: 100000 for grade in rows}
+    assert [call.args[0] for call in fetch.call_args_list] == [
+        fuel_prices.IPT_URL, fuel_prices.LBCI_URL, *fuel_prices.KEYWORD_LISTING_URLS
+    ]
