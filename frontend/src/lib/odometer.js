@@ -1,42 +1,12 @@
-// Odometer readings in the Fuel Log (CAR-61): validating a reading, the distance
-// since the previous fill-up, real-world km/L per fill-up and on average, and the
-// car's latest reading. Pure functions; pages/FuelLogPage.jsx wires them up.
-//
-// NO FULL-TANK ASSUMPTION. The average is total km driven / total liters put in,
-// over "runs" of consecutive fill-ups that all have odometer readings. Within a run
-// the distance is (last reading - first reading) and the liters are the sum of every
-// fill-up's liters EXCEPT the first: the fuel added at a run's first fill-up was
-// burned before the run began, so it only anchors the odometer; every later fill-up's
-// fuel is what carried the car across the measured distance. A partial fill just
-// shifts fuel between one interval and the next, and those shifts cancel over a run,
-// so the user does NOT have to fill to full. (Summing each valid step's
-// (distance, later-liters) pair is the same number as the per-run formula, which is
-// how this is computed.)
-//
-// A run breaks (and a new one starts) when a fill-up has no reading or the reading did
-// not go up. WITHIN a run the plausibility band is tested on the COMBINED span, not on
-// each step alone: a small top-up gives a high per-step km/L and the next fill-up a low
-// one, so testing them individually would drop the top-up's distance and bias the
-// average. Testing the whole run lets those partial-fill swings cancel. Only when the
-// whole run is still implausible (a typo that slipped past the backwards check) is the
-// single most extreme step excised and each side re-tried, so one bad reading can't
-// poison the average yet real partial fills are kept.
-//
-// The per-fill-up km/L shown in the table (fillUpEfficiencies, a rough per-step guide)
-// still uses the per-step band; the run average (realEfficiency) uses the merge above
-// and is NOT simply the sum of the per-step figures.
-//
-// Mirrors backend/app/services/real_efficiency.py; change the two together (a parity
-// test on shared fixtures guards that they agree).
-
+// Only confirmed full tanks bound measured spans. See backend/app/services/real_efficiency.py.
 import { LIMITS } from "./limits.js";
 import { formatFillDate, sortFillUps } from "./fuelLog.js";
 
 export const MIN_PLAUSIBLE_KM_PER_L = 2;
 export const MAX_PLAUSIBLE_KM_PER_L = 40;
 
-// Trip Planner uses the real average only once it rests on at least this many fill-ups
-// after the first AND this many km of measured driving (both floors; see the backend
+// Trip Planner uses the real average only once it rests on at least this many complete intervals
+// AND this many km of measured driving (both floors; see the backend
 // gate in trip_planner.py, which is the authority). These two constants drive the
 // Fuel Log's "starts using it after..." message.
 export const MIN_INTERVALS_FOR_TRIP_PLANNER = 3;
@@ -207,125 +177,52 @@ export function fillUpEfficiencies(entries) {
   return result;
 }
 
-/**
- * One car's fill-ups split into runs. Each run is a list of { distanceKm, liters }
- * steps between consecutive fill-ups whose readings both exist and strictly increase;
- * a missing or non-increasing reading ends the run and re-anchors the next. The first
- * fill-up of a run is only an anchor, so its liters never appear here.
- * @param {object[]} entries - ONE car's fill-ups.
- * @returns {{ distanceKm: number, liters: number }[][]}
- */
-function fuelRuns(entries) {
-  const runs = [];
-  let run = [];
-  let prev = null;
-  for (const entry of chronological(entries)) {
-    const reading = readingOf(entry);
-    if (reading == null) {
-      if (run.length) runs.push(run);
-      run = [];
-      prev = null;
-      continue;
-    }
-    if (prev == null) {
-      prev = reading;
-      continue;
-    }
-    const liters = Number(entry.liters);
-    const distanceKm = reading - prev;
-    if (distanceKm <= 0 || !Number.isFinite(liters) || liters <= 0) {
-      if (run.length) runs.push(run);
-      run = [];
-      prev = reading;
-      continue;
-    }
-    // id = the later fill-up of the step, so the table can map a step to its row.
-    run.push({ id: entry.id, distanceKm, liters });
-    prev = reading;
-  }
-  if (run.length) runs.push(run);
-  return runs;
-}
-
-/** How far a step's km/L sits outside the plausible band (0 when inside). */
-function deviation({ distanceKm, liters }) {
-  const ratio = distanceKm / liters;
-  if (ratio > MAX_PLAUSIBLE_KM_PER_L) return ratio - MAX_PLAUSIBLE_KM_PER_L;
-  if (ratio < MIN_PLAUSIBLE_KM_PER_L) return MIN_PLAUSIBLE_KM_PER_L - ratio;
-  return 0;
-}
-
-/**
- * Committed { distanceKm, liters, ids } spans for one run. The whole run is tried
- * first: if its combined km/L is in the band, partial fills cancel and it is one span.
- * Otherwise the single most extreme step is excised and each side re-tried. `ids` are
- * the step ids the span keeps (steps absent from every span were discarded).
- * @param {{ id: string, distanceKm: number, liters: number }[]} steps
- * @returns {{ distanceKm: number, liters: number, ids: string[] }[]}
- */
-function mergeRun(steps) {
-  if (steps.length === 0) return [];
-  const distanceKm = steps.reduce((sum, s) => sum + s.distanceKm, 0);
-  const liters = steps.reduce((sum, s) => sum + s.liters, 0);
-  const ratio = distanceKm / liters;
-  if (ratio >= MIN_PLAUSIBLE_KM_PER_L && ratio <= MAX_PLAUSIBLE_KM_PER_L) {
-    return [{ distanceKm, liters, ids: steps.map((s) => s.id) }];
-  }
-  let worst = 0;
-  for (let i = 1; i < steps.length; i += 1) {
-    if (deviation(steps[i]) > deviation(steps[worst])) worst = i;
-  }
-  return [...mergeRun(steps.slice(0, worst)), ...mergeRun(steps.slice(worst + 1))];
-}
-
-/** Per-step disposition keys (see stepDispositions). */
 export const STEP_STATUS = { IN_RANGE: "in_range", MERGED: "merged", DISCARDED: "discarded" };
 
-/**
- * For each fill-up that closes a step, its rough km/L and how the average used it:
- *   - "in_range": the step's own km/L is 2-40 (shown as the number);
- *   - "merged": its own km/L is outside 2-40 but the merge kept it (a partial fill);
- *   - "discarded": the merge dropped it (a reading the average doesn't trust).
- * @param {object[]} entries - ONE car's fill-ups.
- * @returns {Map<string, { kmPerLiter: number, status: string }>} keyed by fill-up id.
- */
+function measuredSpans(entries) {
+  const spans = [];
+  let start = null;
+  let volume = 0;
+  let partials = [];
+  for (const entry of chronological(entries)) {
+    const liters = Number(entry.liters);
+    if (!Number.isFinite(liters) || liters <= 0) start = null;
+    if (start !== null) volume += liters;
+    if (entry.full_tank !== true) {
+      if (start !== null) partials.push(entry.id);
+      continue;
+    }
+    const end = readingOf(entry);
+    if (start !== null && end !== null && volume > 0) {
+      const distanceKm = end - start;
+      spans.push({ id: entry.id, distanceKm, liters: volume, partials, kmPerLiter: distanceKm / volume });
+    }
+    start = end;
+    volume = 0;
+    partials = [];
+  }
+  return spans;
+}
+
 export function stepDispositions(entries) {
   const result = new Map();
-  for (const run of fuelRuns(entries)) {
-    const kept = new Set();
-    for (const span of mergeRun(run)) for (const id of span.ids) kept.add(id);
-    for (const step of run) {
-      const ratio = step.distanceKm / step.liters;
-      const inBand = ratio >= MIN_PLAUSIBLE_KM_PER_L && ratio <= MAX_PLAUSIBLE_KM_PER_L;
-      const status = inBand
-        ? STEP_STATUS.IN_RANGE
-        : kept.has(step.id)
-          ? STEP_STATUS.MERGED
-          : STEP_STATUS.DISCARDED;
-      result.set(step.id, { kmPerLiter: ratio, status });
-    }
+  for (const { id, kmPerLiter, partials } of measuredSpans(entries)) {
+    const valid = isPlausible(kmPerLiter);
+    result.set(id, { kmPerLiter, status: valid ? STEP_STATUS.IN_RANGE : STEP_STATUS.DISCARDED });
+    if (valid) for (const key of partials) result.set(key, { status: STEP_STATUS.MERGED });
   }
   return result;
 }
 
-/**
- * The car's real-world km/L: total measured km / total liters (see the module header
- * for why this needs no full tank and merges partial-fill steps). intervalCount is the
- * number of fill-ups after the first that were measured.
- * @param {object[]} entries - ONE car's fill-ups.
- * @returns {{ kmPerLiter: number, intervalCount: number, distanceKm: number } | null}
- *   null when there is no valid step yet (never NaN or 0).
- */
 export function realEfficiency(entries) {
   let distanceKm = 0;
   let liters = 0;
   let intervalCount = 0;
-  for (const run of fuelRuns(entries)) {
-    for (const span of mergeRun(run)) {
-      distanceKm += span.distanceKm;
-      liters += span.liters;
-      intervalCount += span.ids.length;
-    }
+  for (const span of measuredSpans(entries)) {
+    if (!isPlausible(span.kmPerLiter)) continue;
+    distanceKm += span.distanceKm;
+    liters += span.liters;
+    intervalCount++;
   }
   if (intervalCount === 0) return null;
   return { kmPerLiter: distanceKm / liters, intervalCount, distanceKm };

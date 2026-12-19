@@ -23,7 +23,7 @@ import {
 /** One fill-up on 2026-09-<day>. */
 function entry(id, day, odometer, liters = 10, time = "10:00") {
   const date = `2026-09-${String(day).padStart(2, "0")}`;
-  return { id, filled_at: date, created_at: `${date}T${time}:00Z`, liters: String(liters), odometer_km: odometer };
+  return { id, filled_at: date, created_at: `${date}T${time}:00Z`, liters: String(liters), full_tank: true, odometer_km: odometer };
 }
 
 describe("readingOf", () => {
@@ -261,9 +261,9 @@ describe("stepDispositions (how each step's figure relates to the average)", () 
 
   it("marks a partial-fill step the average KEPT as 'merged', not discarded", () => {
     // small top-up (62.5) then big fill (8.6); the merge keeps both.
-    const d = stepDispositions([entry("a", 1, 10000, 30), entry("b", 10, 10500, 8), entry("c", 20, 11000, 58)]);
+    const d = stepDispositions([entry("a", 1, 10000, 30), { ...entry("b", 10, 10500, 8), full_tank: false }, entry("c", 20, 11000, 58)]);
     expect(d.get("b").status).toBe(STEP_STATUS.MERGED); // 62.5, out of band but kept
-    expect(d.get("b").kmPerLiter).toBeCloseTo(62.5, 6);
+    expect(d.get("c").kmPerLiter).toBeCloseTo(1000 / 66, 6);
     expect(d.get("c").status).toBe(STEP_STATUS.IN_RANGE); // 8.6
   });
 

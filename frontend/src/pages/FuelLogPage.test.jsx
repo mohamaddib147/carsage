@@ -49,7 +49,7 @@ const CAR_2 = { id: "car-2", make: "Toyota", model: "Corolla", year: 2020 };
 const ROW_A = { id: "log-a", filled_at: "2026-09-01", liters: "30", cost_amount: "45", cost_currency: "USD", created_at: "2026-09-01T09:00:00Z" };
 const ROW_B = { id: "log-b", filled_at: "2026-09-21", liters: "19.6", cost_amount: "30", cost_currency: "USD", created_at: "2026-09-21T09:00:00Z" };
 const ROW_LBP = { id: "log-c", filled_at: "2026-09-15", liters: "25", cost_amount: "2500000", cost_currency: "LBP", created_at: "2026-09-15T09:00:00Z" };
-const ROW_OTHER_CAR = { id: "log-x", filled_at: "2026-08-08", liters: "40", cost_amount: "60", cost_currency: "USD", created_at: "2026-08-08T09:00:00Z" };
+const ROW_OTHER_CAR = { id: "log-x", filled_at: "2026-09-08", liters: "40", cost_amount: "60", cost_currency: "USD", created_at: "2026-09-08T09:00:00Z" };
 
 vi.mock("../lib/supabaseClient.js", () => ({
   supabase: {
@@ -187,7 +187,10 @@ async function addFillUp(user) {
   if (skip) await user.click(skip);
 }
 
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-09-29T12:00:00"));
   vi.clearAllMocks();
   supabase.auth.getSession.mockResolvedValue({ data: { session: { user: USER } } });
   apiFetch.mockResolvedValue(FUEL_PRICES_REPLY);
@@ -353,6 +356,7 @@ describe("FuelLogPage — adding a fill-up", () => {
 
   it("puts a fill-up dated earlier below the newer ones", async () => {
     const user = userEvent.setup();
+    vi.setSystemTime(new Date("2026-09-29T12:00:00"));
     mockDatabase({ logsByCar: { "car-1": { data: [ROW_B, ROW_A], error: null } } });
 
     renderPage();
@@ -535,14 +539,14 @@ describe("FuelLogPage — several cars", () => {
     await screen.findByRole("table");
     await user.selectOptions(screen.getByLabelText("Car"), "car-2");
 
-    await waitFor(() => expect(tableRows()).toEqual([["8 Aug 2026", "40 L", "$60.00 (5,382,000 LBP)", "$1.50/L (134,550 LBP/L)", "$30.00/20 L (2,691,000 LBP/20 L)"]]));
+    await waitFor(() => expect(tableRows()).toEqual([["8 Sep 2026", "40 L", "$60.00 (5,382,000 LBP)", "$1.50/L (134,550 LBP/L)", "$30.00/20 L (2,691,000 LBP/20 L)"]]));
     expect(screen.queryByText("21 Sep 2026")).not.toBeInTheDocument();
     expect(screen.queryByText("1 Sep 2026")).not.toBeInTheDocument();
     expect(calls.logQueries).toEqual([["car_id", "car-1"], ["car_id", "car-2"]]);
 
     await user.selectOptions(screen.getByLabelText("Car"), "car-1");
     await waitFor(() => expect(tableRows()).toHaveLength(2));
-    expect(screen.queryByText("8 Aug 2026")).not.toBeInTheDocument();
+    expect(screen.queryByText("8 Sep 2026")).not.toBeInTheDocument();
   });
 
   it("shows the empty state for a car with no fill-ups even though the other car has some", async () => {
@@ -596,7 +600,7 @@ describe("FuelLogPage — several cars", () => {
     expect(screen.queryByText("No fill-ups logged yet")).not.toBeInTheDocument(); // not a false "empty" either
 
     await act(async () => answerCar2({ data: [ROW_OTHER_CAR], error: null }));
-    expect(tableRows()).toEqual([["8 Aug 2026", "40 L", "$60.00 (5,382,000 LBP)", "$1.50/L (134,550 LBP/L)", "$30.00/20 L (2,691,000 LBP/20 L)"]]);
+    expect(tableRows()).toEqual([["8 Sep 2026", "40 L", "$60.00 (5,382,000 LBP)", "$1.50/L (134,550 LBP/L)", "$30.00/20 L (2,691,000 LBP/20 L)"]]);
   });
 
   it("ignores a slow answer for a car the user has already switched away from", async () => {
@@ -612,11 +616,11 @@ describe("FuelLogPage — several cars", () => {
 
     renderPage();
     await user.selectOptions(await screen.findByLabelText("Car"), "car-2");
-    await waitFor(() => expect(tableRows()).toEqual([["8 Aug 2026", "40 L", "$60.00 (5,382,000 LBP)", "$1.50/L (134,550 LBP/L)", "$30.00/20 L (2,691,000 LBP/20 L)"]]));
+    await waitFor(() => expect(tableRows()).toEqual([["8 Sep 2026", "40 L", "$60.00 (5,382,000 LBP)", "$1.50/L (134,550 LBP/L)", "$30.00/20 L (2,691,000 LBP/20 L)"]]));
 
     await act(async () => answerCar1({ data: [ROW_A, ROW_B], error: null })); // car 1's reply lands now
 
-    expect(tableRows()).toEqual([["8 Aug 2026", "40 L", "$60.00 (5,382,000 LBP)", "$1.50/L (134,550 LBP/L)", "$30.00/20 L (2,691,000 LBP/20 L)"]]);
+    expect(tableRows()).toEqual([["8 Sep 2026", "40 L", "$60.00 (5,382,000 LBP)", "$1.50/L (134,550 LBP/L)", "$30.00/20 L (2,691,000 LBP/20 L)"]]);
     expect(screen.queryByText("21 Sep 2026")).not.toBeInTheDocument();
   });
 
@@ -630,12 +634,12 @@ describe("FuelLogPage — several cars", () => {
     await fillForm(user, { liters: "12", cost: "18" });
     await addFillUp(user); // saving for car 1 ...
     await user.selectOptions(screen.getByLabelText("Car"), "car-2"); // ... then switch to car 2
-    await waitFor(() => expect(tableRows()).toEqual([["8 Aug 2026", "40 L", "$60.00 (5,382,000 LBP)", "$1.50/L (134,550 LBP/L)", "$30.00/20 L (2,691,000 LBP/20 L)"]]));
+    await waitFor(() => expect(tableRows()).toEqual([["8 Sep 2026", "40 L", "$60.00 (5,382,000 LBP)", "$1.50/L (134,550 LBP/L)", "$30.00/20 L (2,691,000 LBP/20 L)"]]));
 
     await act(async () => save.finish());
 
     expect(calls.inserts[0].car_id).toBe("car-1");
-    expect(tableRows()).toEqual([["8 Aug 2026", "40 L", "$60.00 (5,382,000 LBP)", "$1.50/L (134,550 LBP/L)", "$30.00/20 L (2,691,000 LBP/20 L)"]]); // car 2's list is untouched
+    expect(tableRows()).toEqual([["8 Sep 2026", "40 L", "$60.00 (5,382,000 LBP)", "$1.50/L (134,550 LBP/L)", "$30.00/20 L (2,691,000 LBP/20 L)"]]); // car 2's list is untouched
   });
 });
 
@@ -927,9 +931,10 @@ describe("FuelLogPage — fill-up history bar chart (mentor feedback: replaces t
 describe("FuelLogPage — odometer readings and real km/L (CAR-61)", () => {
   const RATED_CAR = { ...CAR_1, fuel_efficiency: 12 };
   // The ticket's example: 84,250 -> 84,610 km = 360 km on 40 L = 9.0 km/L.
-  const ODO_1 = { id: "odo-1", filled_at: "2026-10-01", liters: "35", cost_amount: "50", cost_currency: "USD", created_at: "2026-10-01T09:00:00Z", odometer_km: 84250 };
-  const ODO_2 = { id: "odo-2", filled_at: "2026-10-09", liters: "40", cost_amount: "57", cost_currency: "USD", created_at: "2026-10-09T09:00:00Z", odometer_km: 84610 };
-  const LEGACY = { ...ROW_A, odometer_km: null };
+  beforeEach(() => vi.setSystemTime(new Date("2026-10-29T12:00:00")));
+  const ODO_1 = { id: "odo-1", filled_at: "2026-10-01", liters: "35", cost_amount: "50", cost_currency: "USD", created_at: "2026-10-01T09:00:00Z", full_tank: true, odometer_km: 84250 };
+  const ODO_2 = { id: "odo-2", filled_at: "2026-10-09", liters: "40", cost_amount: "57", cost_currency: "USD", created_at: "2026-10-09T09:00:00Z", full_tank: true, odometer_km: 84610 };
+  const LEGACY = { ...ROW_A, filled_at: "2026-10-01", odometer_km: null };
 
   async function typeOdometer(user, text) {
     await user.type(screen.getByLabelText("Odometer (km)"), text);
@@ -956,14 +961,14 @@ describe("FuelLogPage — odometer readings and real km/L (CAR-61)", () => {
   });
 
   it("shows dashes and no average for older fill-ups without a reading (legacy rows)", async () => {
-    mockDatabase({ cars: [RATED_CAR], logsByCar: { "car-1": { data: [ROW_B, LEGACY], error: null } } });
+    mockDatabase({ cars: [RATED_CAR], logsByCar: { "car-1": { data: [{ ...ROW_B, filled_at: "2026-10-21" }, LEGACY], error: null } } });
 
     renderPage();
     await screen.findByRole("table");
 
     expect(odometerCells()).toEqual([["-", "-"], ["-", "-"]]);
     expect(screen.queryByText(/Your real average/)).not.toBeInTheDocument();
-    expect(screen.getByText(/you do not have to fill the tank to full/)).toBeInTheDocument();
+    expect(screen.getByText(/previous confirmed full tank/)).toBeInTheDocument();
   });
 
   it("shows km/L on the later of two readings and the real vs rated average (normal case)", async () => {
@@ -975,7 +980,7 @@ describe("FuelLogPage — odometer readings and real km/L (CAR-61)", () => {
     // Newest first: the 9 Oct fill-up closes the 360 km / 40 L interval.
     expect(odometerCells()).toEqual([["84,610 km", "9.0"], ["84,250 km", "-"]]);
     expect(averageBlock()).toHaveTextContent("Your real average: 9.0 km/L (rated: 12.0 km/L)");
-    expect(averageBlock()).toHaveTextContent("Based on 1 measured fill-up over 360 km. Trip Planner starts using it after 3 fill-ups and 500 km.");
+    expect(averageBlock()).toHaveTextContent("Based on 1 measured interval over 360 km. Trip Planner starts using it after 3 full-to-full intervals and 500 km.");
   });
 
   it("says so plainly when the car has no rated figure, never NaN or 0", async () => {
@@ -990,7 +995,7 @@ describe("FuelLogPage — odometer readings and real km/L (CAR-61)", () => {
 
   it("flags an implausible interval in its row and leaves it out of the average", async () => {
     // 84,610 -> 846,100 is an extra digit: 761,490 km on 30 L.
-    const typo = { id: "odo-3", filled_at: "2026-10-15", liters: "30", cost_amount: "40", cost_currency: "USD", created_at: "2026-10-15T09:00:00Z", odometer_km: 846100 };
+    const typo = { id: "odo-3", filled_at: "2026-10-15", liters: "30", cost_amount: "40", cost_currency: "USD", created_at: "2026-10-15T09:00:00Z", full_tank: true, odometer_km: 846100 };
     mockDatabase({ cars: [RATED_CAR], logsByCar: { "car-1": { data: [typo, ODO_2, ODO_1], error: null } } });
 
     renderPage();
@@ -1003,16 +1008,16 @@ describe("FuelLogPage — odometer readings and real km/L (CAR-61)", () => {
   it("shows a partial-fill step (kept by the average) as a plain dash with a tooltip, not 'check reading'", async () => {
     // Small top-up (500 km / 8 L = 62.5, out of band) merges with the big fill
     // (500 km / 58 L = 8.6); the average keeps it, so its row is not an error.
-    const anchor = { id: "pf1", filled_at: "2026-10-01", liters: "30", cost_amount: "20", cost_currency: "USD", created_at: "2026-10-01T09:00:00Z", odometer_km: 10000 };
-    const topUp = { id: "pf2", filled_at: "2026-10-10", liters: "8", cost_amount: "6", cost_currency: "USD", created_at: "2026-10-10T09:00:00Z", odometer_km: 10500 };
-    const bigFill = { id: "pf3", filled_at: "2026-10-20", liters: "58", cost_amount: "45", cost_currency: "USD", created_at: "2026-10-20T09:00:00Z", odometer_km: 11000 };
+    const anchor = { id: "pf1", filled_at: "2026-10-01", liters: "30", cost_amount: "20", cost_currency: "USD", created_at: "2026-10-01T09:00:00Z", full_tank: true, odometer_km: 10000 };
+    const topUp = { id: "pf2", filled_at: "2026-10-10", liters: "8", cost_amount: "6", cost_currency: "USD", created_at: "2026-10-10T09:00:00Z", full_tank: false, odometer_km: 10500 };
+    const bigFill = { id: "pf3", filled_at: "2026-10-20", liters: "58", cost_amount: "45", cost_currency: "USD", created_at: "2026-10-20T09:00:00Z", full_tank: true, odometer_km: 11000 };
     mockDatabase({ cars: [RATED_CAR], logsByCar: { "car-1": { data: [bigFill, topUp, anchor], error: null } } });
 
     renderPage();
     await screen.findByRole("table");
 
     // Newest first: big fill (8.6), top-up (merged dash), anchor (no step).
-    expect(odometerCells()).toEqual([["11,000 km", "8.6"], ["10,500 km", "-"], ["10,000 km", "-"]]);
+    expect(odometerCells()).toEqual([["11,000 km", "15.2"], ["10,500 km", "-"], ["10,000 km", "-"]]);
     expect(screen.getByTitle("Counted as part of a partial fill in your average.")).toBeInTheDocument();
     expect(screen.queryByText("- (check reading)")).not.toBeInTheDocument();
     expect(averageBlock()).toHaveTextContent("Your real average: 15.2 km/L");
@@ -1148,7 +1153,7 @@ describe("FuelLogPage — odometer readings and real km/L (CAR-61)", () => {
 
   it("lets the user carry on with correct readings after a saved typo (fill-ups can't be edited)", async () => {
     const user = userEvent.setup();
-    const typo = { id: "odo-3", filled_at: "2026-10-15", liters: "30", cost_amount: "40", cost_currency: "USD", created_at: "2026-10-15T09:00:00Z", odometer_km: 846100 };
+    const typo = { id: "odo-3", filled_at: "2026-10-15", liters: "30", cost_amount: "40", cost_currency: "USD", created_at: "2026-10-15T09:00:00Z", full_tank: true, odometer_km: 846100 };
     const calls = mockDatabase({ logsByCar: { "car-1": { data: [typo, ODO_2, ODO_1], error: null } } });
 
     renderPage();
@@ -1205,8 +1210,8 @@ describe("FuelLogPage — odometer readings and real km/L (CAR-61)", () => {
 
   it("never mixes two cars' readings: validation, km/L and the average are per car", async () => {
     const user = userEvent.setup();
-    const CAR_2_ODO_1 = { id: "c2-1", filled_at: "2026-10-01", liters: "30", cost_amount: "40", cost_currency: "USD", created_at: "2026-10-01T09:00:00Z", odometer_km: 10000 };
-    const CAR_2_ODO_2 = { id: "c2-2", filled_at: "2026-10-09", liters: "30", cost_amount: "40", cost_currency: "USD", created_at: "2026-10-09T09:00:00Z", odometer_km: 10450 };
+    const CAR_2_ODO_1 = { id: "c2-1", filled_at: "2026-10-01", liters: "30", cost_amount: "40", cost_currency: "USD", created_at: "2026-10-01T09:00:00Z", full_tank: true, odometer_km: 10000 };
+    const CAR_2_ODO_2 = { id: "c2-2", filled_at: "2026-10-09", liters: "30", cost_amount: "40", cost_currency: "USD", created_at: "2026-10-09T09:00:00Z", full_tank: true, odometer_km: 10450 };
     const calls = mockDatabase({
       cars: [RATED_CAR, { ...CAR_2, fuel_efficiency: 15 }],
       logsByCar: {
@@ -1611,10 +1616,11 @@ describe("FuelLogPage — deleting a fill-up (PLAN-05)", () => {
   // Three odometer readings: 84,250 -> 84,610 km on 40 L (9.0 km/L), then -> 85,110 km on 50 L.
   // Together: 860 km / 90 L = 9.6 km/L; without the newest, the average falls back to 9.0.
   const RATED_CAR = { ...CAR_1, fuel_efficiency: 12 };
-  const ODO_1 = { id: "odo-1", filled_at: "2026-10-01", liters: "35", cost_amount: "50", cost_currency: "USD", created_at: "2026-10-01T09:00:00Z", odometer_km: 84250 };
-  const ODO_2 = { id: "odo-2", filled_at: "2026-10-09", liters: "40", cost_amount: "57", cost_currency: "USD", created_at: "2026-10-09T09:00:00Z", odometer_km: 84610 };
-  const ODO_3 = { id: "odo-3", filled_at: "2026-10-20", liters: "50", cost_amount: "70", cost_currency: "USD", created_at: "2026-10-20T09:00:00Z", odometer_km: 85110 };
-  const LEGACY = { ...ROW_A, odometer_km: null };
+  beforeEach(() => vi.setSystemTime(new Date("2026-10-29T12:00:00")));
+  const ODO_1 = { id: "odo-1", filled_at: "2026-10-01", liters: "35", cost_amount: "50", cost_currency: "USD", created_at: "2026-10-01T09:00:00Z", full_tank: true, odometer_km: 84250 };
+  const ODO_2 = { id: "odo-2", filled_at: "2026-10-09", liters: "40", cost_amount: "57", cost_currency: "USD", created_at: "2026-10-09T09:00:00Z", full_tank: true, odometer_km: 84610 };
+  const ODO_3 = { id: "odo-3", filled_at: "2026-10-20", liters: "50", cost_amount: "70", cost_currency: "USD", created_at: "2026-10-20T09:00:00Z", full_tank: true, odometer_km: 85110 };
+  const LEGACY = { ...ROW_A, filled_at: "2026-10-02", odometer_km: null };
 
   /** The "Your real average" block under the chart (throws if it is not shown). */
   function averageBlock() {
@@ -1653,6 +1659,7 @@ describe("FuelLogPage — deleting a fill-up (PLAN-05)", () => {
 
   it("keeps the fill-up when the user chooses 'Keep it'", async () => {
     const user = userEvent.setup();
+    vi.setSystemTime(new Date("2026-09-29T12:00:00"));
     const calls = mockDatabase({ logsByCar: { "car-1": { data: [ROW_B, ROW_A], error: null } } });
 
     renderPage();
@@ -1672,6 +1679,7 @@ describe("FuelLogPage — deleting a fill-up (PLAN-05)", () => {
     ["no deleted row (filtered by row-level security)", { data: [], error: null }, "Could not delete this fill-up. Please try again."],
   ])("keeps the row and shows a plain message when the server refuses with %s (invalid case)", async (_label, reply, message) => {
     const user = userEvent.setup();
+    vi.setSystemTime(new Date("2026-09-29T12:00:00"));
     const calls = mockDatabase({ logsByCar: { "car-1": { data: [ROW_B, ROW_A], error: null } }, deleteReply: () => reply });
 
     renderPage();
@@ -1689,6 +1697,7 @@ describe("FuelLogPage — deleting a fill-up (PLAN-05)", () => {
 
   it("keeps keyboard focus in place: on 'Keep it' when the confirm opens, back on Delete after 'Keep it', on the message after a delete", async () => {
     const user = userEvent.setup();
+    vi.setSystemTime(new Date("2026-09-29T12:00:00"));
     mockDatabase({ logsByCar: { "car-1": { data: [ROW_B, ROW_A], error: null } } });
 
     renderPage();
@@ -1711,13 +1720,13 @@ describe("FuelLogPage — deleting a fill-up (PLAN-05)", () => {
 
     renderPage();
     await screen.findByRole("table");
-    expect(odometerCells()).toEqual([["84,250 km", "-"], ["-", "-"]]);
+    expect(odometerCells()).toEqual([["-", "-"], ["84,250 km", "-"]]);
 
     await user.click(screen.getByRole("button", { name: "Delete the fill-up of 1 Oct 2026" }));
     await user.click(within(screen.getByRole("alert")).getByRole("button", { name: "Delete" }));
     await screen.findByText("Fill-up of 1 Oct 2026 deleted.");
 
-    expect(rowDates()).toEqual(["1 Sep 2026"]);
+    expect(rowDates()).toEqual(["2 Oct 2026"]);
     expect(odometerCells()).toEqual([["-", "-"]]);
     expect(screen.queryByText(/Your real average/)).not.toBeInTheDocument();
 
@@ -1816,4 +1825,47 @@ describe("FuelLogPage — double tap guard (PLAN-07)", () => {
     await screen.findByText("Fill-up of 1 Sep 2026 deleted.");
     expect(calls.deletes).toHaveLength(3);
   });
+});
+
+it("shows only the current month and lets the driver browse older fill-ups", async () => {
+  const older = { ...ROW_A, filled_at: "2025-09-01" };
+  mockDatabase({ logsByCar: { "car-1": { data: [older, ROW_B], error: null } } });
+  renderPage();
+  await screen.findByRole("table");
+  expect(tableRows().map(row => row[0])).toEqual(["21 Sep 2026"]);
+  fireEvent.change(screen.getByRole("combobox", { name: "History month" }), { target: { value: "2025-09" } });
+  expect(tableRows().map(row => row[0])).toEqual(["1 Sep 2025"]);
+});
+
+it("keeps past rows hidden even when this month is empty", async () => {
+  mockDatabase({ logsByCar: { "car-1": { data: [{ ...ROW_A, filled_at: "2026-08-01" }], error: null } } });
+  renderPage();
+  expect(await screen.findByText(/No fill-ups this month/)).toBeInTheDocument();
+  expect(screen.queryByRole("table")).toBeNull();
+});
+
+it("saves only a confirmed full tank with an odometer and clears the checkbox", async () => {
+  const user = userEvent.setup();
+  const calls = mockDatabase();
+  renderPage();
+  const checkbox = await screen.findByRole("checkbox", { name: "Filled to full" });
+  await user.click(checkbox);
+  await fillForm(user, { liters: "20", cost: "30" });
+  await user.click(screen.getByRole("button", { name: "Add Fill-Up" }));
+  expect(await screen.findByText(/Enter the odometer reading for a full tank/)).toBeInTheDocument();
+  expect(calls.inserts).toHaveLength(0);
+  await user.type(screen.getByLabelText("Odometer (km)"), "5000");
+  await user.click(screen.getByRole("button", { name: "Add Fill-Up" }));
+  await waitFor(() => expect(checkbox).not.toBeChecked());
+  expect(calls.inserts[0]).toMatchObject({ full_tank: true, odometer_km: 5000 });
+});
+
+it("weights the monthly unit price by liters across both currencies", async () => {
+  const other = { ...ROW_LBP, liters: "10", cost_amount: "897000" };
+  mockDatabase({ logsByCar: { "car-1": { data: [ROW_A, other], error: null } } });
+  renderPage();
+  const summary = await screen.findByRole("region", { name: "Monthly fuel summary" });
+  expect(summary).toHaveTextContent("40 L");
+  expect(summary).toHaveTextContent("$55.00");
+  expect(summary).toHaveTextContent("$1.38/L");
 });

@@ -161,3 +161,14 @@ export function formatFillDate(isoDate) {
   const [year, month, day] = isoDate.split("-").map(Number);
   return `${day} ${MONTHS[month - 1]} ${year}`;
 }
+
+/** Maps a car's general fuel_type onto the price bucket fuel-prices
+ * tracks — mirrors app/routers/trip_planner.py's
+ * _price_bucket_for_car_fuel_type so the prefilled price matches what
+ * the backend would pick by default. */
+export function priceBucketForFuelType(fuelType) {
+  const normalized = (fuelType || "").trim().toLowerCase();
+  if (normalized === "diesel") return "diesel";
+  if (normalized === "electric") return null;
+  return "95_octane";
+}

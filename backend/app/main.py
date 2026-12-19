@@ -8,6 +8,8 @@
 # API keys) switched off.
 
 import logging
+import asyncio
+from contextlib import asynccontextmanager, suppress
 
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
@@ -16,6 +18,7 @@ from fastapi.responses import JSONResponse
 
 from app.config import ALLOWED_ORIGINS
 from app.routers import advisor_camera, ai_advisor, car_specs, fuel_camera, health, trip_planner
+from app.services.fuel_prices import refresh_schedule
 from app.services.storage_cleanup import maybe_drain_in_background
 
 logger = logging.getLogger(__name__)
@@ -30,7 +33,18 @@ for _http_logger in ("httpx", "httpcore"):
 # Sent for any error we did not anticipate. Fixed text: never the exception.
 UNEXPECTED_ERROR_MESSAGE = "Something went wrong on our side. Please try again."
 
-app = FastAPI(title="CarSage API")
+@asynccontextmanager
+async def lifespan(app):
+    worker = asyncio.create_task(refresh_schedule())
+    try:
+        yield
+    finally:
+        worker.cancel()
+        with suppress(asyncio.CancelledError):
+            await worker
+
+
+app = FastAPI(title="CarSage API", lifespan=lifespan)
 
 
 # CAR-25: catches any error no route handled. The client gets a fixed friendly

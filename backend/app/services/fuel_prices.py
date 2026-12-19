@@ -1,14 +1,7 @@
-# Scrapes Lebanon's current fuel prices from L'Orient Today and caches
-# them in the fuel_prices table, so Trip Planner never scrapes on every
-# request. This is the only place that knows about that site's structure
-# or the LBP-per-20-liters pricing convention.
-#
-# CAR-50: this used to scrape en.dgo.gov.lb/prices, which turned out to be
-# serving stale (2024) data. L'Orient Today instead publishes a new dated
-# article each time the Ministry of Energy and Water changes prices (often
-# twice a week), citing the Ministry, in a very consistent text format.
-#
-# Scraping approach (documented because it WILL break if the site changes;
+# IPT Lebanon publishes a dated price table. Only accept a complete bulletin
+# from the current window. L'Orient Today is a fallback with the same date rule.
+# Both quote 20 L. Store LBP per liter and convert only for display.
+# Fallback scraping approach (documented because it WILL break if the site changes;
 # every step degrades to "no result" -> the cached price is used):
 #   1. There is no fixed "current prices" URL, so fetch the site's keyword
 #      listing pages (KEYWORD_LISTING_URLS — /keyword/<id>-fuel-prices and
@@ -37,7 +30,11 @@
 # a fixed LBP_PER_USD rate below rather than a live exchange-rate API —
 # see the comment on that constant.
 
+import asyncio
+import logging
 import http.client
+from threading import Lock
+from time import monotonic
 import re
 import urllib.request
 from datetime import datetime, timedelta, timezone
@@ -45,7 +42,10 @@ from urllib.parse import urljoin
 
 from bs4 import BeautifulSoup
 
+from app.services.beirut_time import BEIRUT
 from app.supabase_client import supabase
+
+IPT_URL = "https://www.iptgroup.com.lb/ipt/en/our-stations/fuel-prices"
 
 SITE_URL = "https://today.lorientlejour.com"
 KEYWORD_LISTING_URLS = (
@@ -61,7 +61,37 @@ REQUEST_HEADERS = {
     "Accept-Language": "en",
 }
 LITERS_PER_PRICED_UNIT = 20
-CACHE_MAX_AGE = timedelta(days=7)
+# Tuesday and Friday, 10:15 UTC (12:15 or 13:15 in Beirut).
+_refresh_lock = Lock()
+_retry_after = 0.0
+logger = logging.getLogger(__name__)
+
+
+def publication_window(now: datetime) -> datetime:
+    utc = now.astimezone(timezone.utc)
+    cutoff = utc.replace(hour=10, minute=15, second=0, microsecond=0)
+    if utc < cutoff:
+        cutoff -= timedelta(days=1)
+    return cutoff - timedelta(days=min((cutoff.weekday() - day) % 7 for day in (1, 4)))
+
+
+async def refresh_schedule():
+    """Catch up after sleep, then check at the next publication or retry a late article."""
+    while True:
+        try:
+            await asyncio.to_thread(get_current_fuel_prices)
+        except Exception:
+            logger.warning("Fuel price refresh unavailable. Retrying in one hour.")
+            await asyncio.sleep(3600)
+            continue
+        now = datetime.now(timezone.utc)
+        window = publication_window(now)
+        following = window + timedelta(days=3 if window.weekday() == 1 else 4)
+        delay = (following - now).total_seconds()
+        if _retry_after:
+            delay = min(delay, max(1, _retry_after - monotonic()))
+        await asyncio.sleep(delay)
+
 
 # Rows scraped from the retired, stale source are never treated as fresh,
 # so the next request re-scrapes even if they are only a few days old.
@@ -169,18 +199,40 @@ def _parse_prices_from_article(html: str) -> dict[str, float] | None:
     return prices
 
 
+def _parse_ipt(html: str, now: datetime) -> tuple[dict[str, float], str] | None:
+    text = BeautifulSoup(html, "html.parser").get_text(" ", strip=True)
+    heading = re.search(r"Weekly Fuel Prices\s+(\d{1,2})\s*/\s*(\d{1,2})\s*/\s*(\d{4})", text, re.I)
+    if not heading:
+        return None
+    day, month, year = map(int, heading.groups())
+    try:
+        issued = datetime(year, month, day).date()
+    except ValueError:
+        return None
+    if not publication_window(now).date() <= issued <= now.astimezone(BEIRUT).date():
+        return None
+    prices = {}
+    for grade, label in (("95_octane", "UNL 95"), ("98_octane", "UNL 98"), ("diesel", "Diesel")):
+        match = re.search(label + r"\s+([0-9]{1,3}(?:,[0-9]{3})+)\s*L\.L\.", text[heading.end():], re.I)
+        if not match:
+            return None
+        price = int(match[1].replace(",", "")) / LITERS_PER_PRICED_UNIT
+        if not MIN_PLAUSIBLE_LBP_PER_LITER <= price <= MAX_PLAUSIBLE_LBP_PER_LITER:
+            return None
+        prices[grade] = price
+    return prices, f"{IPT_URL}#{issued.isoformat()}"
+
+
 def scrape_fuel_prices() -> tuple[dict[str, float], str]:
-    """
-    Finds L'Orient Today's most recent fuel-price article and parses it.
+    """Get three prices in LBP/L and a source URL, or raise FuelPriceError."""
+    now = datetime.now(timezone.utc)
+    try:
+        bulletin = _parse_ipt(_fetch_text(IPT_URL), now)
+        if bulletin:
+            return bulletin
+    except _FETCH_ERRORS:
+        pass
 
-    Returns:
-        ({fuel_type: price_per_liter_lbp} for "95_octane", "98_octane",
-        "diesel", the URL of the article the prices came from).
-
-    Raises:
-        FuelPriceError: if no listing can be fetched, or no recent article
-            yields a full, plausible set of prices.
-    """
     article_urls: list[str] = []
     listing_fetched = False
     for listing_url in KEYWORD_LISTING_URLS:
@@ -203,6 +255,15 @@ def scrape_fuel_prices() -> tuple[dict[str, float], str]:
         try:
             article_html = _fetch_text(url)
         except _FETCH_ERRORS:
+            continue
+        meta = BeautifulSoup(article_html, "html.parser").find("meta", property="article:published_time")
+        if not meta:
+            continue
+        try:
+            issued = datetime.fromisoformat(meta.get("content", ""))
+        except ValueError:
+            continue
+        if issued.tzinfo is None or not publication_window(now).date() <= issued.astimezone(BEIRUT).date() <= now.astimezone(BEIRUT).date():
             continue
         prices = _parse_prices_from_article(article_html)
         if prices is not None:
@@ -230,9 +291,15 @@ def _get_cached_prices() -> dict[str, float]:
 
 
 def get_current_fuel_prices() -> dict[str, float]:
+    # Serialize cold starts and concurrent requests on the single Render worker.
+    with _refresh_lock:
+        return _refresh_prices()
+
+
+def _refresh_prices() -> dict[str, float]:
     """
     Returns the current price per liter (LBP) for each fuel type, using
-    the cache if it's fresh (scraped within the last 7 days, and not from
+    the cache if it's fresh (checked since the most recent publication window, and not from
     the retired dgo.gov.lb source), otherwise scraping and re-caching.
     Falls back to the last cached price (of any age) if a fresh scrape
     fails.
@@ -244,20 +311,29 @@ def get_current_fuel_prices() -> dict[str, float]:
         FuelPriceError: if the scrape fails and there is no cached price
             at all yet (only possible before the very first successful scrape).
     """
+    global _retry_after
     cached = _get_cached_prices()
     now = datetime.now(timezone.utc)
 
     is_fresh = len(cached) == len(FUEL_TYPES) and all(
-        now - datetime.fromisoformat(row["scraped_at"]) < CACHE_MAX_AGE
+        publication_window(now) <= datetime.fromisoformat(row["scraped_at"]) <= now
         and RETIRED_SOURCE_MARKER not in (row.get("source_label") or "")
         for row in cached.values()
     )
     if is_fresh:
+        _retry_after = 0.0
+    if is_fresh or (cached and monotonic() < _retry_after):
         return {ft: row["price_per_liter_lbp"] for ft, row in cached.items()}
 
     try:
         fresh_prices, source_url = scrape_fuel_prices()
+        previous = [int(match.group(1)) for row in cached.values()
+                    if (match := _ARTICLE_HREF.search(row.get("source_label") or ""))]
+        if previous and _ARTICLE_HREF.search(source_url) and _article_id(source_url) <= max(previous):
+            raise FuelPriceError("No newer price bulletin yet.")
     except FuelPriceError:
+        _retry_after = monotonic() + 3600
+        logger.warning("No fresh fuel bulletin. Keeping the last prices and retrying.")
         if cached:
             return {ft: row["price_per_liter_lbp"] for ft, row in cached.items()}
         raise
@@ -273,6 +349,7 @@ def get_current_fuel_prices() -> dict[str, float]:
         ]
     ).execute()
 
+    _retry_after = 0.0
     return fresh_prices
 
 

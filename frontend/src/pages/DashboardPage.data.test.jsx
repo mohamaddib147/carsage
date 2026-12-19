@@ -100,7 +100,7 @@ const fill = (carId, id, date, odometer, liters) => ({
   user_id: USER.id,
   filled_at: date,
   created_at: `${date}T09:00:00Z`,
-  odometer_km: odometer,
+  full_tank: true, odometer_km: odometer,
   liters: String(liters),
   cost_amount: "45",
   cost_currency: "USD",
@@ -174,7 +174,7 @@ describe("the hero tiles for the active car", () => {
     expect(tile("Odometer")).toHaveTextContent("101,200 km");
     expect(tile("Odometer")).toHaveTextContent("as of 4 Sep 2026");
     expect(tile("Fuel economy")).toHaveTextContent("10.0 km/L");
-    expect(tile("Fuel economy")).toHaveTextContent("3 fill-ups");
+    expect(tile("Fuel economy")).toHaveTextContent("3 intervals");
     expect(tile("Last fill-up")).toHaveTextContent("4 Sep 2026");
     expect(tile("Next service")).toHaveTextContent("Oil change");
   });
@@ -186,7 +186,7 @@ describe("the hero tiles for the active car", () => {
     await settled();
 
     expect(tile("Odometer")).toHaveTextContent("No odometer reading yet");
-    expect(tile("Fuel economy")).toHaveTextContent("Log two fill-ups with odometer readings to see this.");
+    expect(tile("Fuel economy")).toHaveTextContent("Log two full tanks with odometer readings to see this.");
     expect(tile("Last fill-up")).toHaveTextContent("No fill-ups logged yet.");
     expect(tile("Next service")).toHaveTextContent("No service reminders yet.");
     expect(hero()).not.toHaveTextContent(/NaN|\b0 km\/L/);
@@ -198,7 +198,7 @@ describe("the hero tiles for the active car", () => {
     await screen.findByLabelText(/Make1 Model1/);
     await settled();
     expect(tile("Odometer")).toHaveTextContent("1,000 km");
-    expect(tile("Fuel economy")).toHaveTextContent("Log two fill-ups with odometer readings to see this.");
+    expect(tile("Fuel economy")).toHaveTextContent("Log two full tanks with odometer readings to see this.");
   });
 
   it("the hero shows the active (first) car only; the others are chips, not tiles", async () => {

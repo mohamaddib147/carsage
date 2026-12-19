@@ -23,12 +23,10 @@
 // with a "Save anyway" button rather than being blocked, because an earlier saved
 // typo would otherwise block every correct reading after it and fill-ups can't be
 // edited. The form also shows the distance since the last reading so a typo
-// stands out. The table
-// gains Odometer and km/L columns (the per-row km/L is a rough guide), and the chart
-// section a "real average" line (lib/odometer.js) which is total km / total liters and
-// needs no full tank -- see that module's header.
+// stands out. The monthly table shows km/L at confirmed full tanks.
+// The average spans all months for the selected car.
 //
-// Dashboard fix: the reading stays optional (nullable column, nothing blocked), but saving without one first asks
+// Dashboard fix: the reading stays optional for partial fills, but saving without one first asks
 // "Skip the odometer? Fuel economy and service reminders need it." with a "Save without odometer" button, the last
 // step of the same confirm chain (scrolled into view when it appears, since the submit button is further down), and
 // the field's hint says why the reading matters.
@@ -68,6 +66,7 @@ import {
   formatFillDate,
   formatLiters,
   getFillUpErrors,
+  priceBucketForFuelType,
   pricePer20Liters,
   pricePerLiter,
   sortFillUps,
@@ -90,7 +89,7 @@ import {
 import { useActiveCar } from "../theme/ActiveCarContext.jsx";
 import { Camera } from "../components/iconsMore.jsx";
 
-const ENTRY_COLUMNS = "id, filled_at, liters, cost_amount, cost_currency, created_at, odometer_km";
+const ENTRY_COLUMNS = "id, filled_at, liters, cost_amount, cost_currency, created_at, full_tank, odometer_km";
 const DELETE_FAILED = "Could not delete this fill-up. Please try again.";
 
 /**
@@ -104,7 +103,7 @@ function RealAverageLine({ real, ratedKmPerLiter }) {
   const rated = Number(ratedKmPerLiter);
   // Trip Planner needs enough fill-ups AND enough distance (both floors).
   const trusted = meetsTripPlannerFloor(real);
-  const fillUps = `${real.intervalCount} measured ${real.intervalCount === 1 ? "fill-up" : "fill-ups"}`;
+  const intervals = `${real.intervalCount} measured ${real.intervalCount === 1 ? "interval" : "intervals"}`;
   return (
     <div className="fuel-log-real-average">
       <p className="fuel-log-real-average__figure">
@@ -115,8 +114,8 @@ function RealAverageLine({ real, ratedKmPerLiter }) {
       </p>
       <p className="fuel-log-real-average__note">
         {trusted
-          ? `Based on ${fillUps} over ${formatKm(real.distanceKm)}. Trip Planner uses it for your cost estimates.`
-          : `Based on ${fillUps} over ${formatKm(real.distanceKm)}. Trip Planner starts using it after ${MIN_INTERVALS_FOR_TRIP_PLANNER} fill-ups and ${formatKm(MIN_DISTANCE_FOR_TRIP_PLANNER)}.`}
+          ? `Based on ${intervals} over ${formatKm(real.distanceKm)}. Trip Planner uses it for your cost estimates.`
+          : `Based on ${intervals} over ${formatKm(real.distanceKm)}. Trip Planner starts using it after ${MIN_INTERVALS_FOR_TRIP_PLANNER} full-to-full intervals and ${formatKm(MIN_DISTANCE_FOR_TRIP_PLANNER)}.`}
       </p>
     </div>
   );
@@ -166,6 +165,8 @@ function FuelLogPage() {
   // as "loading" until it is for the selected car (see `entries` below).
   const [loaded, setLoaded] = useState({ carId: "", entries: [], error: "" });
 
+  const [fullTank, setFullTank] = useState(false);
+  const [historyMonth, setHistoryMonth] = useState("");
   const [date, setDate] = useState(todayLocal());
   const [liters, setLiters] = useState("");
   const [cost, setCost] = useState("");
@@ -222,7 +223,7 @@ function FuelLogPage() {
   // warning above -- null (the warning then never fires) until it loads,
   // and silently stays null if the lookup fails: this is a plausibility
   // hint, never something that should block the page.
-  const [currentFuelPriceLbp, setCurrentFuelPriceLbp] = useState(null);
+  const [fuelPrices, setFuelPrices] = useState(null);
 
   const litersInputRef = useRef(null);
   // The "Skip the odometer?" prompt sits under the Odometer field, above the scan card and the submit button, so on a phone
@@ -242,7 +243,13 @@ function FuelLogPage() {
   const showingSelectedCar = loaded.carId === selectedCarId;
   const entries = showingSelectedCar ? loaded.entries : null;
   const loadError = showingSelectedCar ? loaded.error : "";
-  const chartPoints = entries ? fillUpChartPoints(entries, primaryCurrency) : [];
+  const currentMonth = todayLocal().slice(0, 7);
+  const months = [...new Set([currentMonth, ...(entries ?? []).map(row => row.filled_at.slice(0, 7))])].sort().reverse();
+  const month = months.includes(historyMonth) ? historyMonth : currentMonth;
+  const visible = (entries ?? []).filter(row => row.filled_at.slice(0, 7) === month);
+  const chartPoints = fillUpChartPoints(visible, primaryCurrency);
+  const volume = chartPoints.reduce((sum, point) => sum + point.liters, 0);
+  const spent = chartPoints.reduce((sum, point) => sum + point.cost, 0);
   // CAR-61: every figure below comes from the selected car's own entries only.
   const efficiencies = entries ? stepDispositions(entries) : new Map();
   const real = entries ? realEfficiency(entries) : null;
@@ -257,7 +264,7 @@ function FuelLogPage() {
       setLoadingCars(true);
       const { data } = await supabase
         .from("cars")
-        .select("id, make, model, year, fuel_efficiency, fuel_tank_capacity_liters")
+        .select("id, make, model, year, fuel_type, fuel_efficiency, fuel_tank_capacity_liters")
         .eq("user_id", user.id)
         .order("created_at", { ascending: true });
 
@@ -316,10 +323,10 @@ function FuelLogPage() {
 
     apiFetch("/trip-planner/fuel-prices", { accessToken: sessionRef.current?.access_token })
       .then((result) => {
-        if (!cancelled) setCurrentFuelPriceLbp(result?.prices?.["95_octane"]?.lbp_per_liter ?? null);
+        if (!cancelled) setFuelPrices(result?.prices ?? null);
       })
       .catch(() => {
-        if (!cancelled) setCurrentFuelPriceLbp(null);
+        if (!cancelled) setFuelPrices(null);
       });
 
     return () => {
@@ -333,6 +340,8 @@ function FuelLogPage() {
    * @param {string} carId - the picked car's id.
    */
   function handleCarChange(carId) {
+    setHistoryMonth("");
+    setFullTank(false);
     setSelectedCarId(carId);
     setFieldErrors({});
     setSaveError("");
@@ -407,6 +416,7 @@ function FuelLogPage() {
       setSaved(false);
 
       const errors = getFillUpErrors({ date, liters, cost });
+      if (fullTank && !odometer) errors.odometer = "Enter the odometer reading for a full tank.";
       if (odometer !== "") {
         // A reading is checked against this car's other readings; until they've
         // loaded, there is nothing to check it against, so don't save blind.
@@ -425,7 +435,9 @@ function FuelLogPage() {
         return;
       }
 
-      if (!confirmedPrice) {
+      if (!confirmedPrice && date === todayLocal()) {
+        const bucket = priceBucketForFuelType(selectedCar?.fuel_type);
+        const currentFuelPriceLbp = fuelPrices?.[bucket]?.lbp_per_liter ?? null;
         const warning = getPricePerLiterWarning(liters, cost, currency, currentFuelPriceLbp);
         if (warning) {
           setPriceWarning(warning);
@@ -471,6 +483,7 @@ function FuelLogPage() {
         cost_currency: currency,
       };
       // Only sent when given: a fill-up without a reading is stored exactly as before.
+      if (fullTank) row.full_tank = true;
       if (odometer !== "") row.odometer_km = Number(odometer);
 
       setSaving(true);
@@ -496,6 +509,8 @@ function FuelLogPage() {
       setLiters("");
       setCost("");
       setOdometer("");
+      setFullTank(false);
+      setHistoryMonth("");
       setDate(todayLocal());
       setSaved(true);
     } finally {
@@ -776,6 +791,11 @@ function FuelLogPage() {
           </div>
 
           <div className="form-field">
+            <label className="fuel-full">
+              <input type="checkbox" checked={fullTank} onChange={event => setFullTank(event.target.checked)} />
+              Filled to full
+            </label>
+            <p className="form-field__hint">Mark only a full tank. Log every top-up between full tanks for accurate km/L.</p>
             <label htmlFor="fillOdometer">Odometer (km)</label>
             <FormattedNumberInput
               id="fillOdometer"
@@ -876,6 +896,30 @@ function FuelLogPage() {
         </form>
       </div>
 
+      <RealAverageLine real={real} ratedKmPerLiter={selectedCar?.fuel_efficiency ?? null} />
+      {entries?.length > 0 && (
+        <section className="dashboard-section fuel-month" aria-label="Monthly fuel summary">
+          <label className="form-field">
+            History month
+            <select value={month} onChange={event => {
+              setHistoryMonth(event.target.value);
+              setConfirmDeleteId(null);
+              setDeleteError("");
+              setDeleteNotice("");
+            }}>
+              {months.map(key => (
+                <option key={key} value={key}>
+                  {new Date(key + "-01T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}
+                </option>
+              ))}
+            </select>
+          </label>
+          <div><small>Fill-ups</small><strong>{visible.length}</strong></div>
+          <div><small>Volume</small><strong>{formatLiters(volume)} L</strong></div>
+          <div><small>Spent</small><strong><Price amount={spent} currency={primaryCurrency} /></strong></div>
+          {volume > 0 && <div><small>Average price</small><strong><Price amount={spent / volume} currency={primaryCurrency} suffix="/L" /></strong></div>}
+        </section>
+      )}
       {chartPoints.length > 0 && (
         <section className="dashboard-section fuel-log-chart" aria-label="Fill-up history chart">
           <h2>Fill-Up History{label ? ` for ${label}` : ""}</h2>
@@ -904,7 +948,7 @@ function FuelLogPage() {
               </BarChart>
             </ResponsiveContainer>
           </div>
-          <RealAverageLine real={real} ratedKmPerLiter={selectedCar?.fuel_efficiency ?? null} />
+
         </section>
       )}
 
@@ -932,6 +976,8 @@ function FuelLogPage() {
               Add your first fill-up
             </button>
           </div>
+        ) : !visible.length ? (
+          <p className="fuel-log-empty">No fill-ups this month. Choose another month to view earlier records.</p>
         ) : (
           // CAR-72: a scrolling region must be reachable by keyboard, with a name
           // (not "Fill-up history": the section around it already has that one).
@@ -951,7 +997,7 @@ function FuelLogPage() {
                 </tr>
               </thead>
               <tbody>
-                {entries.map((entry) => {
+                {visible.map((entry) => {
                   const perLiter = pricePerLiter(entry);
                   const per20Liters = pricePer20Liters(entry);
                   const reading = readingOf(entry);
@@ -1037,9 +1083,8 @@ function FuelLogPage() {
               </tbody>
             </table>
             <p className="fuel-log-table__caption">
-              The km/L on each row is a rough guide between two fill-ups with odometer
-              readings; a partial fill makes it swing. The average shown above the chart
-              is the reliable figure, and you do not have to fill the tank to full.
+              Each km/L figure covers the distance since the previous confirmed full tank,
+              including all top-ups. The average uses completed intervals across all months.
             </p>
           </div>
         )}

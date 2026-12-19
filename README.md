@@ -44,7 +44,7 @@ Supporting screens: Landing page, Sign Up / Log In, and a Dashboard that lists y
 | Maps | Google Maps Platform: Directions API (backend), Places API (New) and Maps Static API (browser) |
 | AI (LLM) | Google Gemini (`gemini-3.6-flash`) as the primary model, with automatic fallback to Groq (`openai/gpt-oss-120b`). Both have free tiers. |
 | Vehicle data | NHTSA vPIC, Recalls and Complaints APIs; API Ninjas Cars API; fueleconomy.gov; auto-data.net (tank size) |
-| Other | YouTube Data API v3 (DIY videos); Lebanese fuel prices read from L'Orient Today |
+| Other | YouTube Data API v3 (DIY videos); Lebanese fuel prices from IPT Lebanon with a dated L'Orient Today fallback |
 | Testing | pytest (backend), Vitest and Testing Library (frontend) |
 
 ## How it fits together
@@ -185,6 +185,7 @@ CarSage uses a Supabase project (PostgreSQL + Auth). The database is described b
 | 27 | `2026-10-24_vin_format_check.sql` | A VIN on `cars` is empty or exactly 17 letters and digits with no I, O or Q (either case): a `check` constraint added `NOT VALID`, so new and updated rows are checked and existing rows are not scanned. Run in the SQL editor, so it has no migration-history version. Roll back by dropping `cars_vin_format_check`. |
 | 28 | `2026-11-26_fuel_logs_owner_delete.sql` | The owner of a fill-up may delete it: a delete policy on `fuel_logs` scoped to the caller's own rows, and the matching delete grant. Fill-ups are still never edited (delete and re-add). Run in the SQL editor, so it has no migration-history version. Roll back by dropping the policy and revoking the grant. |
 | 29 | `2026-12-02_trip_estimate_spec_lookup_limits.sql` | Data only: adds `trip_estimate` and `spec_lookup` rows to `api_limits` (40 per user per day each, no global cap), the daily caps on Trip Planner estimates and the Car Onboarding spec lookup. Must run before the backend that uses them is deployed: a feature with no row is refused every time. Run in the SQL editor, so it has no migration-history version. Roll back (only after reverting that backend) by deleting the two rows. |
+| 30 | `2026-12-03_full_tank.sql` | Apply before deploying the new clients. Older records remain unconfirmed. |
 
    The file names sort in the order they must be run. Files 1 to 11 are verbatim copies of the migration history; files 12 to 27 were checked against what is applied to the project.
 4. **Copy your keys** (Project Settings → API): the project URL, the `anon` key (frontend) and the `service_role` key (backend only) into the two `.env` files.
@@ -197,7 +198,7 @@ CarSage uses a Supabase project (PostgreSQL + Auth). The database is described b
 
    It should end with every check passing and no gaps.
 
-The `fuel_prices` table starts empty; the backend fills it the first time fuel prices are requested. The PDF in `docs/CarSage_ERD.pdf` is the schema as submitted for planning; the migrations above are the current, complete description of the database.
+The `fuel_prices` table starts empty; the backend checks it at startup and on demand. The PDF in `docs/CarSage_ERD.pdf` is the schema as submitted for planning; the migrations above are the current, complete description of the database.
 
 ## How to use CarSage
 
@@ -221,7 +222,9 @@ The `fuel_prices` table starts empty; the backend fills it the first time fuel p
 7. **Log your fuel fill-ups** (Fuel Log). Open **Fuel Log** from the Dashboard or the header.
    - Pick the car (if you have several); every car keeps its own log.
    - Enter the **Date** (today by default), the **Liters** and the **Cost**, choose whether the cost is in USD or LBP (it starts on the currency you picked in the header), and choose **Add Fill-Up**. All three are required and must be greater than 0; the date can't be in the future.
-   - The list shows that car's fill-ups newest first, with the price per liter and per 20 liters of each. A car with no fill-ups yet shows an **Add your first fill-up** prompt.
+   - Mark **Filled to full** and enter the odometer when the tank is full. Log every partial fill too. Older entries have no confirmed tank level and cannot start or end a measurement.
+   - Fuel economy uses total distance divided by total liters between confirmed full tanks, excluding the starting fill. For example, 500 km with a 10 L top-up and a 30 L final fill gives 12.5 km/L. Trip Planner uses rated economy until at least three complete intervals cover at least 500 km. Missing a top-up can overstate economy.
+   - **History month** starts on the current local month. The chart and table show only that month. Monthly average price is total spend divided by total volume. Measurements can span months. A car with no fill-ups yet shows an **Add your first fill-up** prompt.
    - A fill-up can't be edited. To fix a mistake, choose **Delete** on its row, confirm, and add it again; the figures update straight away.
 8. **Log out** from the header when you are done.
 
@@ -265,6 +268,10 @@ cd backend       # on macOS / Linux use .venv/bin/python instead of .venv\Script
 ```
 
 ## Deployment
+
+Run migration 30 before deploying the updated app. The backend checks Lebanon's fuel prices on Tuesday and Friday at 10:15 UTC and catches up on startup or the next price request. It accepts complete, dated bulletins for 95, 98 and diesel, dividing each 20 L price by 20. A late bulletin leaves cached prices in place and triggers hourly retries while the server is awake.
+
+The GitHub Actions workflow in `.github/workflows/fuel-prices.yml` wakes the Render service on both days at 10:23 and 14:23 UTC. The second wake covers late releases. Scheduled workflows require Actions enabled on the default branch. The health check confirms database connectivity. Verify a publication by checking the three latest fuel price rows and their source dates in Supabase. Change the health URL if the host changes.
 
 **CarSage is live.**
 

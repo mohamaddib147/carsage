@@ -20,7 +20,7 @@ const fill = (id, date, odometer, liters, extra = {}) => ({
   car_id: "car-1",
   filled_at: date,
   created_at: `${date}T09:00:00Z`,
-  odometer_km: odometer,
+  full_tank: true, odometer_km: odometer,
   liters: String(liters),
   cost_amount: "45",
   cost_currency: "USD",

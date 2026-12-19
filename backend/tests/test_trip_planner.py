@@ -593,6 +593,7 @@ def _fill_ups(intervals, start_km=10000, distance=180, liters=20):
             "filled_at": f"2026-09-{day + 1:02d}",
             "created_at": f"2026-09-{day + 1:02d}T10:00:00+00:00",
             "liters": liters,
+            "full_tank": True,
             "odometer_km": start_km + day * distance,
         }
         for day in range(intervals + 1)

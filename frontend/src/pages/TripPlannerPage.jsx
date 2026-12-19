@@ -59,7 +59,7 @@
 // this degrades gracefully against an older cached response shape.
 //
 // CAR-61: the backend now uses the car's real km/L from its Fuel Log once it
-// rests on enough measured fill-ups, else the rated figure, and says which
+// rests on enough measured intervals, else the rated figure, and says which
 // (`efficiency_source`, `efficiency_km_per_l`, `real_interval_count`). The
 // results show that basis in one line, and the fuel-cost info tip and the
 // traffic explainer only talk about "rated" efficiency when rated was used.
@@ -87,7 +87,7 @@ import { useAuth } from "../auth/AuthContext.jsx";
 import { supabase } from "../lib/supabaseClient.js";
 import { apiFetch } from "../lib/apiClient.js";
 import { LIMITS, describeActionError, describeApiFetchError, getFuelPriceError } from "../lib/limits.js";
-import { formatFillDate, todayLocal } from "../lib/fuelLog.js";
+import { formatFillDate, todayLocal, priceBucketForFuelType } from "../lib/fuelLog.js";
 import { getTankCapacityError } from "../lib/tankCapacity.js";
 import { getTrafficLevel } from "../lib/trafficLevel.js";
 import {
@@ -115,7 +115,7 @@ function EfficiencyBasis({ result }) {
     return (
       <p className="trip-result__basis">
         Based on your real average of <strong>{formatKmPerLiter(kmPerLiter)} km/L</strong>,
-        from {intervals} measured fill-ups in your <Link to="/fuel-log">Fuel Log</Link>.
+        from {intervals} measured intervals in your <Link to="/fuel-log">Fuel Log</Link>.
       </p>
     );
   }
@@ -125,28 +125,17 @@ function EfficiencyBasis({ result }) {
       {intervals > 0 ? (
         <>
           Your <Link to="/fuel-log">Fuel Log</Link> has {intervals} measured{" "}
-          {intervals === 1 ? "fill-up" : "fill-ups"}; estimates switch to your real average once
+          {intervals === 1 ? "interval" : "intervals"}; estimates switch to your real average once
           there are {MIN_INTERVALS_FOR_TRIP_PLANNER} over {MIN_DISTANCE_FOR_TRIP_PLANNER} km.
         </>
       ) : (
         <>
-          Add odometer readings to your fill-ups in the <Link to="/fuel-log">Fuel Log</Link> to
+          Mark full tanks and record their odometer readings in the <Link to="/fuel-log">Fuel Log</Link> to
           use your real-world figure instead.
         </>
       )}
     </p>
   );
-}
-
-/** Maps a car's general fuel_type onto the price bucket fuel-prices
- * tracks — mirrors app/routers/trip_planner.py's
- * _price_bucket_for_car_fuel_type so the prefilled price matches what
- * the backend would pick by default. */
-function priceBucketForFuelType(fuelType) {
-  const normalized = (fuelType || "").trim().toLowerCase();
-  if (normalized === "diesel") return "diesel";
-  if (normalized === "electric") return null;
-  return "95_octane";
 }
 
 // PLAN-06: what the Recent trips list reads, and how many rows it shows.
@@ -335,6 +324,8 @@ function TripPlannerPage() {
    * @param {string} carId
    * @returns {void} */
   function handleCarChange(carId) {
+    fuelPriceEditedRef.current = false;
+    setFuelPriceInput("");
     setSelectedCarId(carId);
     setTankSizeInput(tankInputFor(cars.find((car) => car.id === carId)));
     setActiveCarId(carId, cars.find((car) => car.id === carId)?.make);
@@ -447,7 +438,7 @@ function TripPlannerPage() {
 
       const parsedFuelPrice = Number(fuelPriceInput);
       const fuelPriceOverride =
-        Number.isFinite(parsedFuelPrice) && parsedFuelPrice > 0
+        fuelPriceEditedRef.current && Number.isFinite(parsedFuelPrice) && parsedFuelPrice > 0
           ? parsedFuelPrice
           : undefined;
 

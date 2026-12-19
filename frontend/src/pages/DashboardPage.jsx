@@ -58,7 +58,7 @@ const DASHBOARD_ITEM_COLUMNS =
   "maintenance_records(id, done_on, odometer_km, created_at)";
 const MAX_DUE_SHOWN = 5;
 // CAR-78: the one fuel_logs read serves the tiles, the month's fuel cost and the maintenance readings.
-const DASHBOARD_FUEL_COLUMNS = "id, car_id, filled_at, created_at, liters, odometer_km, cost_amount, cost_currency";
+const DASHBOARD_FUEL_COLUMNS = "id, car_id, filled_at, created_at, liters, full_tank, odometer_km, cost_amount, cost_currency";
 
 // The quick actions under the hero (CAR-79). Each links to an existing screen; targets are 44 px tall (see CSS).
 const QUICK_ACTIONS = [
@@ -146,8 +146,8 @@ function HeroTiles({ fuelState, odometer, economy, lastFillUp, serviceState, nex
             label="Fuel economy"
             state={fuelLoading ? "loading" : fuelOk && economy ? "ok" : "empty"}
             value={economy && `${formatKmPerLiter(economy.kmPerLiter)} km/L`}
-            caption={economy && `${economy.intervalCount} ${economy.intervalCount === 1 ? "fill-up" : "fill-ups"}`}
-            emptyText="Log two fill-ups with odometer readings to see this."
+            caption={economy && `${economy.intervalCount} ${economy.intervalCount === 1 ? "interval" : "intervals"}`}
+            emptyText="Log two full tanks with odometer readings to see this."
             emptyTo="/fuel-log"
             emptyLinkText="Fuel Log"
           />

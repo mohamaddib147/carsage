@@ -43,7 +43,7 @@ def _article(p95="2,810,000", p98="2,828,000", diesel="2,768,000"):
     """Mirrors the real article wording, including the extra sentence that
     mentions '20 liters of diesel' without a price and the increase notes."""
     return f"""
-    <html><body><article>
+    <html><head><meta property="article:published_time" content="{datetime.now(timezone.utc).isoformat()}"></head><body><article>
       <p>The Ministry of Energy and Water published new prices today:</p>
       <ul>
         <li>20 liters of 95-octane gasoline: LL {p95}, an increase of 131,000 liras
@@ -258,12 +258,17 @@ def _mock_select_chain(row):
     return select
 
 
+@pytest.fixture(autouse=True)
+def reset_retry(monkeypatch):
+    monkeypatch.setattr(fuel_prices, "_retry_after", 0.0)
+
+
 class TestGetCurrentFuelPrices:
     def test_returns_cached_prices_without_scraping_when_cache_is_fresh(self):
         rows_by_type = {
-            "95_octane": _cached_row(86950.0, days_old=1),
-            "98_octane": _cached_row(88850.0, days_old=1),
-            "diesel": _cached_row(73300.0, days_old=1),
+            "95_octane": _cached_row(86950.0, days_old=0),
+            "98_octane": _cached_row(88850.0, days_old=0),
+            "diesel": _cached_row(73300.0, days_old=0),
         }
 
         def fake_table(name):
@@ -305,9 +310,9 @@ class TestGetCurrentFuelPrices:
 
     def test_scrapes_and_caches_fresh_prices_when_cache_is_stale(self):
         rows_by_type = {
-            "95_octane": _cached_row(1.0, days_old=30),
-            "98_octane": _cached_row(1.0, days_old=30),
-            "diesel": _cached_row(1.0, days_old=30),
+            "95_octane": _cached_row(1.0, days_old=30, source_label=ARTICLE_OLD),
+            "98_octane": _cached_row(1.0, days_old=30, source_label=ARTICLE_OLD),
+            "diesel": _cached_row(1.0, days_old=30, source_label=ARTICLE_OLD),
         }
         shared_insert_mock = MagicMock(
             return_value=MagicMock(execute=MagicMock(return_value=None))
@@ -369,9 +374,9 @@ class TestGetCurrentFuelPrices:
 
     def test_falls_back_to_stale_cache_when_a_rescrape_fails(self):
         rows_by_type = {
-            "95_octane": _cached_row(86950.0, days_old=30),
-            "98_octane": _cached_row(88850.0, days_old=30),
-            "diesel": _cached_row(73300.0, days_old=30),
+            "95_octane": _cached_row(86950.0, days_old=30, source_label=ARTICLE_OLD),
+            "98_octane": _cached_row(88850.0, days_old=30, source_label=ARTICLE_OLD),
+            "diesel": _cached_row(73300.0, days_old=30, source_label=ARTICLE_OLD),
         }
 
         def fake_table(name):
@@ -502,3 +507,40 @@ class TestRetiredSourceCache:
             result = get_current_fuel_prices()
 
         assert result["95_octane"] == 86950.0
+
+
+@pytest.mark.parametrize(("now", "cutoff"), [
+    ("2026-12-01T10:14", "2026-11-27T10:15"),
+    ("2026-12-01T10:15", "2026-12-01T10:15"),
+    ("2026-12-04T10:14", "2026-12-01T10:15"),
+    ("2026-12-04T10:15", "2026-12-04T10:15"),
+    ("2027-01-01T09:00", "2026-12-29T10:15"),
+])
+def test_publication_windows(now, cutoff):
+    assert fuel_prices.publication_window(datetime.fromisoformat(now + "+00:00")) == datetime.fromisoformat(cutoff + "+00:00")
+
+
+@pytest.mark.parametrize("article", [ARTICLE_OLD, ARTICLE_NEW])
+def test_late_bulletin_keeps_cache_without_redating_or_repeated_scrapes(article):
+    rows = {ft: _cached_row(100000, 5) for ft in fuel_prices.FUEL_TYPES}
+    with patch.object(fuel_prices, "_get_cached_prices", return_value=rows), patch.object(
+        fuel_prices, "scrape_fuel_prices", return_value=({"diesel": 80000}, article)
+    ) as scrape, patch.object(fuel_prices, "supabase") as db:
+        for _ in range(2):
+            assert get_current_fuel_prices()["diesel"] == 100000
+        scrape.assert_called_once()
+        db.table.assert_not_called()
+
+
+def test_ipt_dates_units_and_missing_grade():
+    now = datetime.fromisoformat("2026-12-19T11:00:00+00:00")
+    text = """<strong>Weekly Fuel Prices</strong> 18 / 12 / 2026
+    UNL 95 2,123,000 L.L. UNL 98 2,141,000 L.L. Diesel 2,015,000 L.L. Gas (LPG) 1,629,000 L.L."""
+    assert fuel_prices._parse_ipt(text, now) == (
+        {"95_octane": 106150, "98_octane": 107050, "diesel": 100750},
+        fuel_prices.IPT_URL + "#2026-12-18",
+    )
+    for bad in ("15 / 12", "21 / 12", "31 / 02"):
+        assert fuel_prices._parse_ipt(text.replace("18 / 12", bad), now) is None
+    assert fuel_prices._parse_ipt(text.replace("Diesel", "LPG"), now) is None
+    assert fuel_prices._parse_ipt(text.replace("2,123,000", "21,230,000"), now) is None

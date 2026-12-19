@@ -87,7 +87,7 @@ def get_fuel_prices():
     Returns the current default fuel price per liter, in both LBP and
     USD (fixed conversion rate — see fuel_prices.LBP_PER_USD), for each
     fuel type (95_octane, 98_octane, diesel). Used to prefill the Trip
-    Planner's user-overridable fuel price field. Cached weekly — see
+    Planner's user-overridable fuel price field. Checked Tuesday and Friday — see
     app/services/fuel_prices.py.
     """
     try:
@@ -211,7 +211,7 @@ def _real_efficiency_for_car(user_id: str, car_id: str) -> dict | None:
     try:
         result = (
             supabase.table("fuel_logs")
-            .select("filled_at, created_at, liters, odometer_km")
+            .select("filled_at, created_at, liters, full_tank, odometer_km")
             .eq("user_id", user_id)
             .eq("car_id", car_id)
             .execute()

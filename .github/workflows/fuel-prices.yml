@@ -1,0 +1,15 @@
+name: Wake CarSage for fuel prices
+on:
+  schedule:
+    - cron: '23 10 * * 2,5'
+    - cron: '23 14 * * 2,5'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Render may sleep. On startup FastAPI checks for missed publication windows.
+      # The second wake covers late articles and is a cache hit after a successful update.
+      - run: curl --fail --silent --show-error --retry 2 --max-time 80 https://carsage-cp21.onrender.com/health | jq -e '.database == "connected"'
