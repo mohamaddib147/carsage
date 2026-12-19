@@ -7,6 +7,8 @@ import {
   fillUpChartPoints,
   findDuplicateFillUp,
   priceBucketForFuelType,
+  publishedPriceOn,
+  suggestFillUp,
   formatFillDate,
   CANISTER_LITERS,
   formatLiters,
@@ -310,5 +312,47 @@ describe("priceBucketForFuelType", () => {
     ["", undefined, "95_octane"],
   ])("%s with preference %s uses %s", (fuelType, preferred, expected) => {
     expect(priceBucketForFuelType(fuelType, preferred)).toBe(expected);
+  });
+});
+
+describe("publishedPriceOn", () => {
+  // 2026-09-15 is a Tuesday and 2026-09-18 a Friday: the two weekly update days.
+  const history = [
+    { date: "2026-09-15", lbp_per_liter: 150_000 },
+    { date: "2026-09-18", lbp_per_liter: 145_000 },
+  ];
+
+  it("uses the latest quote on or before the date", () => {
+    expect(publishedPriceOn(history, "2026-09-17")?.lbp_per_liter).toBe(150_000);
+    expect(publishedPriceOn(history, "2026-09-18")?.lbp_per_liter).toBe(145_000);
+  });
+
+  it("never carries a quote past the next scheduled update (a missed Tuesday)", () => {
+    expect(publishedPriceOn(history, "2026-09-22")).toBeNull();
+  });
+
+  it("returns null before the first quote and for no history", () => {
+    expect(publishedPriceOn(history, "2026-09-01")).toBeNull();
+    expect(publishedPriceOn([], "2026-09-18")).toBeNull();
+  });
+});
+
+describe("suggestFillUp", () => {
+  it("works out the cost from liters, in the form's currency (whole pounds, cents for dollars)", () => {
+    expect(suggestFillUp({ liters: "20", cost: "", currency: "LBP" }, 150_000)).toEqual({ field: "cost", value: "3000000" });
+    expect(suggestFillUp({ liters: "20", cost: "", currency: "USD" }, LBP_PER_USD)).toEqual({ field: "cost", value: "20.00" });
+  });
+
+  it("works out liters from the cost, to 2 decimals", () => {
+    expect(suggestFillUp({ liters: "", cost: "1000000", currency: "LBP" }, 150_000)).toEqual({ field: "liters", value: "6.67" });
+  });
+
+  it.each([
+    ["both are typed", { liters: "20", cost: "30" }, 150_000],
+    ["neither is typed", { liters: "", cost: "" }, 150_000],
+    ["the typed value is not positive", { liters: "0", cost: "" }, 150_000],
+    ["there is no price", { liters: "20", cost: "" }, null],
+  ])("suggests nothing when %s", (_case, values, price) => {
+    expect(suggestFillUp({ currency: "USD", ...values }, price)).toBeNull();
   });
 });

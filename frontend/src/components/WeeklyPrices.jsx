@@ -2,7 +2,7 @@ import { useState } from "react";
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { useCurrency } from "../currency/useCurrency.js";
 import { convertAmount } from "../lib/currency.js";
-import { formatFillDate, formatLiters } from "../lib/fuelLog.js";
+import { formatFillDate, formatLiters, publishedPriceOn } from "../lib/fuelLog.js";
 import { ChevronDown } from "./icons.jsx";
 import Price from "./Price.jsx";
 import "./weeklyPrices.css";
@@ -21,20 +21,6 @@ function startDate(today, months) {
   const last = new Date(Date.UTC(date.getUTCFullYear(), date.getUTCMonth() + 1, 0));
   date.setUTCDate(Math.min(day, last.getUTCDate()));
   return date.getTime();
-}
-
-// Use only the quote available on or before the fill date. Stop at the next
-// scheduled price day rather than carrying a missed update into a comparison.
-function referenceOn(history, date) {
-  const point = history.findLast(row => row.date <= date);
-  if (!point) return null;
-  const days = (Date.parse(date) - Date.parse(point.date)) / DAY;
-  if (days > 3) return null;
-  for (let i = 1; i <= days; i++) {
-    const weekday = new Date(Date.parse(point.date) + i * DAY).getUTCDay();
-    if (weekday === 2 || weekday === 5) return null;
-  }
-  return point;
 }
 
 function previousQuote(data, grade) {
@@ -146,7 +132,7 @@ function Insights({ data, grade, entries, car, currentMonth }) {
   const spent = entries?.filter(row => row.filled_at.startsWith(currentMonth))
     .reduce((sum, row) => sum + convertAmount(Number(row.cost_amount), row.cost_currency, "LBP"), 0);
   const last = entries?.[0];
-  const quote = last && referenceOn(data.history?.[grade] ?? [], last.filled_at);
+  const quote = last && publishedPriceOn(data.history?.[grade] ?? [], last.filled_at);
   const difference = quote ? convertAmount(Number(last.cost_amount), last.cost_currency, "LBP") -
     quote.lbp_per_liter * Number(last.liters) : null;
   return (

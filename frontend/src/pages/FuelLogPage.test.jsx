@@ -1378,6 +1378,41 @@ describe("FuelLogPage — camera scans (Step 2)", () => {
   });
 });
 
+describe("FuelLogPage — smart fill-up calculation", () => {
+  const WITH_HISTORY = {
+    ...FUEL_PRICES_REPLY,
+    history: { "95_octane": [{ date: "2026-09-29", lbp_per_liter: 150_000, source: "IPT" }] },
+  };
+
+  it("offers the cost for the liters typed at the published price, and fills it in only when asked", async () => {
+    const user = userEvent.setup();
+    apiFetch.mockResolvedValue(WITH_HISTORY);
+    mockDatabase({ cars: [{ ...CAR_1, fuel_type: "Gasoline" }], logsByCar: { "car-1": { data: [], error: null } } });
+
+    renderPage();
+    await screen.findByLabelText("Liters *");
+    await user.selectOptions(screen.getByLabelText("Currency of the cost"), "LBP");
+    await fillForm(user, { liters: "20" });
+
+    expect(await screen.findByText(/At the published Gasoline 95 price for 29 Sep 2026/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Cost *")).toHaveValue(null);
+    await user.click(screen.getByRole("button", { name: "Fill in cost" }));
+    expect(screen.getByLabelText("Cost *")).toHaveValue(3_000_000);
+    expect(screen.queryByRole("button", { name: "Fill in cost" })).not.toBeInTheDocument();
+  });
+
+  it("offers nothing without a published price for the fill-up's date", async () => {
+    const user = userEvent.setup();
+    mockDatabase({ logsByCar: { "car-1": { data: [], error: null } } });
+
+    renderPage();
+    await screen.findByLabelText("Liters *");
+    await fillForm(user, { liters: "20" });
+
+    expect(screen.queryByText(/At the published/)).not.toBeInTheDocument();
+  });
+});
+
 describe("FuelLogPage — price-per-liter and tank-capacity warnings (Step 2)", () => {
   it("warns when the price per liter is far from today's fuel price, and 'Save anyway' submits it as typed", async () => {
     const user = userEvent.setup();

@@ -66,11 +66,14 @@ import {
   findDuplicateFillUp,
   formatFillDate,
   formatLiters,
+  GASOLINE_GRADES,
   getFillUpErrors,
   priceBucketForFuelType,
   pricePer20Liters,
   pricePerLiter,
+  publishedPriceOn,
   sortFillUps,
+  suggestFillUp,
   todayLocal,
 } from "../lib/fuelLog.js";
 import {
@@ -274,6 +277,9 @@ function FuelLogPage() {
   const change = trend?.baseline ? (trend.current / trend.baseline - 1) * 100 : null;
   const grade = priceBucketForFuelType(selectedCar?.fuel_type, selectedCar?.preferred_fuel_grade);
   const priceInfo = fuelPrices?.details?.[grade];
+  // Smart fill-up: with only liters or only cost typed, offer the other at the published price for that date.
+  const quote = grade ? publishedPriceOn(fuelPrices?.history?.[grade] ?? [], date) : null;
+  const suggestion = suggestFillUp({ liters, cost, currency }, quote?.lbp_per_liter);
 
   useEffect(() => {
     if (!user) return;
@@ -806,6 +812,27 @@ function FuelLogPage() {
             </div>
             {fieldErrors.cost && (
               <p role="alert" className="auth-form__error">{fieldErrors.cost}</p>
+            )}
+            {suggestion && (
+              <p className="form-hint">
+                At the published {GASOLINE_GRADES[grade] ?? "diesel"} price for {formatFillDate(quote.date)}:{" "}
+                <strong>
+                  {suggestion.field === "cost"
+                    ? <Price amount={Number(suggestion.value)} currency={currency} />
+                    : `${formatLiters(suggestion.value)} L`}
+                </strong>.{" "}
+                <button
+                  type="button"
+                  className="maintenance-link-btn"
+                  onClick={() => {
+                    (suggestion.field === "cost" ? setCost : setLiters)(suggestion.value);
+                    setPriceWarning("");
+                    setTankWarning("");
+                  }}
+                >
+                  Fill in {suggestion.field}
+                </button>
+              </p>
             )}
             {priceWarning && (
               <div role="alert" className="fuel-log-order-warning">

@@ -102,6 +102,49 @@ export function findDuplicateFillUp({ date, liters, cost, currency }, entries) {
     entry.cost_currency === currency);
 }
 
+const DAY_MS = 86_400_000;
+
+/**
+ * The published price in effect on a date: the latest quote on or before it, but never one carried past the next
+ * scheduled update (prices change on Tuesdays and Fridays) or more than 3 days old, so a missed update never feeds a
+ * calculation or comparison with an outdated price.
+ * @param {{ date: string, lbp_per_liter: number }[]} history - one grade's saved quotes, oldest first.
+ * @param {string} date - YYYY-MM-DD
+ * @returns {{ date: string, lbp_per_liter: number } | null}
+ */
+export function publishedPriceOn(history, date) {
+  const point = history.findLast((row) => row.date <= date);
+  if (!point) return null;
+  const days = (Date.parse(date) - Date.parse(point.date)) / DAY_MS;
+  if (days > 3) return null;
+  for (let i = 1; i <= days; i++) {
+    const weekday = new Date(Date.parse(point.date) + i * DAY_MS).getUTCDay();
+    if (weekday === 2 || weekday === 5) return null;
+  }
+  return point;
+}
+
+/**
+ * Smart fill-up: when only one of liters or cost is typed, works out the other at a price per liter.
+ * @param {{ liters: string, cost: string, currency: "USD" | "LBP" }} values - the form's raw text.
+ * @param {number | null | undefined} lbpPerLiter - the published price for the fill-up's date and grade.
+ * @returns {{ field: "liters" | "cost", value: string } | null} the empty field and its value as form text
+ *   (cost: cents for USD, whole pounds for LBP; liters: 2 decimals); null when both or neither are typed or there is no price.
+ */
+export function suggestFillUp({ liters, cost, currency }, lbpPerLiter) {
+  if (!(lbpPerLiter > 0)) return null;
+  const typed = (text) => String(text ?? "").trim() !== "" && Number(text) > 0;
+  if (typed(liters) && String(cost ?? "").trim() === "") {
+    const amount = convertAmount(Number(liters) * lbpPerLiter, "LBP", currency);
+    return { field: "cost", value: currency === "LBP" ? String(Math.round(amount)) : amount.toFixed(2) };
+  }
+  if (typed(cost) && String(liters ?? "").trim() === "") {
+    const amount = convertAmount(Number(cost), currency, "LBP") / lbpPerLiter;
+    return { field: "liters", value: String(Math.round(amount * 100) / 100) };
+  }
+  return null;
+}
+
 /** Fuel prices in Lebanon are posted per 20-liter canister, so that is the unit shown next to the per-liter figure. */
 export const CANISTER_LITERS = 20;
 
