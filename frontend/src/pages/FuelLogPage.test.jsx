@@ -1420,6 +1420,29 @@ describe("FuelLogPage — price-per-liter and tank-capacity warnings (Step 2)", 
     await waitFor(() => expect(calls.inserts).toHaveLength(1));
   });
 
+  it("never sends the user back to a warning already confirmed: price, then tank, then it saves", async () => {
+    const user = userEvent.setup();
+    const calls = mockDatabase({
+      cars: [{ ...CAR_1, fuel_tank_capacity_liters: 60 }],
+      logsByCar: { "car-1": { data: [], error: null } },
+    });
+
+    renderPage();
+    await screen.findByLabelText("Liters *");
+    // Over the tank AND far from today's price, so both warnings fire in turn.
+    await fillForm(user, { liters: "65", cost: "300" });
+    await user.click(screen.getByRole("button", { name: "Add Fill-Up" }));
+    expect(await screen.findByText(/far from today's fuel price/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Save anyway" }));
+    expect(await screen.findByText(/tank capacity \(60 L\)/)).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "Save anyway" }));
+    expect(screen.queryByText(/far from today's fuel price/)).not.toBeInTheDocument();
+    await user.click(await screen.findByRole("button", { name: "Save without odometer" }));
+    await waitFor(() => expect(calls.inserts).toHaveLength(1));
+  });
+
   it("says nothing for a normal fill-up within the tank and close to today's price", async () => {
     const user = userEvent.setup();
     const calls = mockDatabase({

@@ -442,8 +442,9 @@ function FuelLogPage() {
    * Validates and saves the fill-up. A scanned-looking issue (price per liter far
    * from today's fuel price, liters over the car's tank capacity, or a reading out
    * of order) first shows a warning with its own "Save anyway" button, which calls
-   * this again with that one `confirmed*: true` -- checked in this fixed order, so
-   * confirming one still re-checks (and can still stop on) the next. Last in that order, a fill-up with no odometer
+   * this again with its own `confirmed*: true` plus every earlier one -- checked in this fixed order, so confirming one
+   * still re-checks (and can still stop on) the next, but never sends the user back to a warning already confirmed
+   * (warnings clear when their field changes, so earlier confirmations still match). Last in that order, a fill-up with no odometer
    * reading asks "Skip the odometer?" (`confirmedSkip`); the reading stays optional and nothing is blocked.
    * @param {{ confirmedPrice?: boolean, confirmedTank?: boolean, confirmedOrder?: boolean, confirmedSkip?: boolean }} options
    * @returns {Promise<void>}
@@ -748,7 +749,7 @@ function FuelLogPage() {
                   type="button"
                   className="fuel-log-order-warning__btn"
                   disabled={saving}
-                  onClick={() => save({ confirmedTank: true })}
+                  onClick={() => save({ confirmedPrice: true, confirmedTank: true })}
                 >
                   Save anyway
                 </button>
@@ -865,7 +866,7 @@ function FuelLogPage() {
                   type="button"
                   className="fuel-log-order-warning__btn"
                   disabled={saving}
-                  onClick={() => save({ confirmedOrder: true })}
+                  onClick={() => save({ confirmedPrice: true, confirmedTank: true, confirmedOrder: true })}
                 >
                   Save anyway
                 </button>
