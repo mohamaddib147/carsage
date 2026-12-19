@@ -12,7 +12,7 @@
 
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { useAuth } from "../auth/AuthContext.jsx";
+import { useAuth } from "../auth/useAuth.js";
 import BlueprintHero from "../components/BlueprintHero.jsx";
 import Logo from "../components/Logo.jsx";
 import { LIMITS, describeAuthError } from "../lib/limits.js";

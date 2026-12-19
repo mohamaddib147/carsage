@@ -12,7 +12,8 @@ import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthProvider } from "../auth/AuthContext.jsx";
 import { supabase } from "../lib/supabaseClient.js";
-import { ActiveCarProvider, useActiveCar } from "./ActiveCarContext.jsx";
+import { ActiveCarProvider } from "./ActiveCarContext.jsx";
+import { useActiveCar } from "./useActiveCar.js";
 import { DEFAULT_THEME } from "./carBrandThemes.js";
 
 const USER = { id: "user-123", email: "driver@example.com" };

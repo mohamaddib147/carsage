@@ -3,13 +3,14 @@
 
 from fastapi import APIRouter
 
+from app.services.fuel_prices import FUEL_TYPES, read_price_snapshot
 from app.supabase_client import supabase
 
 router = APIRouter()
 
 
 @router.get("/health")
-def get_health():
+def get_health(fuel: bool = False):
     """
     Reports whether the API is running and whether it can reach the
     database. Never surfaces the underlying error detail to the client —
@@ -21,4 +22,12 @@ def get_health():
     except Exception:
         db_status = "unreachable"
 
-    return {"status": "ok", "database": db_status}
+    result = {"status": "ok", "database": db_status}
+    if fuel:
+        try:
+            _, details = read_price_snapshot()
+            current = all(grade in details and not details[grade]["stale"] for grade in FUEL_TYPES)
+            result["fuel"] = "current" if current else "stale"
+        except Exception:
+            result["fuel"] = "unavailable"
+    return result

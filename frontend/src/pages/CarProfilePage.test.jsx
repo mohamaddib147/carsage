@@ -187,10 +187,10 @@ describe("CarProfilePage — viewing", () => {
 
   it("shows a placeholder dash for spec-autofill fields that were never set (edge case)", async () => {
     const {
-      cylinders,
-      drivetrain,
-      transmission,
-      fuel_tank_capacity_liters,
+      cylinders: _cylinders,
+      drivetrain: _drivetrain,
+      transmission: _transmission,
+      fuel_tank_capacity_liters: _fuel_tank_capacity_liters,
       ...carWithoutAutofill
     } = SAMPLE_CAR;
     mockCarsTable({ selectResult: { data: carWithoutAutofill, error: null } });

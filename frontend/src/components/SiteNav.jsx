@@ -22,8 +22,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, useLocation, useNavigate } from "react-router-dom";
-import { useAuthStatus } from "../auth/AuthContext.jsx";
-import { useActiveCar } from "../theme/ActiveCarContext.jsx";
+import { useAuthStatus } from "../auth/useAuth.js";
+import { useActiveCar } from "../theme/useActiveCar.js";
 import Logo from "./Logo.jsx";
 import CurrencyToggle from "./CurrencyToggle.jsx";
 import { PRICE_PAGES } from "../lib/currency.js";

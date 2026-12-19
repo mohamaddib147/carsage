@@ -9,7 +9,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import SiteNav from "./SiteNav.jsx";
 import { AuthProvider } from "../auth/AuthContext.jsx";
 import { CurrencyProvider } from "../currency/CurrencyContext.jsx";
-import { useActiveCar } from "../theme/ActiveCarContext.jsx";
+import { useActiveCar } from "../theme/useActiveCar.js";
 import { supabase } from "../lib/supabaseClient.js";
 
 vi.mock("../lib/supabaseClient.js", () => ({
@@ -21,7 +21,7 @@ vi.mock("../lib/supabaseClient.js", () => ({
     },
   },
 }));
-vi.mock("../theme/ActiveCarContext.jsx", () => ({ useActiveCar: vi.fn() }));
+vi.mock("../theme/useActiveCar.js", () => ({ useActiveCar: vi.fn() }));
 
 /** Opens the Manage car menu on the Dashboard with the given active car id. */
 async function openMenu(activeCarId) {

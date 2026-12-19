@@ -8,7 +8,8 @@
 
 import { render, screen } from "@testing-library/react";
 import { describe, expect, it } from "vitest";
-import BrandBadge, { hasBrandBadge } from "./BrandBadge.jsx";
+import BrandBadge from "./BrandBadge.jsx";
+import { hasBrandBadge } from "./brandAssets.js";
 
 describe("BrandBadge — user-supplied raster logo (Mercedes-Benz)", () => {
   it("shows the Mercedes-Benz logo image (normal case)", () => {

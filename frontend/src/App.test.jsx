@@ -82,11 +82,10 @@ describe("App routing — public screens", () => {
     expect(appSource).toMatch(/<Suspense fallback=\{<RouteLoading \/>\}>\s*<Routes>/);
   });
 
-  it("keeps Landing and Log In / Sign Up in the entry bundle, and lazy-loads every other screen (CAR-67)", () => {
+  it("keeps Landing in the entry bundle, and lazy-loads every other screen (CAR-67)", () => {
     expect(appSource).toMatch(/^import LandingPage from "\.\/pages\/LandingPage\.jsx";$/m);
-    expect(appSource).toMatch(/^import AuthPage from "\.\/pages\/AuthPage\.jsx";$/m);
     for (const page of [
-      "ResetPasswordPage", "DashboardPage", "CarOnboardingPage", "CarProfilePage", "TripPlannerPage",
+      "AuthPage", "ResetPasswordPage", "DashboardPage", "CarOnboardingPage", "CarProfilePage", "TripPlannerPage",
       "AIAdvisorPage", "FuelLogPage", "MaintenancePage", "ExpensesPage", "LegalPages", "NotFoundPage",
     ]) {
       expect(appSource).toContain(`import("./pages/${page}.jsx")`);

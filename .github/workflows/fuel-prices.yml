@@ -12,4 +12,14 @@ jobs:
     steps:
       # Render may sleep. On startup FastAPI checks for missed publication windows.
       # The second wake covers late articles and is a cache hit after a successful update.
-      - run: curl --fail --silent --show-error --retry 2 --max-time 80 https://carsage-cp21.onrender.com/health | jq -e '.database == "connected"'
+      - name: Confirm all three fuel grades were refreshed
+        run: |
+          for attempt in 1 2 3 4; do
+            if curl -fsS --max-time 45 'https://carsage-cp21.onrender.com/health?fuel=true' |
+              jq -e '.database == "connected" and .fuel == "current"'; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Fuel prices are incomplete, outdated or unavailable."
+          exit 1

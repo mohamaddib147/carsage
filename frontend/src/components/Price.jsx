@@ -4,7 +4,7 @@
 // through this, so the toggle changes them all together and the conversion rate
 // is only ever applied here (lib/currency.js).
 
-import { useCurrency } from "../currency/CurrencyContext.jsx";
+import { useCurrency } from "../currency/useCurrency.js";
 import { convertAmount, formatMoney, otherCurrency } from "../lib/currency.js";
 
 /**

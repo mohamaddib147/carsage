@@ -21,8 +21,7 @@
 // this form only (the database doesn't enforce it): a reading that isn't higher
 // than the car's previous one, or isn't lower than a later one, shows a warning
 // with a "Save anyway" button rather than being blocked, because an earlier saved
-// typo would otherwise block every correct reading after it and fill-ups can't be
-// edited. The form also shows the distance since the last reading so a typo
+// typo would otherwise block every correct reading after it. The form also shows the distance since the last reading so a typo
 // stands out. The monthly table shows km/L at confirmed full tanks.
 // The average spans all months for the selected car.
 //
@@ -32,7 +31,7 @@
 // the field's hint says why the reading matters.
 //
 // PLAN-05: each row has a Delete button with the same inline confirm as the Expenses table ("Delete this fill-up?",
-// Delete / Keep it). Fill-ups are still never edited: a mistake is deleted and re-added. A deleted row leaves the
+// Delete / Keep it). A deleted row leaves the
 // list held on screen, so the chart, the per-liter figures and the real km/L recompute without a reload.
 
 import { useEffect, useRef, useState } from "react";
@@ -51,8 +50,8 @@ import {
 import FormattedNumberInput from "../components/FormattedNumberInput.jsx";
 import PageShell from "../components/PageShell.jsx";
 import Price from "../components/Price.jsx";
-import { useAuth } from "../auth/AuthContext.jsx";
-import { useCurrency } from "../currency/CurrencyContext.jsx";
+import { useAuth } from "../auth/useAuth.js";
+import { useCurrency } from "../currency/useCurrency.js";
 import { apiFetch } from "../lib/apiClient.js";
 import { CURRENCIES, formatMoney } from "../lib/currency.js";
 import { supabase } from "../lib/supabaseClient.js";
@@ -73,6 +72,7 @@ import {
   todayLocal,
 } from "../lib/fuelLog.js";
 import {
+  consumptionTrend,
   distanceSincePrevious,
   formatKm,
   formatKmPerLiter,
@@ -86,7 +86,7 @@ import {
   STEP_STATUS,
   stepDispositions,
 } from "../lib/odometer.js";
-import { useActiveCar } from "../theme/ActiveCarContext.jsx";
+import { useActiveCar } from "../theme/useActiveCar.js";
 import { Camera } from "../components/iconsMore.jsx";
 
 const ENTRY_COLUMNS = "id, filled_at, liters, cost_amount, cost_currency, created_at, full_tank, odometer_km";
@@ -148,7 +148,7 @@ function carLabel(car) {
 /**
  * Fuel Log screen: the user's cars (switchable), an add-a-fill-up form, and the
  * selected car's fill-ups with the price per liter of each; each fill-up can be
- * deleted after a confirm (PLAN-05), never edited.
+ * corrected in the form or deleted after confirmation.
  * @returns {JSX.Element}
  */
 function FuelLogPage() {
@@ -165,6 +165,8 @@ function FuelLogPage() {
   // as "loading" until it is for the selected car (see `entries` below).
   const [loaded, setLoaded] = useState({ carId: "", entries: [], error: "" });
 
+  const draft = useRef(null);
+  const [editingId, setEditingId] = useState(null);
   const [fullTank, setFullTank] = useState(false);
   const [historyMonth, setHistoryMonth] = useState("");
   const [date, setDate] = useState(todayLocal());
@@ -191,7 +193,7 @@ function FuelLogPage() {
   // null = the user hasn't chosen here, so the form follows the header toggle.
   const [chosenCurrency, setChosenCurrency] = useState(null);
   const currency = chosenCurrency ?? primaryCurrency;
-  const skipKey = [selectedCarId, date, liters, cost, currency, odometer].join("|");
+  const skipKey = [selectedCarId, editingId, date, liters, cost, currency, odometer, fullTank].join("|");
   const skipWarning = skipFor === skipKey;
   useEffect(() => {
     // Optional call: jsdom has no scrollIntoView. Instant (no smooth scroll), so there is no motion to reduce.
@@ -253,7 +255,20 @@ function FuelLogPage() {
   // CAR-61: every figure below comes from the selected car's own entries only.
   const efficiencies = entries ? stepDispositions(entries) : new Map();
   const real = entries ? realEfficiency(entries) : null;
-  const sinceLast = entries ? distanceSincePrevious(odometer, date, entries, liters) : null;
+  const others = editingId ? entries?.filter(row => row.id !== editingId) : entries;
+  const editedAt = editingId ? entries?.find(row => row.id === editingId)?.created_at : undefined;
+  const sinceLast = others ? distanceSincePrevious(odometer, date, others, liters, editedAt) : null;
+  const previousMonth = new Date(month + "-01T00:00:00Z");
+  previousMonth.setUTCMonth(previousMonth.getUTCMonth() - 1);
+  const previousKey = previousMonth.toISOString().slice(0, 7);
+  const previousPoints = fillUpChartPoints(
+    (entries ?? []).filter(row => row.filled_at.startsWith(previousKey)), primaryCurrency,
+  );
+  const priorSpend = previousPoints.reduce((sum, point) => sum + point.cost, 0);
+  const trend = entries && consumptionTrend(entries, month);
+  const change = trend?.baseline ? (trend.current / trend.baseline - 1) * 100 : null;
+  const grade = priceBucketForFuelType(selectedCar?.fuel_type);
+  const priceInfo = fuelPrices?.details?.[grade];
 
   useEffect(() => {
     if (!user) return;
@@ -323,7 +338,7 @@ function FuelLogPage() {
 
     apiFetch("/trip-planner/fuel-prices", { accessToken: sessionRef.current?.access_token })
       .then((result) => {
-        if (!cancelled) setFuelPrices(result?.prices ?? null);
+        if (!cancelled) setFuelPrices(result);
       })
       .catch(() => {
         if (!cancelled) setFuelPrices(null);
@@ -334,12 +349,38 @@ function FuelLogPage() {
     };
   }, [user]);
 
-  /** Switching cars drops any message about the previous car's form or list (and an open
-   * delete confirm); what was typed stays. CAR-55: also makes the picked car the active one
-   * for site-wide brand theming.
-   * @param {string} carId - the picked car's id.
-   */
+  // Restore any unfinished new entry after an edit or cancellation.
+  function loadForm(entry = null) {
+    if (entry) {
+      draft.current = { filled_at: date, liters, cost_amount: cost, cost_currency: chosenCurrency,
+        odometer_km: odometer, full_tank: fullTank };
+    }
+    const values = entry ?? draft.current;
+    if (!entry) draft.current = null;
+    setEditingId(entry?.id ?? null);
+    setDate(values?.filled_at ?? todayLocal());
+    setLiters(String(values?.liters ?? ""));
+    setCost(String(values?.cost_amount ?? ""));
+    setChosenCurrency(values?.cost_currency ?? null);
+    setOdometer(String(values?.odometer_km ?? ""));
+    setFullTank(Boolean(values?.full_tank));
+    setSaved(false);
+    setFieldErrors({});
+    setSaveError("");
+    setOrderWarning("");
+    setPriceWarning("");
+    setTankWarning("");
+    setSkipFor(null);
+    setDeleteNotice("");
+    setDeleteError("");
+    setConfirmDeleteId(null);
+    setScanPumpError("");
+    setScanOdometerError("");
+    if (entry) formRef.current?.querySelector("#fillDate")?.focus();
+  }
+
   function handleCarChange(carId) {
+    if (editingId) loadForm();
     setHistoryMonth("");
     setFullTank(false);
     setSelectedCarId(carId);
@@ -436,8 +477,7 @@ function FuelLogPage() {
       }
 
       if (!confirmedPrice && date === todayLocal()) {
-        const bucket = priceBucketForFuelType(selectedCar?.fuel_type);
-        const currentFuelPriceLbp = fuelPrices?.[bucket]?.lbp_per_liter ?? null;
+        const currentFuelPriceLbp = priceInfo?.stale ? null : fuelPrices?.prices?.[grade]?.lbp_per_liter;
         const warning = getPricePerLiterWarning(liters, cost, currency, currentFuelPriceLbp);
         if (warning) {
           setPriceWarning(warning);
@@ -458,7 +498,7 @@ function FuelLogPage() {
       setTankWarning("");
 
       if (odometer !== "" && !confirmedOrder) {
-        const warning = getOdometerOrderWarning(odometer, date, entries);
+        const warning = getOdometerOrderWarning(odometer, date, others, { createdAt: editedAt });
         if (warning) {
           setOrderWarning(warning);
           scrollToAlert(formRef.current);
@@ -474,27 +514,24 @@ function FuelLogPage() {
       setSkipFor(null);
 
       const carId = selectedCarId;
-      const row = {
-        user_id: user.id,
-        car_id: carId,
+      const fields = {
         filled_at: date,
         liters: Number(liters),
         cost_amount: Number(cost),
         cost_currency: currency,
       };
-      // Only sent when given: a fill-up without a reading is stored exactly as before.
-      if (fullTank) row.full_tank = true;
-      if (odometer !== "") row.odometer_km = Number(odometer);
+      if (editingId || fullTank) fields.full_tank = fullTank;
+      if (editingId || odometer !== "") fields.odometer_km = odometer === "" ? null : Number(odometer);
 
       setSaving(true);
-      const { data, error } = await supabase
-        .from("fuel_logs")
-        .insert(row)
-        .select(ENTRY_COLUMNS)
-        .single();
+      const table = supabase.from("fuel_logs");
+      const mutation = editingId
+        ? table.update(fields).eq("id", editingId).eq("car_id", carId).eq("user_id", user.id)
+        : table.insert({ ...fields, user_id: user.id, car_id: carId });
+      const { data, error } = await mutation.select(ENTRY_COLUMNS).single();
 
-      if (error) {
-        setSaveError(describeSaveError(error));
+      if (error || !data) {
+        setSaveError(error ? describeSaveError(error) : "Could not save this fill-up. Reload and try again.");
         scrollToAlert(formRef.current);
         return;
       }
@@ -503,16 +540,21 @@ function FuelLogPage() {
       // car's (the user switched while this saved), leave it alone.
       setLoaded((previous) =>
         previous.carId === carId
-          ? { ...previous, entries: sortFillUps([...previous.entries, data]) }
+          ? { ...previous, entries: sortFillUps([...previous.entries.filter(item => item.id !== data.id), data]) }
           : previous,
       );
-      setLiters("");
-      setCost("");
-      setOdometer("");
-      setFullTank(false);
-      setHistoryMonth("");
-      setDate(todayLocal());
-      setSaved(true);
+      if (editingId) {
+        loadForm();
+        setHistoryMonth(date.slice(0, 7));
+      } else {
+        setLiters("");
+        setCost("");
+        setOdometer("");
+        setFullTank(false);
+        setHistoryMonth("");
+        setDate(todayLocal());
+      }
+      setSaved(editingId ? "Fill-up updated." : "Fill-up added.");
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -631,7 +673,7 @@ function FuelLogPage() {
   return (
     <PageShell art="06-fuel-log">
       <div className="route-params-card">
-        <p className="form-section-label">Log a fill-up</p>
+        <p className="form-section-label">{editingId ? "Edit fill-up" : "Log a fill-up"}</p>
 
         <form ref={formRef} onSubmit={handleSubmit} noValidate className="car-form">
           {cars.length > 1 ? (
@@ -639,6 +681,7 @@ function FuelLogPage() {
               <label htmlFor="fuelLogCarId">Car</label>
               <select
                 id="fuelLogCarId"
+                disabled={Boolean(editingId) && saving}
                 value={selectedCarId}
                 onChange={(event) => handleCarChange(event.target.value)}
               >
@@ -842,7 +885,7 @@ function FuelLogPage() {
               >
                 +{formatKm(sinceLast.distanceKm)} since your last reading ({formatKm(sinceLast.previousKm)}).
                 {sinceLast.implausible &&
-                  " That doesn't look like a realistic distance for these liters. Check the reading for a typo: a saved fill-up can't be edited."}
+                  " That doesn't look like a realistic distance for these liters. Check the reading or correct the earlier entry with Edit."}
               </p>
             ) : (
               <p id="fillOdometerHint" className="form-hint">
@@ -887,12 +930,25 @@ function FuelLogPage() {
             <p role="alert" className="auth-form__error">{saveError}</p>
           )}
           {saved && (
-            <p role="status" className="fuel-log-saved">Fill-up added.</p>
+            <p role="status" className="fuel-log-saved">{saved}</p>
           )}
 
           <button className="btn-primary btn-block" type="submit" disabled={saving}>
-            {saving ? "Saving..." : "Add Fill-Up"}
+            {saving ? "Saving..." : editingId ? "Save changes" : "Add Fill-Up"}
           </button>
+          {editingId && (
+            <button type="button" className="maintenance-link-btn" disabled={saving || scanPumpLoading || scanOdometerLoading} onClick={() => loadForm()}>
+              Cancel edit
+            </button>
+          )}
+          {priceInfo && (
+            <p className="form-field__hint">
+              {priceInfo.stale && "Saved price only. Price checks are paused. "}
+              {priceInfo.source} · Updated {new Date(priceInfo.updated_at).toLocaleString("en-GB", {
+                timeZone: "Asia/Beirut", dateStyle: "medium", timeStyle: "short",
+              })} (Beirut)
+            </p>
+          )}
         </form>
       </div>
 
@@ -917,6 +973,22 @@ function FuelLogPage() {
           <div><small>Fill-ups</small><strong>{visible.length}</strong></div>
           <div><small>Volume</small><strong>{formatLiters(volume)} L</strong></div>
           <div><small>Spent</small><strong><Price amount={spent} currency={primaryCurrency} /></strong></div>
+          {priorSpend > 0 && (
+            <div>
+              <small>{month === currentMonth ? "Month to date vs" : "Change vs"} {previousMonth.toLocaleDateString("en-GB", {
+                timeZone: "UTC", month: "short", year: "numeric",
+              })}</small>
+              <strong>{((spent / priorSpend - 1) * 100).toFixed(1)}% · <Price amount={Math.abs(spent - priorSpend)} currency={primaryCurrency} /> {spent > priorSpend ? "more" : spent < priorSpend ? "less" : "change"}</strong>
+            </div>
+          )}
+          {trend && (
+            <div>
+              <small>Latest interval · {formatFillDate(trend.date)}</small>
+              <strong>{trend.current.toFixed(1)} L/100 km</strong>
+              {change !== null && <span>{change > 0 ? "+" : ""}{change.toFixed(1)}% vs previous 3 intervals</span>}
+              {change >= 20 && <p className="auth-form__error">Higher consumption than usual. Check for missing top-ups or incorrect readings.</p>}
+            </div>
+          )}
           {volume > 0 && <div><small>Average price</small><strong><Price amount={spent / volume} currency={primaryCurrency} suffix="/L" /></strong></div>}
         </section>
       )}
@@ -1060,21 +1132,29 @@ function FuelLogPage() {
                               onClick={(event) => {
                                 const cell = event.currentTarget.closest("td");
                                 flushSync(() => setConfirmDeleteId(null));
-                                cell.querySelector("button")?.focus();
+                                cell.querySelector(".maintenance-link-btn--danger")?.focus();
                               }}
                             >
                               Keep it
                             </button>
                           </span>
                         ) : (
+                          <>
+                          {entry.full_tank && <small>Full tank · </small>}
+                          <button type="button" className="maintenance-link-btn"
+                            disabled={Boolean(editingId) || deleting || saving || scanPumpLoading || scanOdometerLoading}
+                            aria-label={`Edit the fill-up of ${formatFillDate(entry.filled_at)}`}
+                            onClick={() => loadForm(entry)}>Edit</button>{" "}
                           <button
                             type="button"
+                            disabled={Boolean(editingId) || saving}
                             className="maintenance-link-btn maintenance-link-btn--danger"
                             aria-label={`Delete the fill-up of ${formatFillDate(entry.filled_at)}`}
                             onClick={() => setConfirmDeleteId(entry.id)}
                           >
                             Delete
                           </button>
+                          </>
                         )}
                       </td>
                     </tr>

@@ -36,7 +36,7 @@ from app.auth import get_current_user_id
 from app.services.fuel_prices import (
     LBP_PER_USD,
     FuelPriceError,
-    get_current_fuel_prices,
+    read_price_snapshot,
     lbp_to_usd,
 )
 from app.services.google_maps import GoogleMapsError, get_route_summary
@@ -71,6 +71,12 @@ router = APIRouter(
 )
 
 
+class PriceInfo(BaseModel):
+    source: str
+    updated_at: str
+    stale: bool
+
+
 class FuelPrice(BaseModel):
     lbp_per_liter: float
     usd_per_liter: float
@@ -78,6 +84,7 @@ class FuelPrice(BaseModel):
 
 class FuelPricesResponse(BaseModel):
     prices: dict[str, FuelPrice]
+    details: dict[str, PriceInfo]
     lbp_per_usd: float
 
 
@@ -91,11 +98,12 @@ def get_fuel_prices():
     app/services/fuel_prices.py.
     """
     try:
-        prices_lbp = get_current_fuel_prices()
+        prices_lbp, details = read_price_snapshot()
     except FuelPriceError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
 
     return {
+        "details": details,
         "prices": {
             fuel_type: {
                 "lbp_per_liter": price,
@@ -172,6 +180,7 @@ class EstimateTripResponse(BaseModel):
     duration_min: int
     duration_in_traffic_min: int
     fuel_price_used_lbp: float
+    price_info: PriceInfo | None = None
     # Light-traffic estimate: distance / the km/L used (the car's rated
     # fuel_efficiency, or its real Fuel Log average since CAR-61; see
     # efficiency_source) — this is what `trips.estimated_cost` persists.
@@ -308,6 +317,7 @@ def post_estimate(
         fuel_efficiency = float(fuel_efficiency)
         efficiency_source = "rated"
 
+    price_info = None
     if payload.fuel_price_per_liter_lbp is not None:
         fuel_price = payload.fuel_price_per_liter_lbp
     else:
@@ -324,7 +334,11 @@ def post_estimate(
                 ),
             )
         try:
-            fuel_price = get_current_fuel_prices()[price_bucket]
+            prices, details = read_price_snapshot()
+            if price_bucket not in prices:
+                raise FuelPriceError("This fuel grade is unavailable. Enter its price in Advanced options.")
+            fuel_price = prices[price_bucket]
+            price_info = details.get(price_bucket)
         except FuelPriceError as error:
             raise HTTPException(status_code=503, detail=str(error)) from error
 
@@ -377,6 +391,7 @@ def post_estimate(
         "duration_min": route["duration_min"],
         "duration_in_traffic_min": route["duration_in_traffic_min"],
         "fuel_price_used_lbp": fuel_price,
+        "price_info": price_info,
         "estimated_cost_lbp": estimated_cost_lbp,
         "estimated_cost_usd": lbp_to_usd(estimated_cost_lbp),
         "estimated_cost_current_traffic_lbp": estimated_cost_current_traffic_lbp,

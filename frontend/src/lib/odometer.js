@@ -51,7 +51,7 @@ function isPlausible(kmPerLiter) {
  * earliest reading after it.
  *
  * A reading whose step the average DISCARDED (a saved typo like 846,100 instead of
- * 84,610) is NOT used as a neighbour. Fill-ups can't be edited or deleted, so treating
+ * 84,610) is NOT used as a neighbour. Treating
  * a saved typo as the floor would make every correct reading after it look "too low"
  * forever. A reading that was merely part of a partial fill (merged, not discarded) is
  * a real reading and is kept.
@@ -59,7 +59,7 @@ function isPlausible(kmPerLiter) {
  * @param {object[]} entries - one car's fill-ups.
  * @returns {{ previous: { km: number, date: string } | null, next: { km: number, date: string } | null }}
  */
-function neighbourReadings(date, entries) {
+function neighbourReadings(date, entries, createdAt) {
   let previous = null;
   let next = null;
   const dispositions = stepDispositions(entries);
@@ -67,7 +67,9 @@ function neighbourReadings(date, entries) {
     const km = readingOf(entry);
     if (km == null) continue;
     if (dispositions.get(entry.id)?.status === STEP_STATUS.DISCARDED) continue;
-    if (entry.filled_at <= date) previous = { km, date: entry.filled_at };
+    const before = entry.filled_at < date ||
+      (entry.filled_at === date && (!createdAt || entry.created_at < createdAt));
+    if (before) previous = { km, date: entry.filled_at };
     else if (!next) next = { km, date: entry.filled_at };
   }
   return { previous, next };
@@ -96,8 +98,7 @@ export function getOdometerError(text) {
  * isn't lower than a later one. Odometers only go up, so this is usually a typo,
  * but it is a WARNING the user can override ("Save anyway"), not a block: if an
  * earlier saved reading is itself the typo (e.g. the very first one), blocking
- * would make every correct reading after it impossible to save, and fill-ups
- * can't be edited. This rule lives in the form only; the database does not
+ * would make every correct reading after it impossible to save. This rule lives in the form only; the database does not
  * enforce reading order.
  * Shared by the Fuel Log and Maintenance's "Mark as done". The Fuel Log treats a reading EQUAL to the previous
  * one as a typo too; Mark as done passes `allowEqual` because its form is pre-filled with the car's latest
@@ -105,17 +106,17 @@ export function getOdometerError(text) {
  * @param {string} text - the raw field text.
  * @param {string} date - the fill-up's (or completion's) date (YYYY-MM-DD).
  * @param {object[]} entries - the SAME car's existing fill-ups.
- * @param {{ allowEqual?: boolean }} [options] - `allowEqual`: a reading equal to a neighbouring one is fine.
+ * @param {{ allowEqual?: boolean, createdAt?: string }} [options] - `allowEqual`: a reading equal to a neighbouring one is fine.
  * @returns {string | undefined} a warning, or undefined when blank, invalid
  *   (see getOdometerError) or in order.
  */
-export function getOdometerOrderWarning(text, date, entries, { allowEqual = false } = {}) {
+export function getOdometerOrderWarning(text, date, entries, { allowEqual = false, createdAt } = {}) {
   if (getOdometerError(text)) return undefined;
   const raw = String(text ?? "").replace(/,/g, "").trim();
   if (raw === "") return undefined;
   const km = Number(raw);
 
-  const { previous, next } = neighbourReadings(date, entries);
+  const { previous, next } = neighbourReadings(date, entries, createdAt);
   if (previous && (allowEqual ? km < previous.km : km <= previous.km)) {
     return `This isn't higher than your previous reading of ${formatKm(previous.km)} (${formatFillDate(previous.date)}). Odometers only go up, so check it for a typo.`;
   }
@@ -127,7 +128,7 @@ export function getOdometerOrderWarning(text, date, entries, { allowEqual = fals
 
 /**
  * Distance since the previous reading for a reading being typed, so a typo (an
- * extra digit) is obvious before saving; saved fill-ups can't be edited.
+ * extra digit) is obvious before saving.
  * @param {string} text - the raw field text.
  * @param {string} date - the fill-up's date.
  * @param {object[]} entries - the same car's fill-ups.
@@ -135,11 +136,11 @@ export function getOdometerOrderWarning(text, date, entries, { allowEqual = fals
  * @returns {{ distanceKm: number, previousKm: number, implausible: boolean } | null}
  *   null when the reading is blank/invalid, out of order, or there's no earlier reading.
  */
-export function distanceSincePrevious(text, date, entries, litersText = "") {
+export function distanceSincePrevious(text, date, entries, litersText = "", createdAt) {
   if (getOdometerError(text)) return null;
   const raw = String(text ?? "").replace(/,/g, "").trim();
   if (raw === "") return null;
-  const { previous } = neighbourReadings(date, entries);
+  const { previous } = neighbourReadings(date, entries, createdAt);
   if (!previous) return null;
   const distanceKm = Number(raw) - previous.km;
   if (distanceKm <= 0) return null; // out of order: getOdometerOrderWarning explains it instead
@@ -195,13 +196,29 @@ function measuredSpans(entries) {
     const end = readingOf(entry);
     if (start !== null && end !== null && volume > 0) {
       const distanceKm = end - start;
-      spans.push({ id: entry.id, distanceKm, liters: volume, partials, kmPerLiter: distanceKm / volume });
+      spans.push({ date: entry.filled_at, id: entry.id, distanceKm, liters: volume, partials, kmPerLiter: distanceKm / volume });
     }
     start = end;
     volume = 0;
     partials = [];
   }
   return spans;
+}
+
+// Compare the latest measured consumption with the three previous intervals.
+// A month boundary must never split the liters used between two full tanks.
+export function consumptionTrend(entries, month) {
+  const spans = measuredSpans(entries).filter(span =>
+    span.date.slice(0, 7) <= month && isPlausible(span.kmPerLiter));
+  const latest = spans.at(-1);
+  if (!latest || latest.date.slice(0, 7) !== month) return null;
+  const prior = spans.slice(-4, -1);
+  const current = 100 / latest.kmPerLiter;
+  const baseline = prior.length === 3
+    ? 100 * prior.reduce((sum, span) => sum + span.liters, 0) /
+      prior.reduce((sum, span) => sum + span.distanceKm, 0)
+    : null;
+  return { current, baseline, date: latest.date };
 }
 
 export function stepDispositions(entries) {

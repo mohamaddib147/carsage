@@ -27,8 +27,7 @@
 #      LBP per liter.
 #
 # USD figures shown alongside LBP (e.g. on the fuel-prices endpoint) use
-# a fixed LBP_PER_USD rate below rather than a live exchange-rate API —
-# see the comment on that constant.
+# the LBP_PER_USD deployment setting in app.config.
 
 import asyncio
 import logging
@@ -42,6 +41,7 @@ from urllib.parse import quote, unquote, urljoin
 
 from bs4 import BeautifulSoup
 
+from app.config import LBP_PER_USD
 from app.services.beirut_time import BEIRUT
 from app.supabase_client import supabase
 
@@ -104,15 +104,8 @@ RETIRED_SOURCE_MARKER = "dgo.gov.lb"
 MIN_PLAUSIBLE_LBP_PER_LITER = 10_000
 MAX_PLAUSIBLE_LBP_PER_LITER = 1_000_000
 
-# Lebanon has no stable official exchange rate; the parallel-market rate
-# is what actually applies to everyday prices like fuel, and it moves
-# often enough that a live-rate API would just be another point of
-# failure for a capstone-scale app. Fixed by request; update this
-# constant by hand if it drifts far from the real rate.
-# CAR-54: 1 USD = 89,700 LBP. The frontend has its own copy of this rate
-# (frontend/src/lib/currency.js, which is what the app's screens use);
-# tests/test_currency_rate.py fails if the two ever differ, so change both.
-LBP_PER_USD = 89700
+
+
 
 FUEL_TYPES = ("95_octane", "98_octane", "diesel")
 
@@ -152,7 +145,7 @@ def _fetch_text(url: str) -> str:
     any network or HTTP-status failure (callers treat all of those as "this
     page isn't available")."""
     request = urllib.request.Request(url, headers=REQUEST_HEADERS)
-    with urllib.request.urlopen(request, timeout=15.0) as response:
+    with urllib.request.urlopen(request, timeout=6.0) as response:
         return response.read().decode("utf-8", errors="replace")
 
 
@@ -332,7 +325,7 @@ def scrape_fuel_prices() -> tuple[dict[str, float], str]:
     raise FuelPriceError("Could not find a current fuel price on the source page.")
 
 
-def _get_cached_prices() -> dict[str, float]:
+def _get_cached_prices() -> dict[str, dict]:
     """Returns the most recent cached price per fuel type (only for
     types that have ever been cached — may be a partial dict)."""
     cached = {}
@@ -348,6 +341,41 @@ def _get_cached_prices() -> dict[str, float]:
         if result.data:
             cached[fuel_type] = result.data[0]
     return cached
+
+
+def read_price_snapshot() -> tuple[dict[str, float], dict[str, dict]]:
+    """Only the scheduler contacts publishers. Requests never wait on its lock."""
+    try:
+        rows = _get_cached_prices()
+    except Exception as exc:
+        raise FuelPriceError("Saved prices are unavailable. Enter a price manually.") from exc
+    now = datetime.now(timezone.utc)
+    prices, details = {}, {}
+    for grade, row in rows.items():
+        try:
+            price = float(row["price_per_liter_lbp"])
+            updated = datetime.fromisoformat(row["scraped_at"])
+        except (TypeError, ValueError, KeyError):
+            continue
+        if not MIN_PLAUSIBLE_LBP_PER_LITER <= price <= MAX_PLAUSIBLE_LBP_PER_LITER:
+            continue
+        if updated.tzinfo is None or updated > now + timedelta(minutes=1):
+            continue
+        label = row.get("source_label") or ""
+        source = next((name for prefix, name in (
+            (IPT_URL, "IPT Lebanon"),
+            ("https://www.lbcgroup.tv/", "LBCI"),
+            (SITE_URL + "/", "L'Orient Today"),
+        ) if label.startswith(prefix)), None)
+        prices[grade] = price
+        details[grade] = {
+            "source": source or "Saved price",
+            "updated_at": updated.isoformat(),
+            "stale": not source or updated < publication_window(now),
+        }
+    if not prices:
+        raise FuelPriceError("No saved fuel prices yet. Enter a price manually or try again shortly.")
+    return prices, details
 
 
 def get_current_fuel_prices() -> dict[str, float]:

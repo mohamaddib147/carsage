@@ -1151,7 +1151,7 @@ describe("FuelLogPage — odometer readings and real km/L (CAR-61)", () => {
     expect(calls.inserts[0]).toMatchObject({ odometer_km: 84610 });
   });
 
-  it("lets the user carry on with correct readings after a saved typo (fill-ups can't be edited)", async () => {
+  it("lets the user carry on with correct readings after a saved typo", async () => {
     const user = userEvent.setup();
     const typo = { id: "odo-3", filled_at: "2026-10-15", liters: "30", cost_amount: "40", cost_currency: "USD", created_at: "2026-10-15T09:00:00Z", full_tank: true, odometer_km: 846100 };
     const calls = mockDatabase({ logsByCar: { "car-1": { data: [typo, ODO_2, ODO_1], error: null } } });

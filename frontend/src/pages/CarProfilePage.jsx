@@ -23,7 +23,7 @@ import { useEffect, useRef, useState } from "react";
 import { useScrollToAlert } from "../lib/scrollToAlert.js";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import PageShell from "../components/PageShell.jsx";
-import { useAuth } from "../auth/AuthContext.jsx";
+import { useAuth } from "../auth/useAuth.js";
 import { supabase } from "../lib/supabaseClient.js";
 import {
   LIMITS,
@@ -34,8 +34,9 @@ import {
 } from "../lib/limits.js";
 import { deleteCarPhoto, getCarPhotoError, getCarPhotoUrl, uploadCarPhoto } from "../lib/carPhoto.js";
 import { getTankCapacityError } from "../lib/tankCapacity.js";
-import { useActiveCar } from "../theme/ActiveCarContext.jsx";
-import BrandBadge, { hasBrandBadge } from "../theme/BrandBadge.jsx";
+import { useActiveCar } from "../theme/useActiveCar.js";
+import BrandBadge from "../theme/BrandBadge.jsx";
+import { hasBrandBadge } from "../theme/brandAssets.js";
 import { Check } from "../components/icons.jsx";
 import { CalendarDays, Camera, Car, Cog, Cylinder, Fuel, Gauge, Hash, IdCard, Repeat, Settings2, Tag, Trash2, Wrench } from "../components/iconsMore.jsx";
 

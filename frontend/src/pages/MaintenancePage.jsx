@@ -26,7 +26,7 @@ import OdometerScanButton from "../components/OdometerScanButton.jsx";
 import PageShell from "../components/PageShell.jsx";
 import PendingPhotos from "../components/PendingPhotos.jsx";
 import RecordPhotos from "../components/RecordPhotos.jsx";
-import { useAuth } from "../auth/AuthContext.jsx";
+import { useAuth } from "../auth/useAuth.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { describeActionError, describeSaveError, LIMITS } from "../lib/limits.js";
 import { formatFillDate } from "../lib/fuelLog.js";
@@ -46,7 +46,7 @@ import {
   STATUS,
   todayInBeirut,
 } from "../lib/maintenance.js";
-import { useActiveCar } from "../theme/ActiveCarContext.jsx";
+import { useActiveCar } from "../theme/useActiveCar.js";
 import StatusBadge from "../components/StatusBadge.jsx";
 
 const ITEM_COLUMNS =

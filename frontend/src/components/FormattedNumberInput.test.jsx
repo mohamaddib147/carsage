@@ -8,10 +8,8 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
-import FormattedNumberInput, {
-  formatNumberString,
-  sanitizeNumberString,
-} from "./FormattedNumberInput.jsx";
+import FormattedNumberInput from "./FormattedNumberInput.jsx";
+import { formatNumberString, sanitizeNumberString } from "./numberText.js";
 
 /** Harness that keeps the raw value like a real parent, exposing it for asserts. */
 function Harness({ initial = "", allowDecimal = false, onRaw = () => {} }) {

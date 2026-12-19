@@ -31,13 +31,13 @@
 // DEFAULT_THEME are a safe, inert fallback, not a silent-wrong value like
 // an un-provided currency would be.
 
-import { createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { useAuth } from "../auth/AuthContext.jsx";
+import { useAuth } from "../auth/useAuth.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { DEFAULT_THEME, getBrandTheme } from "./carBrandThemes.js";
 
-const ActiveCarContext = createContext(undefined);
+import { ActiveCarContext } from "./useActiveCar.js";
 
 /** Per user: JSON { carId, make }. */
 const STORAGE_PREFIX = "carsage.activeCar.";
@@ -312,26 +312,4 @@ export function ActiveCarProvider({ children }) {
   );
 
   return <ActiveCarContext.Provider value={value}>{children}</ActiveCarContext.Provider>;
-}
-
-/** What useActiveCar returns outside a provider: nothing active, the first car wins, no theming. */
-const INERT = {
-  cars: [],
-  activeCarId: null,
-  setActiveCarId: () => {},
-  selectInitialCar: (list) => list[0]?.id ?? "",
-  activeCar: null,
-  theme: DEFAULT_THEME,
-  lookupFailed: false,
-};
-
-/**
- * The active car, its brand theme, and a way to change it. Safe to call
- * without a surrounding <ActiveCarProvider> (see file header) — returns
- * inert defaults (no active car, "first car" selection, DEFAULT_THEME, a no-op setter) instead
- * of throwing.
- * @returns {{ cars: object[], activeCarId: string|null, setActiveCarId: (carId: string, make?: string) => void, selectInitialCar: (list: object[]) => string, activeCar: object|null, theme: typeof DEFAULT_THEME, lookupFailed: boolean }}
- */
-export function useActiveCar() {
-  return useContext(ActiveCarContext) ?? INERT;
 }

@@ -63,7 +63,7 @@ describe("no unreferenced image in src/assets (CAR-82)", () => {
   });
 
   it("the Mercedes badge stays its own file (Vite embeds anything under 4 kB in the chunk every make downloads)", () => {
-    expect(readFileSync("src/theme/BrandBadge.jsx", "utf8")).toContain("Mercedes-Benz-Logo.png?no-inline\"");
+    expect(readFileSync("src/theme/brandAssets.js", "utf8")).toContain("Mercedes-Benz-Logo.png?no-inline\"");
   });
 
   it.each(assets)("%s is imported by code or used in a stylesheet (or is the documented favicon copy)", (name) => {

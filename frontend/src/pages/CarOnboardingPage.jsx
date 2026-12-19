@@ -27,11 +27,11 @@
 // car's profile (best-effort, same posture as the CAR-34 spec lookup —
 // the car itself is already safely saved either way).
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useScrollToAlert } from "../lib/scrollToAlert.js";
 import { Link, useNavigate } from "react-router-dom";
 import PageShell from "../components/PageShell.jsx";
-import { useAuth } from "../auth/AuthContext.jsx";
+import { useAuth } from "../auth/useAuth.js";
 import { apiFetch } from "../lib/apiClient.js";
 import { supabase } from "../lib/supabaseClient.js";
 import {
@@ -176,7 +176,7 @@ function CarOnboardingPage() {
   // The spec lookup endpoint requires a logged-in caller (CAR-24), so the
   // session token is sent; a ref keeps the debounced callback current.
   const sessionRef = useRef(session);
-  sessionRef.current = session;
+
 
   const [form, setForm] = useState(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState({});
@@ -200,7 +200,10 @@ function CarOnboardingPage() {
   // Mirrors `form` so the async autofill callback can see whether the tank
   // field is still empty without a stale closure.
   const formRef = useRef(form);
-  formRef.current = form;
+  useLayoutEffect(() => {
+    sessionRef.current = session;
+    formRef.current = form;
+  }, [session, form]);
 
   // CAR-58 car photo (optional): held as a plain File until submit, since
   // the car's id (needed for the Storage path) doesn't exist until the
