@@ -37,6 +37,7 @@ from app.services.fuel_prices import (
     LBP_PER_USD,
     FuelPriceError,
     read_price_snapshot,
+    read_price_history,
     lbp_to_usd,
 )
 from app.services.google_maps import GoogleMapsError, get_route_summary
@@ -82,14 +83,21 @@ class FuelPrice(BaseModel):
     usd_per_liter: float
 
 
+class PriceObservation(BaseModel):
+    date: str
+    lbp_per_liter: float
+    source: str
+
+
 class FuelPricesResponse(BaseModel):
+    history: dict[str, list[PriceObservation]] | None = None
     prices: dict[str, FuelPrice]
     details: dict[str, PriceInfo]
     lbp_per_usd: float
 
 
 @router.get("/fuel-prices", response_model=FuelPricesResponse)
-def get_fuel_prices():
+def get_fuel_prices(history: bool = False):
     """
     Returns the current default fuel price per liter, in both LBP and
     USD (fixed conversion rate — see fuel_prices.LBP_PER_USD), for each
@@ -102,7 +110,15 @@ def get_fuel_prices():
     except FuelPriceError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
 
+    observations = None
+    if history:
+        try:
+            observations = read_price_history()
+        except Exception:
+            logger.warning("Could not load price history. Returning current prices only.")
+
     return {
+        "history": observations,
         "details": details,
         "prices": {
             fuel_type: {

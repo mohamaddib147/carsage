@@ -48,6 +48,7 @@ import {
   YAxis,
 } from "recharts";
 import FormattedNumberInput from "../components/FormattedNumberInput.jsx";
+import WeeklyPrices from "../components/WeeklyPrices.jsx";
 import PageShell from "../components/PageShell.jsx";
 import Price from "../components/Price.jsx";
 import { useAuth } from "../auth/useAuth.js";
@@ -225,7 +226,7 @@ function FuelLogPage() {
   // warning above -- null (the warning then never fires) until it loads,
   // and silently stays null if the lookup fails: this is a plausibility
   // hint, never something that should block the page.
-  const [fuelPrices, setFuelPrices] = useState(null);
+  const [fuelPrices, setFuelPrices] = useState(undefined);
 
   const litersInputRef = useRef(null);
   // The "Skip the odometer?" prompt sits under the Odometer field, above the scan card and the submit button, so on a phone
@@ -329,14 +330,12 @@ function FuelLogPage() {
     };
   }, [selectedCarId]);
 
-  // Today's fuel price, fetched once, purely to word the pump-scan's
-  // price-per-liter plausibility warning -- a failed lookup just leaves
-  // it null (that warning silently never fires).
+  // Price history is optional. A failed lookup never blocks logging a fill-up.
   useEffect(() => {
     if (!user) return;
     let cancelled = false;
 
-    apiFetch("/trip-planner/fuel-prices", { accessToken: sessionRef.current?.access_token })
+    apiFetch("/trip-planner/fuel-prices?history=true", { accessToken: sessionRef.current?.access_token })
       .then((result) => {
         if (!cancelled) setFuelPrices(result);
       })
@@ -664,6 +663,7 @@ function FuelLogPage() {
         <Link className="btn-primary" to="/cars/new">
           Add Your Car
         </Link>
+        <WeeklyPrices data={fuelPrices} />
       </PageShell>
     );
   }
@@ -672,30 +672,35 @@ function FuelLogPage() {
 
   return (
     <PageShell art="06-fuel-log">
+      <div className="fuel-vehicle">
+        {cars.length > 1 ? (
+          <div className="form-field">
+            <label htmlFor="fuelLogCarId">Car</label>
+            <select
+              id="fuelLogCarId"
+              disabled={Boolean(editingId) && saving}
+              value={selectedCarId}
+              onChange={(event) => handleCarChange(event.target.value)}
+            >
+              {cars.map((carOption) => (
+                <option key={carOption.id} value={carOption.id}>
+                  {carLabel(carOption)}
+                </option>
+              ))}
+            </select>
+          </div>
+        ) : (
+          <p className="fuel-log-car-name">{label}</p>
+        )}
+        <a href="#fillDate">{editingId ? "Return to edit" : "Jump to fill-up form"}</a>
+      </div>
+      <WeeklyPrices key={selectedCarId} data={fuelPrices} car={selectedCar}
+        grade={grade} entries={loadError ? null : entries} currentMonth={currentMonth} />
+
       <div className="route-params-card">
         <p className="form-section-label">{editingId ? "Edit fill-up" : "Log a fill-up"}</p>
 
         <form ref={formRef} onSubmit={handleSubmit} noValidate className="car-form">
-          {cars.length > 1 ? (
-            <div className="form-field">
-              <label htmlFor="fuelLogCarId">Car</label>
-              <select
-                id="fuelLogCarId"
-                disabled={Boolean(editingId) && saving}
-                value={selectedCarId}
-                onChange={(event) => handleCarChange(event.target.value)}
-              >
-                {cars.map((carOption) => (
-                  <option key={carOption.id} value={carOption.id}>
-                    {carLabel(carOption)}
-                  </option>
-                ))}
-              </select>
-            </div>
-          ) : (
-            <p className="fuel-log-car-name">{label}</p>
-          )}
-
           <div className="form-field">
             <label htmlFor="fillDate">Date *</label>
             <input
@@ -940,14 +945,6 @@ function FuelLogPage() {
             <button type="button" className="maintenance-link-btn" disabled={saving || scanPumpLoading || scanOdometerLoading} onClick={() => loadForm()}>
               Cancel edit
             </button>
-          )}
-          {priceInfo && (
-            <p className="form-field__hint">
-              {priceInfo.stale && "Saved price only. Price checks are paused. "}
-              {priceInfo.source} · Updated {new Date(priceInfo.updated_at).toLocaleString("en-GB", {
-                timeZone: "Asia/Beirut", dateStyle: "medium", timeStyle: "short",
-              })} (Beirut)
-            </p>
           )}
         </form>
       </div>

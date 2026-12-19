@@ -343,6 +343,54 @@ def _get_cached_prices() -> dict[str, dict]:
     return cached
 
 
+def _validated_price(row: dict, now: datetime):
+    try:
+        price = float(row["price_per_liter_lbp"])
+        updated = datetime.fromisoformat(row["scraped_at"])
+    except (TypeError, ValueError, KeyError):
+        return None
+    if not MIN_PLAUSIBLE_LBP_PER_LITER <= price <= MAX_PLAUSIBLE_LBP_PER_LITER:
+        return None
+    if updated.tzinfo is None or updated > now + timedelta(minutes=1):
+        return None
+    label = row.get("source_label") or ""
+    source = next((name for prefix, name in (
+        (IPT_URL, "IPT Lebanon"),
+        ("https://www.lbcgroup.tv/", "LBCI"),
+        (SITE_URL + "/", "L'Orient Today"),
+    ) if label.startswith(prefix)), None)
+    return price, {
+        "source": source or "Saved price",
+        "updated_at": updated.isoformat(),
+        "stale": not source or updated < publication_window(now),
+    }
+
+
+def read_price_history() -> dict[str, list[dict]]:
+    """One observed price per Beirut day and grade. Keep the last sample of each day."""
+    now = datetime.now(timezone.utc)
+    result = (
+        supabase.table("fuel_prices")
+        .select("fuel_type, price_per_liter_lbp, scraped_at, source_label")
+        .gte("scraped_at", (now - timedelta(days=370)).isoformat())
+        .order("scraped_at", desc=True)
+        .limit(1000)
+        .execute()
+    )
+    days = {grade: {} for grade in FUEL_TYPES}
+    for row in result.data or []:
+        grade = row.get("fuel_type")
+        record = _validated_price(row, now)
+        if grade not in days or not record:
+            continue
+        price, info = record
+        if info["source"] == "Saved price":
+            continue
+        date = datetime.fromisoformat(info["updated_at"]).astimezone(BEIRUT).date().isoformat()
+        days[grade].setdefault(date, {"date": date, "lbp_per_liter": price, "source": info["source"]})
+    return {grade: list(reversed(values.values())) for grade, values in days.items()}
+
+
 def read_price_snapshot() -> tuple[dict[str, float], dict[str, dict]]:
     """Only the scheduler contacts publishers. Requests never wait on its lock."""
     try:
@@ -352,27 +400,9 @@ def read_price_snapshot() -> tuple[dict[str, float], dict[str, dict]]:
     now = datetime.now(timezone.utc)
     prices, details = {}, {}
     for grade, row in rows.items():
-        try:
-            price = float(row["price_per_liter_lbp"])
-            updated = datetime.fromisoformat(row["scraped_at"])
-        except (TypeError, ValueError, KeyError):
-            continue
-        if not MIN_PLAUSIBLE_LBP_PER_LITER <= price <= MAX_PLAUSIBLE_LBP_PER_LITER:
-            continue
-        if updated.tzinfo is None or updated > now + timedelta(minutes=1):
-            continue
-        label = row.get("source_label") or ""
-        source = next((name for prefix, name in (
-            (IPT_URL, "IPT Lebanon"),
-            ("https://www.lbcgroup.tv/", "LBCI"),
-            (SITE_URL + "/", "L'Orient Today"),
-        ) if label.startswith(prefix)), None)
-        prices[grade] = price
-        details[grade] = {
-            "source": source or "Saved price",
-            "updated_at": updated.isoformat(),
-            "stale": not source or updated < publication_window(now),
-        }
+        record = _validated_price(row, now)
+        if record:
+            prices[grade], details[grade] = record
     if not prices:
         raise FuelPriceError("No saved fuel prices yet. Enter a price manually or try again shortly.")
     return prices, details

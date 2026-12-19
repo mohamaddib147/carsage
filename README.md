@@ -224,6 +224,8 @@ The `fuel_prices` table starts empty; the backend checks it at startup and on de
 6. **Choose your currency.** The **USD | LBP** switch in the header (shown on the Trip Planner and the Fuel Log, the screens that display prices) picks which currency every price shows first, in bold, with the other in parentheses. It applies everywhere at once (the Trip Planner's pump price, fuel and tank costs, and the Fuel Log) and your choice is remembered in this browser. Prices default to 89,700 LBP per USD. Set both rate variables together when changing that value.
 7. **Log your fuel fill-ups** (Fuel Log). Open **Fuel Log** from the Dashboard or the header.
    - Pick the car (if you have several); every car keeps its own log.
+   - **Weekly fuel prices** shows Lebanon’s Tuesday and Friday prices per 20 L. Switch USD and LBP in the header. Expand **Price history** to view saved prices by grade over one, three, six or twelve months.
+   - The estimates use Diesel for diesel cars and Gasoline 95 as the petrol default. The last fill comparison uses the recorded volume and the most recent price on or before the fill date, up to the next scheduled update. A price drop shows potential savings on a full tank.
    - Enter the **Date** (today by default), the **Liters** and the **Cost**, choose whether the cost is in USD or LBP (it starts on the currency you picked in the header), and choose **Add Fill-Up**. All three are required and must be greater than 0; the date can't be in the future.
    - Mark **Filled to full** and enter the odometer when the tank is full. Log every partial fill too. Older entries have no confirmed tank level and cannot start or end a measurement.
    - Fuel economy uses total distance divided by total liters between confirmed full tanks, excluding the starting fill. For example, 500 km with a 10 L top-up and a 30 L final fill gives 12.5 km/L. Trip Planner uses rated economy until at least three complete intervals cover at least 500 km. Missing a top-up can overstate economy.
@@ -240,7 +242,7 @@ The FastAPI service is used by the frontend; it is not meant to be called by han
 |---|---|
 | `GET /health` | Reports whether the service and its database are reachable. Public. |
 | `POST /trip-planner/estimate` | The full trip estimate for one of your cars; saves the trip. |
-| `GET /trip-planner/fuel-prices` | Current fuel prices per fuel type (LBP and USD). |
+| `GET /trip-planner/fuel-prices` | Current fuel prices per fuel type (LBP and USD). Add `?history=true` for daily observations by grade in Beirut time. |
 | `GET /cars/spec-suggestions` | Best-effort spec autofill for a make, model and year. |
 | `POST /ai-advisor/classify` | Sends a described problem to the AI Advisor and saves the conversation. |
 | `POST /fuel-log/scan-pump` | Reads a photographed fuel pump display and extracts liters, total price and currency. |
