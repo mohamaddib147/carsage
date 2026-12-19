@@ -300,13 +300,13 @@ try:
     r = as_(B, "DELETE", f"fuel_logs?id=eq.{A['fuel']}")
     check("B deletes A's fuel log", affected(r) in (0, None), f"-> {r.status_code}")
     r = as_(A, "PATCH", f"fuel_logs?id=eq.{A['fuel']}", json={"liters": 1})
-    check("even the OWNER cannot edit a fuel log (delete and re-add instead)", affected(r) in (0, None), f"-> {r.status_code}")
+    works("A edits liters on their own fill-up", affected(r) == 1, f"-> {r.status_code}")
     r = as_(None, "PATCH", f"fuel_logs?id=eq.{A['fuel']}", json={"liters": 1})
     check("anon edits a fuel log", affected(r) in (0, None), f"-> {r.status_code}")
     r = as_(None, "DELETE", f"fuel_logs?id=eq.{A['fuel']}")
     check("anon deletes a fuel log", affected(r) in (0, None), f"-> {r.status_code}")
     still = svc("GET", f"fuel_logs?id=eq.{A['fuel']}&select=liters,cost_amount").json()
-    check("A's fuel log is intact after B's, the owner's and anon's edit/delete attempts (service role)", len(still) == 1 and float(still[0]["liters"]) == 30, str(still))
+    check("Only the owner change was applied (service role)", len(still) == 1 and float(still[0]["liters"]) == 1, str(still))
     # PLAN-05: the owner's own delete, on a throwaway row so A['fuel'] stays for the checks below.
     r = as_(A, "POST", "fuel_logs", json={"user_id": A["id"], "car_id": A["car"], "filled_at": "2026-09-23", "liters": 12, "cost_amount": 18, "cost_currency": "USD"})
     tmp_fuel = r.json()[0]["id"] if r.status_code == 201 else None
@@ -349,12 +349,34 @@ try:
     check("B logs an odometer reading against A's car_id", r.status_code >= 400, f"-> {r.status_code} (row created!)" if r.status_code < 300 else "")
     r = as_(B, "GET", f"fuel_logs?select=odometer_km&id=eq.{odo_row}")
     check("B reads A's odometer reading", affected(r) == 0, f"-> {r.status_code} {r.text[:60]}")
-    r = as_(A, "PATCH", f"fuel_logs?id=eq.{odo_row}", json={"odometer_km": 1})
-    check("even the OWNER cannot change a saved odometer reading", affected(r) in (0, None), f"-> {r.status_code}")
+    r = as_(A, "PATCH", f"fuel_logs?id=eq.{odo_row}", json={"odometer_km": 84300, "full_tank": True})
+    works("A corrects their own odometer reading", affected(r) == 1, f"-> {r.status_code}")
     r = as_(B, "PATCH", f"fuel_logs?id=eq.{odo_row}", json={"odometer_km": 1})
     check("B changes A's odometer reading", affected(r) in (0, None), f"-> {r.status_code}")
     still = svc("GET", f"fuel_logs?id=eq.{odo_row}&select=odometer_km").json()
-    check("A's odometer reading is unchanged after both attempts (service role)", still == [{"odometer_km": 84250}], str(still))
+    check("Only the owner corrected the reading (service role)", still == [{"odometer_km": 84300}], str(still))
+    # Fuel accuracy: an owner's correction can never move a fill-up to another user or car (column grants), and a
+    # full tank always keeps its odometer reading (update policy + insert constraint).
+    r = as_(A, "PATCH", f"fuel_logs?id=eq.{odo_row}", json={"car_id": B["car"]})
+    check("A moves their fill-up onto B's car", r.status_code >= 400, f"-> {r.status_code}")
+    r = as_(A, "PATCH", f"fuel_logs?id=eq.{odo_row}", json={"user_id": B["id"]})
+    check("A hands their fill-up to user B", r.status_code >= 400, f"-> {r.status_code}")
+    r = as_(A, "PATCH", f"fuel_logs?id=eq.{odo_row}", json={"odometer_km": None})
+    check("A clears the reading of a full tank", r.status_code >= 400, f"-> {r.status_code}")
+    r = as_(A, "POST", "fuel_logs", json={**good, "full_tank": True, "odometer_km": None})
+    check("a full tank with no odometer reading is refused", r.status_code >= 400, f"-> {r.status_code}")
+    still = svc("GET", f"fuel_logs?id=eq.{odo_row}&select=user_id,car_id,odometer_km,full_tank").json()
+    check("A's corrected full tank is unchanged after those attempts (service role)",
+          still == [{"user_id": A["id"], "car_id": A["car"], "odometer_km": 84300, "full_tank": True}], str(still))
+    # cars.preferred_fuel_grade: the owner may choose 95 or 98, nothing else; B can't change A's.
+    r = as_(A, "PATCH", f"cars?id=eq.{A['car']}", json={"preferred_fuel_grade": "98_octane"})
+    works("A sets their car's gasoline grade to 98", affected(r) == 1, f"-> {r.status_code}")
+    r = as_(A, "PATCH", f"cars?id=eq.{A['car']}", json={"preferred_fuel_grade": "diesel"})
+    check("the database rejects a gasoline grade other than 95 or 98", r.status_code in (400, 409), f"-> {r.status_code}")
+    r = as_(B, "PATCH", f"cars?id=eq.{A['car']}", json={"preferred_fuel_grade": "95_octane"})
+    check("B changes A's gasoline grade", affected(r) in (0, None), f"-> {r.status_code}")
+    still = svc("GET", f"cars?id=eq.{A['car']}&select=preferred_fuel_grade").json()
+    check("A's grade is still 98 (service role)", still == [{"preferred_fuel_grade": "98_octane"}], str(still))
 
     print("\n== 11. maintenance_items / maintenance_records (CAR-62) ==")
     item_body = {"name": "Oil change", "interval_km": 5000, "interval_months": 6, "baseline_date": "2026-09-01", "baseline_km": 84000}

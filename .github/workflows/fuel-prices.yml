@@ -1,0 +1,25 @@
+name: Wake CarSage for fuel prices
+on:
+  schedule:
+    - cron: '23 10 * * 2,5'
+    - cron: '23 14 * * 2,5'
+  workflow_dispatch:
+permissions: {}
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Render may sleep. On startup FastAPI checks for missed publication windows.
+      # The second wake covers late articles and is a cache hit after a successful update.
+      - name: Confirm all three fuel grades were refreshed
+        run: |
+          for attempt in 1 2 3 4; do
+            if curl -fsS --max-time 45 'https://carsage-cp21.onrender.com/health?fuel=true' |
+              jq -e '.database == "connected" and .fuel == "current"'; then
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Fuel prices are incomplete, outdated or unavailable."
+          exit 1

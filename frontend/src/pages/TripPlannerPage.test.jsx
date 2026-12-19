@@ -1053,7 +1053,7 @@ describe("TripPlannerPage — Advanced options & thousand separators (polish)", 
       expect(apiFetch).toHaveBeenCalledWith(
         "/trip-planner/estimate",
         expect.objectContaining({
-          body: expect.objectContaining({ fuel_price_per_liter_lbp: 140500 }),
+          body: expect.objectContaining({ fuel_price_per_liter_lbp: undefined }),
         }),
       ),
     );
@@ -1582,7 +1582,7 @@ describe("TripPlannerPage — which km/L the estimate used (CAR-61)", () => {
     const user = await planTrip({ ...ESTIMATE_90K, efficiency_source: "real", efficiency_km_per_l: 9, real_interval_count: 4 });
 
     expect(basisLine()).toHaveTextContent(
-      "Based on your real average of 9.0 km/L, from 4 measured fill-ups in your Fuel Log.",
+      "Based on your real average of 9.0 km/L, from 4 measured intervals in your Fuel Log.",
     );
     expect(basisLine()).not.toHaveTextContent("12.0");
     expect(within(basisLine()).getByRole("link", { name: "Fuel Log" })).toHaveAttribute("href", "/fuel-log");
@@ -1596,22 +1596,22 @@ describe("TripPlannerPage — which km/L the estimate used (CAR-61)", () => {
     await planTrip({ ...ESTIMATE_90K, efficiency_source: "rated", efficiency_km_per_l: 12, real_interval_count: 0 });
 
     expect(basisLine()).toHaveTextContent("Based on the car's rated 12.0 km/L.");
-    expect(basisLine()).toHaveTextContent("Add odometer readings to your fill-ups in the Fuel Log");
+    expect(basisLine()).toHaveTextContent("Mark full tanks and record their odometer readings in the Fuel Log");
     expect(basisLine()).not.toHaveTextContent(/real average of/);
   });
 
-  it("says how many measured fill-ups exist when there aren't enough yet", async () => {
+  it("says how many measured intervals exist when there aren't enough yet", async () => {
     await planTrip({ ...ESTIMATE_90K, efficiency_source: "rated", efficiency_km_per_l: 12, real_interval_count: 2 });
 
     expect(basisLine()).toHaveTextContent(
-      "Based on the car's rated 12.0 km/L. Your Fuel Log has 2 measured fill-ups; estimates switch to your real average once there are 3 over 500 km.",
+      "Based on the car's rated 12.0 km/L. Your Fuel Log has 2 measured intervals; estimates switch to your real average once there are 3 over 500 km.",
     );
   });
 
-  it("uses the singular for one measured fill-up", async () => {
+  it("uses the singular for one measured interval", async () => {
     await planTrip({ ...ESTIMATE_90K, efficiency_source: "rated", efficiency_km_per_l: 12, real_interval_count: 1 });
 
-    expect(basisLine()).toHaveTextContent("has 1 measured fill-up;");
+    expect(basisLine()).toHaveTextContent("has 1 measured interval;");
   });
 
   it("shows no basis line for an older response without a source (and keeps the rated wording)", async () => {

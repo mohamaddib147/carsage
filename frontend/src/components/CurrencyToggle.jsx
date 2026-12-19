@@ -2,7 +2,7 @@
 // the app shows first. A two-button group; the pressed one is the primary
 // currency. The choice is remembered by CurrencyContext.
 
-import { useCurrency } from "../currency/CurrencyContext.jsx";
+import { useCurrency } from "../currency/useCurrency.js";
 import { CURRENCIES } from "../lib/currency.js";
 
 /**

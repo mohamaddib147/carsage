@@ -6,7 +6,7 @@
 // Blueprint remodel: the "not-found" hero (broken road artwork) with the button under its copy, no content panel.
 
 import { Link } from "react-router-dom";
-import { useAuthStatus } from "../auth/AuthContext.jsx";
+import { useAuthStatus } from "../auth/useAuth.js";
 import BlueprintHero from "../components/BlueprintHero.jsx";
 import { ArrowRight } from "../components/icons.jsx";
 

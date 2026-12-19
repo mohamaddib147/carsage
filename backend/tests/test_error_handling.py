@@ -35,7 +35,7 @@ def signed_in_client():
 
 class TestUnexpectedServerErrors:
     def test_the_client_gets_a_fixed_friendly_json_message(self, signed_in_client):
-        with patch("app.routers.trip_planner.get_current_fuel_prices", side_effect=Exception(INTERNALS)):
+        with patch("app.routers.trip_planner.read_price_snapshot", side_effect=Exception(INTERNALS)):
             response = signed_in_client.get("/trip-planner/fuel-prices")
 
         assert response.status_code == 500
@@ -53,7 +53,7 @@ class TestUnexpectedServerErrors:
         ids=lambda error: type(error).__name__,
     )
     def test_nothing_about_the_exception_reaches_the_client(self, signed_in_client, error):
-        with patch("app.routers.trip_planner.get_current_fuel_prices", side_effect=error):
+        with patch("app.routers.trip_planner.read_price_snapshot", side_effect=error):
             response = signed_in_client.get("/trip-planner/fuel-prices")
 
         body = response.text
@@ -64,14 +64,14 @@ class TestUnexpectedServerErrors:
     def test_the_browser_is_allowed_to_read_the_error(self, signed_in_client):
         # Without CORS headers on the 500 the browser would block the reply and the
         # page could only say "network error" instead of the friendly message.
-        with patch("app.routers.trip_planner.get_current_fuel_prices", side_effect=Exception(INTERNALS)):
+        with patch("app.routers.trip_planner.read_price_snapshot", side_effect=Exception(INTERNALS)):
             response = signed_in_client.get("/trip-planner/fuel-prices", headers={"Origin": FRONTEND_ORIGIN})
 
         assert response.headers["access-control-allow-origin"] == FRONTEND_ORIGIN
 
     def test_the_real_cause_is_logged_on_the_server_only(self, signed_in_client, caplog):
         with caplog.at_level(logging.ERROR, logger="app.main"):
-            with patch("app.routers.trip_planner.get_current_fuel_prices", side_effect=Exception(INTERNALS)):
+            with patch("app.routers.trip_planner.read_price_snapshot", side_effect=Exception(INTERNALS)):
                 response = signed_in_client.get("/trip-planner/fuel-prices")
 
         assert INTERNALS not in response.text

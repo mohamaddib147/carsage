@@ -167,7 +167,7 @@ describe("CarProfilePage — viewing", () => {
     await screen.findByText("Toyota");
 
     const list = document.querySelector("dl.car-profile__fields");
-    expect(list.children).toHaveLength(12);
+    expect(list.children).toHaveLength(13);
     for (const row of list.children) {
       expect(row.tagName).toBe("DIV");
       expect([...row.children].map((child) => child.tagName)).toEqual(["DT", "DD"]);
@@ -177,7 +177,7 @@ describe("CarProfilePage — viewing", () => {
       expect(icon.querySelector("svg.icon")).toBeInTheDocument();
     }
     // Every term and value sits directly in a row, and every row directly in the list (what axe checks).
-    expect(list.querySelectorAll("dt, dd")).toHaveLength(24);
+    expect(list.querySelectorAll("dt, dd")).toHaveLength(26);
     for (const item of list.querySelectorAll("dt, dd")) {
       expect(item.parentElement.parentElement).toBe(list);
     }
@@ -187,10 +187,10 @@ describe("CarProfilePage — viewing", () => {
 
   it("shows a placeholder dash for spec-autofill fields that were never set (edge case)", async () => {
     const {
-      cylinders,
-      drivetrain,
-      transmission,
-      fuel_tank_capacity_liters,
+      cylinders: _cylinders,
+      drivetrain: _drivetrain,
+      transmission: _transmission,
+      fuel_tank_capacity_liters: _fuel_tank_capacity_liters,
       ...carWithoutAutofill
     } = SAMPLE_CAR;
     mockCarsTable({ selectResult: { data: carWithoutAutofill, error: null } });
@@ -557,6 +557,41 @@ describe("CarProfilePage — editing", () => {
 
     expect(screen.getByText("Corolla")).toBeInTheDocument();
     expect(screen.queryByText("Discarded")).not.toBeInTheDocument();
+  });
+});
+
+describe("CarProfilePage — preferred gasoline grade (fuel accuracy)", () => {
+  it("shows Gasoline 95 by default and saves the grade the owner picks", async () => {
+    const user = userEvent.setup();
+    const { update } = mockCarsTable({
+      selectResult: { data: SAMPLE_CAR, error: null },
+      updateResult: { data: { ...SAMPLE_CAR, preferred_fuel_grade: "98_octane" }, error: null },
+    });
+
+    renderAt("/cars/mine");
+    expect(await screen.findByText("Gasoline 95")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    await user.selectOptions(screen.getByLabelText("Gasoline Grade"), "98_octane");
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ preferred_fuel_grade: "98_octane" }));
+    expect(await screen.findByText("Gasoline 98")).toBeInTheDocument();
+  });
+
+  it("hides the grade for a diesel car and stores none, even if one was saved before", async () => {
+    const user = userEvent.setup();
+    const diesel = { ...SAMPLE_CAR, fuel_type: "Diesel", preferred_fuel_grade: "98_octane" };
+    const { update } = mockCarsTable({
+      selectResult: { data: diesel, error: null },
+      updateResult: { data: { ...diesel, preferred_fuel_grade: null }, error: null },
+    });
+
+    renderAt("/cars/mine");
+    await user.click(await screen.findByRole("button", { name: "Edit" }));
+    expect(screen.queryByLabelText("Gasoline Grade")).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(update).toHaveBeenCalledWith(expect.objectContaining({ preferred_fuel_grade: null }));
   });
 });
 

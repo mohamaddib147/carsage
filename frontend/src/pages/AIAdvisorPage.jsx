@@ -43,11 +43,11 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import PageShell from "../components/PageShell.jsx";
 import PhotoScan from "../components/PhotoScan.jsx";
-import { useAuth } from "../auth/AuthContext.jsx";
+import { useAuth } from "../auth/useAuth.js";
 import { apiFetch } from "../lib/apiClient.js";
 import { isStillFromPhoto, mergeFlag, toRequestFlag } from "../lib/advisorPhoto.js";
 import { supabase } from "../lib/supabaseClient.js";
-import { useActiveCar } from "../theme/ActiveCarContext.jsx";
+import { useActiveCar } from "../theme/useActiveCar.js";
 import { Check } from "../components/icons.jsx";
 import { MapPin, Play, TriangleAlert, Wrench } from "../components/iconsMore.jsx";
 

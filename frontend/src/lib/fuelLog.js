@@ -88,6 +88,89 @@ export function pricePerLiter(entry) {
   return cost / liters;
 }
 
+/**
+ * An already-logged fill-up that looks like this one typed twice: same date, liters, cost and currency.
+ * @param {{ date: string, liters: string, cost: string, currency: "USD" | "LBP" }} values - the form's values.
+ * @param {object[] | null} entries - the SAME car's other fill-ups (leave out the one being edited).
+ * @returns {object | undefined} the matching fill-up, if any.
+ */
+export function findDuplicateFillUp({ date, liters, cost, currency }, entries) {
+  return entries?.find((entry) =>
+    entry.filled_at === date &&
+    Number(entry.liters) === Number(liters) &&
+    Number(entry.cost_amount) === Number(cost) &&
+    entry.cost_currency === currency);
+}
+
+const DAY_MS = 86_400_000;
+
+/**
+ * The published price in effect on a date: the latest quote on or before it, but never one carried past the next
+ * scheduled update (prices change on Tuesdays and Fridays) or more than 3 days old, so a missed update never feeds a
+ * calculation or comparison with an outdated price.
+ * @param {{ date: string, lbp_per_liter: number }[]} history - one grade's saved quotes, oldest first.
+ * @param {string} date - YYYY-MM-DD
+ * @returns {{ date: string, lbp_per_liter: number } | null}
+ */
+export function publishedPriceOn(history, date) {
+  const point = history.findLast((row) => row.date <= date);
+  if (!point) return null;
+  const days = (Date.parse(date) - Date.parse(point.date)) / DAY_MS;
+  if (days > 3) return null;
+  for (let i = 1; i <= days; i++) {
+    const weekday = new Date(Date.parse(point.date) + i * DAY_MS).getUTCDay();
+    if (weekday === 2 || weekday === 5) return null;
+  }
+  return point;
+}
+
+/**
+ * Smart fill-up: when only one of liters or cost is typed, works out the other at a price per liter.
+ * @param {{ liters: string, cost: string, currency: "USD" | "LBP" }} values - the form's raw text.
+ * @param {number | null | undefined} lbpPerLiter - the published price for the fill-up's date and grade.
+ * @returns {{ field: "liters" | "cost", value: string } | null} the empty field and its value as form text
+ *   (cost: cents for USD, whole pounds for LBP; liters: 2 decimals); null when both or neither are typed or there is no price.
+ */
+export function suggestFillUp({ liters, cost, currency }, lbpPerLiter) {
+  if (!(lbpPerLiter > 0)) return null;
+  const typed = (text) => String(text ?? "").trim() !== "" && Number(text) > 0;
+  if (typed(liters) && String(cost ?? "").trim() === "") {
+    const amount = convertAmount(Number(liters) * lbpPerLiter, "LBP", currency);
+    return { field: "cost", value: currency === "LBP" ? String(Math.round(amount)) : amount.toFixed(2) };
+  }
+  if (typed(cost) && String(liters ?? "").trim() === "") {
+    const amount = convertAmount(Number(cost), currency, "LBP") / lbpPerLiter;
+    return { field: "liters", value: String(Math.round(amount * 100) / 100) };
+  }
+  return null;
+}
+
+/** Monthly estimate floors: enough fill-ups over enough days that one big fill-up can't set the figure. */
+export const MIN_FILL_UPS_FOR_ESTIMATE = 3;
+export const MIN_DAYS_FOR_ESTIMATE = 28;
+const ESTIMATE_WINDOW_DAYS = 90;
+
+/**
+ * Estimated monthly fuel cost from recent driving, from the last 90 days of fill-ups: the fuel bought AFTER the oldest
+ * of them, over the days from the oldest to the newest, scaled to 30 days. (The oldest fill-up's fuel was used before
+ * the span starts and the newest one's after it ends, so counting one end only keeps each fill-up matched to its
+ * driving days, and saving a fill-up doesn't make the figure jump.)
+ * @param {object[]} entries - ONE car's fill-ups.
+ * @param {string} today - YYYY-MM-DD; fill-ups after it are left out.
+ * @param {"USD" | "LBP"} currency - the currency of the result.
+ * @returns {{ amount: number, fillUps: number, days: number } | null} null below the floors (3 fill-ups spanning 28 days).
+ */
+export function monthlyFuelEstimate(entries, today, currency) {
+  const from = new Date(Date.parse(today) - ESTIMATE_WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);
+  const recent = sortFillUps(entries.filter((entry) => entry.filled_at > from && entry.filled_at <= today)).reverse();
+  if (recent.length < MIN_FILL_UPS_FOR_ESTIMATE) return null;
+  const days = (Date.parse(recent.at(-1).filled_at) - Date.parse(recent[0].filled_at)) / DAY_MS;
+  if (days < MIN_DAYS_FOR_ESTIMATE) return null;
+  const spent = recent.slice(1).reduce(
+    (sum, entry) => sum + convertAmount(Number(entry.cost_amount), entry.cost_currency, currency), 0);
+  return { amount: (spent / days) * 30, fillUps: recent.length, days };
+}
+
 /** Fuel prices in Lebanon are posted per 20-liter canister, so that is the unit shown next to the per-liter figure. */
 export const CANISTER_LITERS = 20;
 
@@ -161,3 +244,19 @@ export function formatFillDate(isoDate) {
   const [year, month, day] = isoDate.split("-").map(Number);
   return `${day} ${MONTHS[month - 1]} ${year}`;
 }
+
+/** Maps a car's general fuel_type onto the price bucket fuel-prices
+ * tracks — mirrors app/routers/trip_planner.py's
+ * _price_bucket_for_car_fuel_type so the prefilled price matches what
+ * the backend would pick by default. A gasoline (or hybrid/other) car uses
+ * the owner's preferred grade (cars.preferred_fuel_grade), else 95; diesel and
+ * electric ignore it. */
+export function priceBucketForFuelType(fuelType, preferredGrade = null) {
+  const normalized = (fuelType || "").trim().toLowerCase();
+  if (normalized === "diesel") return "diesel";
+  if (normalized === "electric") return null;
+  return preferredGrade === "98_octane" ? "98_octane" : "95_octane";
+}
+
+/** The gasoline grades an owner can choose between (cars.preferred_fuel_grade), with their labels. */
+export const GASOLINE_GRADES = { "95_octane": "Gasoline 95", "98_octane": "Gasoline 98" };

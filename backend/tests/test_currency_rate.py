@@ -14,7 +14,7 @@ FRONTEND_CURRENCY = Path(__file__).resolve().parents[2] / "frontend" / "src" / "
 
 def _frontend_rate() -> int:
     source = FRONTEND_CURRENCY.read_text(encoding="utf-8")
-    match = re.search(r"export const LBP_PER_USD = ([\d_]+);", source)
+    match = re.search(r"export const DEFAULT_LBP_PER_USD = ([\d_]+);", source)
     assert match, "could not find the named LBP_PER_USD constant in frontend/src/lib/currency.js"
     return int(match.group(1).replace("_", ""))
 

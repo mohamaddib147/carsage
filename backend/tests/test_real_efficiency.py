@@ -20,7 +20,7 @@ def row(day, odometer, liters=10, created="10:00"):
         "filled_at": f"2026-09-{day:02d}",
         "created_at": f"2026-09-{day:02d}T{created}:00+00:00",
         "liters": liters,
-        "odometer_km": odometer,
+        "full_tank": True, "odometer_km": odometer,
     }
 
 
@@ -98,8 +98,8 @@ def test_same_day_fill_ups_are_ordered_by_when_they_were_logged():
 
 def test_numeric_strings_from_the_database_are_read_as_numbers():
     rows = [
-        {"filled_at": "2026-09-01", "created_at": "a", "liters": "35.5", "odometer_km": "84250"},
-        {"filled_at": "2026-09-09", "created_at": "b", "liters": "40.0", "odometer_km": "84610"},
+        {"filled_at": "2026-09-01", "created_at": "a", "liters": "35.5", "full_tank": True, "odometer_km": "84250"},
+        {"filled_at": "2026-09-09", "created_at": "b", "liters": "40.0", "full_tank": True, "odometer_km": "84610"},
     ]
 
     assert real_efficiency(rows)["km_per_liter"] == pytest.approx(9.0)
@@ -146,15 +146,16 @@ def test_shared_fixtures_match_expected(case):
 
 
 def test_partial_fills_give_a_stable_average_though_per_step_figures_are_wild():
-    """No full-tank assumption: a run of partial fills has wildly different
+    """Between confirmed full tanks: a run of partial fills has wildly different
     per-step km/L (40, then 2, then 20) yet the average is total km / total liters,
     and it does not change if you split the same fuel across the fills differently."""
     rows = [
-        {"filled_at": "2026-03-01", "created_at": "a", "odometer_km": 10000, "liters": 20},
-        {"filled_at": "2026-03-05", "created_at": "b", "odometer_km": 10400, "liters": 10},  # 400/10 = 40
-        {"filled_at": "2026-03-06", "created_at": "c", "odometer_km": 10500, "liters": 50},  # 100/50 = 2
-        {"filled_at": "2026-03-20", "created_at": "d", "odometer_km": 11000, "liters": 25},  # 500/25 = 20
+        {"filled_at": "2026-03-01", "created_at": "a", "full_tank": True, "odometer_km": 10000, "liters": 20},
+        {"filled_at": "2026-03-05", "created_at": "b", "full_tank": True, "odometer_km": 10400, "liters": 10},  # 400/10 = 40
+        {"filled_at": "2026-03-06", "created_at": "c", "full_tank": False, "odometer_km": 10500, "liters": 50},  # 100/50 = 2
+        {"filled_at": "2026-03-20", "created_at": "d", "full_tank": True, "odometer_km": 11000, "liters": 25},  # 500/25 = 20
     ]
+    rows[1]["full_tank"] = rows[2]["full_tank"] = False
     steps = valid_intervals(rows)
     per_step = sorted(round(dist / liters, 3) for dist, liters in steps)
     assert per_step == [2.0, 20.0, 40.0]  # genuinely wild per step
@@ -175,8 +176,8 @@ def test_partial_fills_give_a_stable_average_though_per_step_figures_are_wild():
 def test_first_fill_up_liters_are_excluded_from_the_average():
     """A run's first fill-up only anchors the odometer; its liters are not counted."""
     rows = [
-        {"filled_at": "2026-01-01", "created_at": "a", "odometer_km": 1000, "liters": 999},  # huge first fill
-        {"filled_at": "2026-01-10", "created_at": "b", "odometer_km": 1400, "liters": 40},
+        {"filled_at": "2026-01-01", "created_at": "a", "full_tank": True, "odometer_km": 1000, "liters": 999},  # huge first fill
+        {"filled_at": "2026-01-10", "created_at": "b", "full_tank": True, "odometer_km": 1400, "liters": 40},
     ]
     # 400 km / 40 L = 10, not 400 / (999 + 40).
     assert real_efficiency(rows)["km_per_liter"] == pytest.approx(10)
@@ -186,24 +187,24 @@ def test_a_small_top_up_merges_with_the_next_fill_instead_of_being_dropped():
     """The bias fix: a small top-up (high per-step km/L) is not excluded on its own;
     it merges with the neighbouring fill so the distance it covered still counts."""
     rows = [
-        {"filled_at": "2026-08-01", "created_at": "a", "odometer_km": 10000, "liters": 30},
-        {"filled_at": "2026-08-10", "created_at": "b", "odometer_km": 10500, "liters": 8},   # 500/8 = 62.5
-        {"filled_at": "2026-08-20", "created_at": "c", "odometer_km": 11000, "liters": 58},  # 500/58 = 8.6
+        {"filled_at": "2026-08-01", "created_at": "a", "full_tank": True, "odometer_km": 10000, "liters": 30},
+        {"filled_at": "2026-08-10", "created_at": "b", "full_tank": False, "odometer_km": 10500, "liters": 8},   # 500/8 = 62.5
+        {"filled_at": "2026-08-20", "created_at": "c", "full_tank": True, "odometer_km": 11000, "liters": 58},  # 500/58 = 8.6
     ]
     result = real_efficiency(rows)
     assert result["km_per_liter"] == pytest.approx(1000 / 66)  # 15.15, not 8.6
     assert result["distance_km"] == pytest.approx(1000)
-    assert result["interval_count"] == 2
+    assert result["interval_count"] == 1
 
 
 def test_a_typo_inside_a_run_is_still_excised_not_merged():
     """A reading too high but followed by an even higher one is not a partial fill:
     the run total is implausible, so the extreme step is excised, keeping the rest."""
     rows = [
-        {"filled_at": "2026-09-01", "created_at": "a", "odometer_km": 84000, "liters": 40},
-        {"filled_at": "2026-09-08", "created_at": "b", "odometer_km": 84400, "liters": 40},   # 400/40 = 10
-        {"filled_at": "2026-09-15", "created_at": "c", "odometer_km": 844500, "liters": 40},  # typo, huge
-        {"filled_at": "2026-09-22", "created_at": "d", "odometer_km": 844900, "liters": 40},  # 400/40 = 10
+        {"filled_at": "2026-09-01", "created_at": "a", "full_tank": True, "odometer_km": 84000, "liters": 40},
+        {"filled_at": "2026-09-08", "created_at": "b", "full_tank": True, "odometer_km": 84400, "liters": 40},   # 400/40 = 10
+        {"filled_at": "2026-09-15", "created_at": "c", "full_tank": True, "odometer_km": 844500, "liters": 40},  # typo, huge
+        {"filled_at": "2026-09-22", "created_at": "d", "full_tank": True, "odometer_km": 844900, "liters": 40},  # 400/40 = 10
     ]
     # No backwards step here (844500 < 844900), so the backwards check does not catch it.
     result = real_efficiency(rows)
@@ -214,10 +215,10 @@ def test_a_typo_inside_a_run_is_still_excised_not_merged():
 
 def test_a_backwards_reading_still_splits_the_run():
     rows = [
-        {"filled_at": "2026-10-01", "created_at": "a", "odometer_km": 20000, "liters": 40},
-        {"filled_at": "2026-10-08", "created_at": "b", "odometer_km": 20400, "liters": 40},  # 10
-        {"filled_at": "2026-10-15", "created_at": "c", "odometer_km": 20100, "liters": 40},  # backwards -> split
-        {"filled_at": "2026-10-22", "created_at": "d", "odometer_km": 20500, "liters": 40},  # 10 from 20100
+        {"filled_at": "2026-10-01", "created_at": "a", "full_tank": True, "odometer_km": 20000, "liters": 40},
+        {"filled_at": "2026-10-08", "created_at": "b", "full_tank": True, "odometer_km": 20400, "liters": 40},  # 10
+        {"filled_at": "2026-10-15", "created_at": "c", "full_tank": True, "odometer_km": 20100, "liters": 40},  # backwards -> split
+        {"filled_at": "2026-10-22", "created_at": "d", "full_tank": True, "odometer_km": 20500, "liters": 40},  # 10 from 20100
     ]
     result = real_efficiency(rows)
     assert result["km_per_liter"] == pytest.approx(10)

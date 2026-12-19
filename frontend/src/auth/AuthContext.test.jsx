@@ -6,7 +6,8 @@
 
 import { render, renderHook, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AuthProvider, useAuth } from "./AuthContext.jsx";
+import { AuthProvider } from "./AuthContext.jsx";
+import { useAuth } from "./useAuth.js";
 import { supabase } from "../lib/supabaseClient.js";
 
 vi.mock("../lib/supabaseClient.js", () => ({

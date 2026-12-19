@@ -13,7 +13,7 @@
 // human reviewers may read it and CarSage doesn't keep it, and the result is a guess.
 
 import { useEffect, useRef, useState } from "react";
-import { useAuth } from "../auth/AuthContext.jsx";
+import { useAuth } from "../auth/useAuth.js";
 import { describeApiFetchError } from "../lib/limits.js";
 import { GEMINI_PRIVACY_NOTICE } from "../lib/geminiPrivacyNotice.js";
 import { getPhotoFileError } from "../lib/photoReencode.js";

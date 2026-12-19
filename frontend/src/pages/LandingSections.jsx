@@ -113,7 +113,7 @@ const PILLARS = [
     icon: ReceiptText,
     title: "Transparent Estimates",
     description:
-      "Every fuel cost estimate uses live Google Maps routing and Lebanon's official weekly fuel prices. No guesswork, no hidden markup.",
+      "Every fuel cost estimate uses live Google Maps routing and Lebanese fuel prices checked twice a week.",
   },
   {
     icon: MessageCircle,

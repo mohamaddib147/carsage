@@ -16,6 +16,9 @@ import { supabase } from "../lib/supabaseClient.js";
 
 const LOGGED_IN_USER = { id: "user-123", email: "driver@example.com" };
 
+// The price tiles' GET /trip-planner/fuel-prices: never a real request from a test.
+vi.mock("../lib/apiClient.js", () => ({ apiFetch: vi.fn(() => Promise.resolve({ prices: {}, lbp_per_usd: 89700 })) }));
+
 vi.mock("../lib/supabaseClient.js", () => ({
   supabase: {
     auth: {

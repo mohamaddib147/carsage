@@ -8,7 +8,8 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import CurrencyToggle from "../components/CurrencyToggle.jsx";
 import Price from "../components/Price.jsx";
-import { CurrencyProvider, useCurrency } from "./CurrencyContext.jsx";
+import { CurrencyProvider } from "./CurrencyContext.jsx";
+import { useCurrency } from "./useCurrency.js";
 import { CURRENCY_STORAGE_KEY } from "../lib/currency.js";
 
 function wrapper({ children }) {

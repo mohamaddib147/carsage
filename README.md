@@ -44,7 +44,7 @@ Supporting screens: Landing page, Sign Up / Log In, and a Dashboard that lists y
 | Maps | Google Maps Platform: Directions API (backend), Places API (New) and Maps Static API (browser) |
 | AI (LLM) | Google Gemini (`gemini-3.6-flash`) as the primary model, with automatic fallback to Groq (`openai/gpt-oss-120b`). Both have free tiers. |
 | Vehicle data | NHTSA vPIC, Recalls and Complaints APIs; API Ninjas Cars API; fueleconomy.gov; auto-data.net (tank size) |
-| Other | YouTube Data API v3 (DIY videos); Lebanese fuel prices read from L'Orient Today |
+| Other | YouTube Data API v3 (DIY videos); Lebanese fuel prices from IPT Lebanon, then LBCI and L'Orient Today |
 | Testing | pytest (backend), Vitest and Testing Library (frontend) |
 
 ## How it fits together
@@ -124,6 +124,7 @@ Copy each `.env.example` to `.env` and fill it in. **Never commit a `.env` file*
 | Variable | Required | What it is |
 |---|---|---|
 | `SUPABASE_URL` | Yes | Your Supabase project URL (Project Settings → API). |
+| `LBP_PER_USD` | No | LBP per USD. Defaults to 89,700. |
 | `SUPABASE_SERVICE_KEY` | Yes | The Supabase **service role** key. It bypasses Row Level Security, so keep it on the server only and never put it in the frontend. |
 | `GOOGLE_MAPS_API_KEY` | Yes | Google Cloud key with the **Directions API** enabled. Used for routes and traffic-adjusted travel time. |
 | `GEMINI_API_KEY` | Yes | Google AI Studio key for the AI Advisor (primary model) and the tank-size estimate fallback. |
@@ -141,6 +142,7 @@ These are baked into the page at build time and are visible to anyone who opens 
 |---|---|---|
 | `VITE_SUPABASE_URL` | Yes | Your Supabase project URL. |
 | `VITE_SUPABASE_ANON_KEY` | Yes | The Supabase **anon** (public) key. Never the service role key. |
+| `VITE_LBP_PER_USD` | No | Match the backend rate when building the frontend. |
 | `VITE_API_BASE_URL` | Yes | Where the FastAPI service is running, for example `http://localhost:8000`. |
 | `VITE_GOOGLE_MAPS_API_KEY` | No | A separate, browser-only Google key with **Places API (New)** and **Maps Static API** enabled. Without it, address suggestions and the route map are simply hidden. Restrict this key to your site's address (HTTP referrer) in Google Cloud Console, because anyone can read it. |
 
@@ -183,8 +185,11 @@ CarSage uses a Supabase project (PostgreSQL + Auth). The database is described b
 | 25 | `2026-10-21_remove_registration_scan_limit.sql` | Data only: deletes the `registration_scan` row from `api_limits` (that feature was removed). Run in the SQL editor, so it has no migration-history version. |
 | 26 | `2026-10-24_expense_receipts_up_to_three.sql` | An expense can have up to 3 receipt photos (it was 1): drops the unique constraint on `car_expense_receipts.expense_id`, makes `(expense_id, storage_path)` unique, and recreates the insert policy so the database still refuses a 4th receipt on one expense. Run in the SQL editor, so it has no migration-history version. It can be rolled back only while no expense has more than one receipt. |
 | 27 | `2026-10-24_vin_format_check.sql` | A VIN on `cars` is empty or exactly 17 letters and digits with no I, O or Q (either case): a `check` constraint added `NOT VALID`, so new and updated rows are checked and existing rows are not scanned. Run in the SQL editor, so it has no migration-history version. Roll back by dropping `cars_vin_format_check`. |
-| 28 | `2026-11-26_fuel_logs_owner_delete.sql` | The owner of a fill-up may delete it: a delete policy on `fuel_logs` scoped to the caller's own rows, and the matching delete grant. Fill-ups are still never edited (delete and re-add). Run in the SQL editor, so it has no migration-history version. Roll back by dropping the policy and revoking the grant. |
+| 28 | `2026-11-26_fuel_logs_owner_delete.sql` | The owner of a fill-up may delete it: a delete policy on `fuel_logs` scoped to the caller's own rows, and the matching delete grant. Run in the SQL editor, so it has no migration-history version. Roll back by dropping the policy and revoking the grant. |
 | 29 | `2026-12-02_trip_estimate_spec_lookup_limits.sql` | Data only: adds `trip_estimate` and `spec_lookup` rows to `api_limits` (40 per user per day each, no global cap), the daily caps on Trip Planner estimates and the Car Onboarding spec lookup. Must run before the backend that uses them is deployed: a feature with no row is refused every time. Run in the SQL editor, so it has no migration-history version. Roll back (only after reverting that backend) by deleting the two rows. |
+| 30 | `2026-12-03_full_tank.sql` | Apply before deploying the new clients. Older records remain unconfirmed. |
+| 31 | `2026-12-04_fuel_log_edits.sql` | Allows owners to correct fill-ups while keeping ownership and car identity fixed. |
+| 32 | `2026-12-19_cars_preferred_fuel_grade.sql` | Adds the optional gasoline grade (95 or 98) per car. Apply before deploying the new clients and backend. |
 
    The file names sort in the order they must be run. Files 1 to 11 are verbatim copies of the migration history; files 12 to 27 were checked against what is applied to the project.
 4. **Copy your keys** (Project Settings → API): the project URL, the `anon` key (frontend) and the `service_role` key (backend only) into the two `.env` files.
@@ -197,7 +202,7 @@ CarSage uses a Supabase project (PostgreSQL + Auth). The database is described b
 
    It should end with every check passing and no gaps.
 
-The `fuel_prices` table starts empty; the backend fills it the first time fuel prices are requested. The PDF in `docs/CarSage_ERD.pdf` is the schema as submitted for planning; the migrations above are the current, complete description of the database.
+The `fuel_prices` table starts empty; the backend checks it at startup and on demand. The PDF in `docs/CarSage_ERD.pdf` is the schema as submitted for planning; the migrations above are the current, complete description of the database.
 
 ## How to use CarSage
 
@@ -217,12 +222,17 @@ The `fuel_prices` table starts empty; the backend fills it the first time fuel p
    - Describe the problem, or tap an example such as "Squeaking brakes at low speed", and choose **Send**. Use real words: at least three letters and up to 1,000 characters.
    - You get a **DIY Fixable** badge with numbered steps (and a "Watch on YouTube" video when one is found) or a **See a Mechanic** badge with guidance. If the problem matches an open recall or a pattern of owner complaints for your car, the advisor points you to a mechanic. Your conversation is saved and reloads next time.
    - The advice is a starting point, not a professional diagnosis.
-6. **Choose your currency.** The **USD | LBP** switch in the header (shown on the Trip Planner and the Fuel Log, the screens that display prices) picks which currency every price shows first, in bold, with the other in parentheses. It applies everywhere at once (the Trip Planner's pump price, fuel and tank costs, and the Fuel Log) and your choice is remembered in this browser. Prices are converted at a fixed rate of 1 USD = 89,700 LBP.
+6. **Choose your currency.** The **USD | LBP** switch in the header (shown on the Trip Planner and the Fuel Log, the screens that display prices) picks which currency every price shows first, in bold, with the other in parentheses. It applies everywhere at once (the Trip Planner's pump price, fuel and tank costs, and the Fuel Log) and your choice is remembered in this browser. Prices default to 89,700 LBP per USD. Set both rate variables together when changing that value.
 7. **Log your fuel fill-ups** (Fuel Log). Open **Fuel Log** from the Dashboard or the header.
    - Pick the car (if you have several); every car keeps its own log.
+   - **Weekly fuel prices** shows Lebanon’s Tuesday and Friday prices per 20 L. Switch USD and LBP in the header. Expand **Price history** to view saved prices by grade over one, three, six or twelve months.
+   - The estimates use Diesel for diesel cars and Gasoline 95 as the petrol default. The last fill comparison uses the recorded volume and the most recent price on or before the fill date, up to the next scheduled update. A price drop shows potential savings on a full tank.
    - Enter the **Date** (today by default), the **Liters** and the **Cost**, choose whether the cost is in USD or LBP (it starts on the currency you picked in the header), and choose **Add Fill-Up**. All three are required and must be greater than 0; the date can't be in the future.
-   - The list shows that car's fill-ups newest first, with the price per liter and per 20 liters of each. A car with no fill-ups yet shows an **Add your first fill-up** prompt.
-   - A fill-up can't be edited. To fix a mistake, choose **Delete** on its row, confirm, and add it again; the figures update straight away.
+   - Mark **Filled to full** and enter the odometer when the tank is full. Log every partial fill too. Older entries have no confirmed tank level and cannot start or end a measurement.
+   - Fuel economy uses total distance divided by total liters between confirmed full tanks, excluding the starting fill. For example, 500 km with a 10 L top-up and a 30 L final fill gives 12.5 km/L. Trip Planner uses rated economy until at least three complete intervals cover at least 500 km. Missing a top-up can overstate economy.
+   - **History month** starts on the current local month. The chart and table show only that month. Monthly average price is total spend divided by total volume. Measurements can span months. A car with no fill-ups yet shows an **Add your first fill-up** prompt.
+   - Choose **Edit** to correct a record, including an older full tank. Confirm only tanks you know were full and provide the odometer reading. Use **Save changes** to recalculate totals.
+   - Spending compares the selected month with the entire previous calendar month. Consumption compares the latest complete interval ending that month against the distance-weighted L/100 km of the three preceding intervals. An increase of 20% or more prompts a check for missing fuel or incorrect readings.
 8. **Log out** from the header when you are done.
 
 ## API reference
@@ -233,7 +243,7 @@ The FastAPI service is used by the frontend; it is not meant to be called by han
 |---|---|
 | `GET /health` | Reports whether the service and its database are reachable. Public. |
 | `POST /trip-planner/estimate` | The full trip estimate for one of your cars; saves the trip. |
-| `GET /trip-planner/fuel-prices` | Current fuel prices per fuel type (LBP and USD). |
+| `GET /trip-planner/fuel-prices` | Current fuel prices per fuel type (LBP and USD). Add `?history=true` for daily observations by grade in Beirut time. |
 | `GET /cars/spec-suggestions` | Best-effort spec autofill for a make, model and year. |
 | `POST /ai-advisor/classify` | Sends a described problem to the AI Advisor and saves the conversation. |
 | `POST /fuel-log/scan-pump` | Reads a photographed fuel pump display and extracts liters, total price and currency. |
@@ -265,6 +275,10 @@ cd backend       # on macOS / Linux use .venv/bin/python instead of .venv\Script
 ```
 
 ## Deployment
+
+Run migrations 30 and 31 in order before deploying the updated app. The backend checks Lebanon's fuel prices on Tuesday and Friday at 10:15 UTC and catches up on startup. It accepts complete, dated bulletins for 95, 98 and diesel, dividing each 20 L price by 20. If IPT is unavailable or outdated, the backend checks LBCI's Arabic fuel bulletins and then L'Orient Today. If all three fail, CarSage leaves cached prices in place and triggers hourly retries while the server is awake.
+
+The GitHub Actions workflow in `.github/workflows/fuel-prices.yml` wakes the Render service on both days at 10:23 and 14:23 UTC. The second wake covers late releases. Scheduled workflows require Actions enabled on the default branch. The workflow checks `/health?fuel=true` for connectivity and fresh prices for every grade. A stale or incomplete snapshot fails the wake job after four attempts. API requests read stored prices directly while the worker refreshes them. With no price for a grade, drivers can enter a manual override. Verify a publication by checking the three latest fuel price rows and their source dates in Supabase. Change the health URL if the host changes.
 
 **CarSage is live.**
 

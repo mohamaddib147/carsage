@@ -8,7 +8,11 @@
 // if the two ever differ, so change them together.
 
 /** The fixed conversion rate: 1 US dollar = 89,700 Lebanese pounds. The only place this number is written in the frontend. */
-export const LBP_PER_USD = 89_700;
+export const DEFAULT_LBP_PER_USD = 89_700;
+export const LBP_PER_USD = Number(import.meta.env.VITE_LBP_PER_USD || DEFAULT_LBP_PER_USD);
+if (!Number.isFinite(LBP_PER_USD) || LBP_PER_USD <= 0) {
+  throw new Error("VITE_LBP_PER_USD must be a positive, finite exchange rate");
+}
 
 export const CURRENCIES = ["USD", "LBP"];
 export const DEFAULT_CURRENCY = "USD";

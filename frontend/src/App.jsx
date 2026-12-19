@@ -1,13 +1,5 @@
-// Root component â€” defines client-side routing for all CarSage screens (the 7
-// original ones plus the Fuel Log, CAR-53, Maintenance, CAR-62, and Expenses, CAR-64) and the
-// placeholder Terms / Privacy pages linked from the footer.
-//
-// CAR-67: every screen except Landing and Log In / Sign Up is loaded on
-// demand (React.lazy), so a first visit downloads only the screen it opens.
-// Landing and Auth stay in the entry bundle because they are the two most
-// common first screens. Recharts, the largest dependency, is imported only
-// by Fuel Log and Expenses, so it now ships only with those two screens.
-//
+// Landing renders immediately. Other routes, including authentication, load on demand.
+// The shared Supabase dependency stays in its own cacheable chunk.
 // Follow-up: lazyScreen() is React.lazy that also counts in-flight downloads,
 // so a thin bar (and aria-busy on <main>) appears when a screen takes longer
 // than ~300 ms; ScreenErrorBoundary shows a message and a Reload button if a
@@ -27,7 +19,8 @@ import RedirectIfSignedIn from "./components/RedirectIfSignedIn.jsx";
 import { lazyScreen } from "./lib/screenLoading.js";
 import { useSlowScreenLoad } from "./lib/useSlowScreenLoad.js";
 import LandingPage from "./pages/LandingPage.jsx";
-import AuthPage from "./pages/AuthPage.jsx";
+
+const AuthPage = lazyScreen(() => import("./pages/AuthPage.jsx"));
 
 const ResetPasswordPage = lazyScreen(() => import("./pages/ResetPasswordPage.jsx"));
 const DashboardPage = lazyScreen(() => import("./pages/DashboardPage.jsx"));

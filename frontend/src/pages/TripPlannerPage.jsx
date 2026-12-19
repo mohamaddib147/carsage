@@ -59,7 +59,7 @@
 // this degrades gracefully against an older cached response shape.
 //
 // CAR-61: the backend now uses the car's real km/L from its Fuel Log once it
-// rests on enough measured fill-ups, else the rated figure, and says which
+// rests on enough measured intervals, else the rated figure, and says which
 // (`efficiency_source`, `efficiency_km_per_l`, `real_interval_count`). The
 // results show that basis in one line, and the fuel-cost info tip and the
 // traffic explainer only talk about "rated" efficiency when rated was used.
@@ -83,11 +83,11 @@ import PageShell from "../components/PageShell.jsx";
 import Price from "../components/Price.jsx";
 import PlaceAutocompleteInput from "../components/PlaceAutocompleteInput.jsx";
 import RouteMapImage from "../components/RouteMapImage.jsx";
-import { useAuth } from "../auth/AuthContext.jsx";
+import { useAuth } from "../auth/useAuth.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { apiFetch } from "../lib/apiClient.js";
 import { LIMITS, describeActionError, describeApiFetchError, getFuelPriceError } from "../lib/limits.js";
-import { formatFillDate, todayLocal } from "../lib/fuelLog.js";
+import { formatFillDate, todayLocal, priceBucketForFuelType } from "../lib/fuelLog.js";
 import { getTankCapacityError } from "../lib/tankCapacity.js";
 import { getTrafficLevel } from "../lib/trafficLevel.js";
 import {
@@ -95,9 +95,21 @@ import {
   MIN_DISTANCE_FOR_TRIP_PLANNER,
   MIN_INTERVALS_FOR_TRIP_PLANNER,
 } from "../lib/odometer.js";
-import { useActiveCar } from "../theme/ActiveCarContext.jsx";
+import { useActiveCar } from "../theme/useActiveCar.js";
 import { ArrowRight } from "../components/icons.jsx";
 import { Droplets, Fuel, MapPin, Timer, TrafficCone } from "../components/iconsMore.jsx";
+
+function PriceStatus({ info }) {
+  if (!info) return null;
+  return (
+    <p className={info.stale ? "auth-form__error" : "form-field__hint"}>
+      {info.stale && "Using a saved price. The latest bulletin is unavailable. "}
+      {info.source} · Updated <time dateTime={info.updated_at}>
+        {new Date(info.updated_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Beirut" })}
+      </time> (Beirut)
+    </p>
+  );
+}
 
 /**
  * CAR-61: one line saying which km/L the estimate used. The figure and the
@@ -115,7 +127,7 @@ function EfficiencyBasis({ result }) {
     return (
       <p className="trip-result__basis">
         Based on your real average of <strong>{formatKmPerLiter(kmPerLiter)} km/L</strong>,
-        from {intervals} measured fill-ups in your <Link to="/fuel-log">Fuel Log</Link>.
+        from {intervals} measured intervals in your <Link to="/fuel-log">Fuel Log</Link>.
       </p>
     );
   }
@@ -125,28 +137,17 @@ function EfficiencyBasis({ result }) {
       {intervals > 0 ? (
         <>
           Your <Link to="/fuel-log">Fuel Log</Link> has {intervals} measured{" "}
-          {intervals === 1 ? "fill-up" : "fill-ups"}; estimates switch to your real average once
+          {intervals === 1 ? "interval" : "intervals"}; estimates switch to your real average once
           there are {MIN_INTERVALS_FOR_TRIP_PLANNER} over {MIN_DISTANCE_FOR_TRIP_PLANNER} km.
         </>
       ) : (
         <>
-          Add odometer readings to your fill-ups in the <Link to="/fuel-log">Fuel Log</Link> to
+          Mark full tanks and record their odometer readings in the <Link to="/fuel-log">Fuel Log</Link> to
           use your real-world figure instead.
         </>
       )}
     </p>
   );
-}
-
-/** Maps a car's general fuel_type onto the price bucket fuel-prices
- * tracks — mirrors app/routers/trip_planner.py's
- * _price_bucket_for_car_fuel_type so the prefilled price matches what
- * the backend would pick by default. */
-function priceBucketForFuelType(fuelType) {
-  const normalized = (fuelType || "").trim().toLowerCase();
-  if (normalized === "diesel") return "diesel";
-  if (normalized === "electric") return null;
-  return "95_octane";
 }
 
 // PLAN-06: what the Recent trips list reads, and how many rows it shows.
@@ -216,10 +217,10 @@ function TripPlannerPage() {
   const [submittedRoute, setSubmittedRoute] = useState(null);
 
   const [fuelPrices, setFuelPrices] = useState(null);
-  const [fuelPriceInput, setFuelPriceInput] = useState("");
+  const [priceOverride, setPriceOverride] = useState(null);
   const [tankSizeInput, setTankSizeInput] = useState("");
   const [advancedOpen, setAdvancedOpen] = useState(false);
-  const fuelPriceEditedRef = useRef(false);
+  const carGeneration = useRef(0);
   const planButtonRef = useRef(null);
 
   // PLAN-06: the Recent trips list, tagged with the car it was read for (like the Fuel Log's fill-ups), plus the
@@ -247,7 +248,7 @@ function TripPlannerPage() {
       setLoadingCar(true);
       const { data } = await supabase
         .from("cars")
-        .select("id, make, model, year, fuel_type, fuel_tank_capacity_liters")
+        .select("id, make, model, year, fuel_type, preferred_fuel_grade, fuel_tank_capacity_liters")
         .eq("user_id", user.id)
         .order("created_at", { ascending: true });
 
@@ -257,7 +258,9 @@ function TripPlannerPage() {
       // CAR-70: start on the active car (else the first) and report it, so the theme matches.
       const startId = selectInitialCar(loadedCars);
       setSelectedCarId(startId);
-      setTankSizeInput(tankInputFor(loadedCars.find((car) => car.id === startId)));
+      const tank = tankInputFor(loadedCars.find((car) => car.id === startId));
+      setTankSizeInput(tank);
+      if (getTankCapacityError(tank)) setAdvancedOpen(true);
       setLoadingCar(false);
     }
 
@@ -282,7 +285,7 @@ function TripPlannerPage() {
         const data = await apiFetch("/trip-planner/fuel-prices", { accessToken });
         if (!cancelled) setFuelPrices(data);
       } catch {
-        // Non-critical — see comment above.
+        if (!cancelled) setFuelPrices({ prices: {} });
       }
     }
 
@@ -320,12 +323,14 @@ function TripPlannerPage() {
     };
   }, [selectedCarId]);
 
-  // An invalid tank size or fuel price must never be hidden inside the closed section.
-  useEffect(() => {
-    if (getTankCapacityError(tankSizeInput) || getFuelPriceError(fuelPriceInput)) {
-      setAdvancedOpen(true);
-    }
-  }, [tankSizeInput, fuelPriceInput]);
+  // The current pump price for the selected car's fuel grade, from the same fuel-prices
+  // reply that prefills the Fuel Price box. Shown inside Advanced options, next to the
+  // Fuel Price field it explains, as a real price that follows the USD | LBP switch.
+  const pumpBucket = selectedCar ? priceBucketForFuelType(selectedCar.fuel_type, selectedCar.preferred_fuel_grade) : null;
+  const pumpPriceLbp = pumpBucket ? Number(fuelPrices?.prices?.[pumpBucket]?.lbp_per_liter) : 0;
+
+  const priceInfo = fuelPrices?.details?.[pumpBucket];
+  const fuelPriceInput = priceOverride ?? (pumpPriceLbp > 0 ? String(pumpPriceLbp) : "");
 
   /** CAR-49: switching cars fully replaces the Tank Size text with the new
    * car's capacity (or empties it) in the same update — never appends to
@@ -335,8 +340,15 @@ function TripPlannerPage() {
    * @param {string} carId
    * @returns {void} */
   function handleCarChange(carId) {
+    carGeneration.current++;
+    setPriceOverride(null);
+    setResult(null);
+    setSubmittedRoute(null);
+    setSubmitError("");
     setSelectedCarId(carId);
-    setTankSizeInput(tankInputFor(cars.find((car) => car.id === carId)));
+    const tank = tankInputFor(cars.find((car) => car.id === carId));
+    setTankSizeInput(tank);
+    if (getTankCapacityError(tank)) setAdvancedOpen(true);
     setActiveCarId(carId, cars.find((car) => car.id === carId)?.make);
     setConfirmDeleteId(null);
     setDeleteError("");
@@ -396,16 +408,6 @@ function TripPlannerPage() {
     planButtonRef.current?.focus();
   }
 
-  // Prefills the fuel price for the selected car's fuel grade, but never
-  // overwrites a value the user already typed themselves.
-  useEffect(() => {
-    if (fuelPriceEditedRef.current || !fuelPrices || !selectedCar) return;
-
-    const bucket = priceBucketForFuelType(selectedCar.fuel_type);
-    const price = bucket ? fuelPrices.prices?.[bucket]?.lbp_per_liter : null;
-    if (price != null) setFuelPriceInput(String(price));
-  }, [fuelPrices, selectedCar]);
-
   /**
    * Validates the form, asks the backend for the estimate (which also saves the trip), and shows the result.
    * PLAN-06: the saved trip is added to the top of Recent trips from this same response (its time is the browser's
@@ -417,6 +419,7 @@ function TripPlannerPage() {
     event.preventDefault();
     if (submittingRef.current) return;
     submittingRef.current = true;
+    const generation = carGeneration.current;
     try {
       setSubmitError("");
       setResult(null);
@@ -447,7 +450,7 @@ function TripPlannerPage() {
 
       const parsedFuelPrice = Number(fuelPriceInput);
       const fuelPriceOverride =
-        Number.isFinite(parsedFuelPrice) && parsedFuelPrice > 0
+        priceOverride !== null && Number.isFinite(parsedFuelPrice) && parsedFuelPrice > 0
           ? parsedFuelPrice
           : undefined;
 
@@ -465,6 +468,7 @@ function TripPlannerPage() {
           fuel_price_per_liter_lbp: fuelPriceOverride,
         },
       });
+      if (generation !== carGeneration.current) return;
       setResult(data);
       setSubmittedRoute({ ...route, polyline: data.route_polyline ?? null });
       if (data.id) {
@@ -482,6 +486,7 @@ function TripPlannerPage() {
         );
       }
     } catch (error) {
+      if (generation !== carGeneration.current) return;
       setSubmitError(describeApiFetchError(error));
       scrollToAlert();
     } finally {
@@ -511,12 +516,6 @@ function TripPlannerPage() {
       </PageShell>
     );
   }
-
-  // The current pump price for the selected car's fuel grade, from the same fuel-prices
-  // reply that prefills the Fuel Price box. Shown inside Advanced options, next to the
-  // Fuel Price field it explains, as a real price that follows the USD | LBP switch.
-  const pumpBucket = selectedCar ? priceBucketForFuelType(selectedCar.fuel_type) : null;
-  const pumpPriceLbp = pumpBucket ? Number(fuelPrices?.prices?.[pumpBucket]?.lbp_per_liter) : 0;
 
   const tankSizeLiters = Number(tankSizeInput);
   // CAR-49: blank = not set; anything outside 5-200 L is flagged, and no
@@ -601,9 +600,13 @@ function TripPlannerPage() {
             )}
           </div>
 
+          {priceInfo?.stale && <PriceStatus info={priceInfo} />}
+          {fuelPrices && pumpBucket && !pumpPriceLbp && (
+            <p className="form-field__hint">No saved price for this grade. Enter a price in Advanced options.</p>
+          )}
           <details
             className="advanced-options"
-            open={advancedOpen}
+            open={advancedOpen || (priceOverride === null && Boolean(getFuelPriceError(fuelPriceInput)))}
             onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
           >
             <summary className="advanced-options__toggle">
@@ -613,11 +616,12 @@ function TripPlannerPage() {
 
             {pumpPriceLbp > 0 && (
               <p className="trip-pump-price">
-                Current pump price ({FUEL_GRADE_LABELS[pumpBucket]}):{" "}
+                {priceInfo?.stale ? "Saved pump price" : "Current pump price"} ({FUEL_GRADE_LABELS[pumpBucket]}):{" "}
                 <Price amount={pumpPriceLbp} currency="LBP" suffix="/L" />
               </p>
             )}
 
+            {!priceInfo?.stale && <PriceStatus info={priceInfo} />}
             <div className="form-grid advanced-options__fields">
               <div className="form-field">
                 <label htmlFor="fuelPricePerLiter">
@@ -628,8 +632,8 @@ function TripPlannerPage() {
                   placeholder="e.g. 140,500 (current price used if blank)"
                   value={fuelPriceInput}
                   onChange={(raw) => {
-                    fuelPriceEditedRef.current = true;
-                    setFuelPriceInput(raw);
+                    setPriceOverride(raw);
+                    if (getFuelPriceError(raw)) setAdvancedOpen(true);
                   }}
                   aria-invalid={getFuelPriceError(fuelPriceInput) ? "true" : undefined}
                 />
@@ -651,7 +655,10 @@ function TripPlannerPage() {
                   placeholder="e.g. 60 (not set for this car)"
                   value={tankSizeInput}
                   aria-invalid={tankSizeError ? "true" : undefined}
-                  onChange={setTankSizeInput}
+                  onChange={(raw) => {
+                    setTankSizeInput(raw);
+                    if (getTankCapacityError(raw)) setAdvancedOpen(true);
+                  }}
                 />
                 {tankSizeError && (
                   <p role="alert" className="auth-form__error">
@@ -682,6 +689,7 @@ function TripPlannerPage() {
 
       {result && (
         <div className="trip-result-card">
+          <PriceStatus info={result.price_info} />
           {submittedRoute && (
             <RouteMapImage
               origin={submittedRoute.origin}

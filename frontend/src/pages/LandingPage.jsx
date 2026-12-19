@@ -14,7 +14,7 @@
 import { Suspense, lazy, useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 import BlueprintHero from "../components/BlueprintHero.jsx";
-import { useAuthStatus } from "../auth/AuthContext.jsx";
+import { useAuthStatus } from "../auth/useAuth.js";
 import { ArrowRight } from "../components/icons.jsx";
 
 // Everything below the hero is its own chunk (see LandingSections.jsx).
