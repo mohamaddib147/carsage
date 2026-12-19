@@ -88,6 +88,20 @@ export function pricePerLiter(entry) {
   return cost / liters;
 }
 
+/**
+ * An already-logged fill-up that looks like this one typed twice: same date, liters, cost and currency.
+ * @param {{ date: string, liters: string, cost: string, currency: "USD" | "LBP" }} values - the form's values.
+ * @param {object[] | null} entries - the SAME car's other fill-ups (leave out the one being edited).
+ * @returns {object | undefined} the matching fill-up, if any.
+ */
+export function findDuplicateFillUp({ date, liters, cost, currency }, entries) {
+  return entries?.find((entry) =>
+    entry.filled_at === date &&
+    Number(entry.liters) === Number(liters) &&
+    Number(entry.cost_amount) === Number(cost) &&
+    entry.cost_currency === currency);
+}
+
 /** Fuel prices in Lebanon are posted per 20-liter canister, so that is the unit shown next to the per-liter figure. */
 export const CANISTER_LITERS = 20;
 

@@ -5,6 +5,7 @@
 import { describe, expect, it } from "vitest";
 import {
   fillUpChartPoints,
+  findDuplicateFillUp,
   formatFillDate,
   CANISTER_LITERS,
   formatLiters,
@@ -273,5 +274,27 @@ describe("formatting", () => {
 
   it("returns something that is not a date unchanged rather than crashing", () => {
     expect(formatFillDate("not a date")).toBe("not a date");
+  });
+});
+
+describe("findDuplicateFillUp", () => {
+  const logged = [{ id: "a", filled_at: "2026-09-21", liters: "30", cost_amount: "45", cost_currency: "USD" }];
+  const values = { date: "2026-09-21", liters: "30.00", cost: "45", currency: "USD" };
+
+  it("finds a fill-up with the same date, liters, cost and currency (numbers compared, not text)", () => {
+    expect(findDuplicateFillUp(values, logged)?.id).toBe("a");
+  });
+
+  it.each([
+    ["date", { date: "2026-09-20" }],
+    ["liters", { liters: "30.5" }],
+    ["cost", { cost: "46" }],
+    ["currency", { currency: "LBP" }],
+  ])("ignores one that differs in %s", (_field, change) => {
+    expect(findDuplicateFillUp({ ...values, ...change }, logged)).toBeUndefined();
+  });
+
+  it("handles a log that has not loaded yet", () => {
+    expect(findDuplicateFillUp(values, null)).toBeUndefined();
   });
 });

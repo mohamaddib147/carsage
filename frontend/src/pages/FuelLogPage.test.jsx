@@ -1443,6 +1443,24 @@ describe("FuelLogPage — price-per-liter and tank-capacity warnings (Step 2)", 
     await waitFor(() => expect(calls.inserts).toHaveLength(1));
   });
 
+  it("asks before saving a fill-up that matches one already logged, and saves it after 'Save anyway'", async () => {
+    const user = userEvent.setup();
+    const calls = mockDatabase({ logsByCar: { "car-1": { data: [ROW_B], error: null } } });
+
+    renderPage();
+    await screen.findByRole("table");
+    fireEvent.change(screen.getByLabelText("Date *"), { target: { value: ROW_B.filled_at } });
+    await fillForm(user, { liters: "19.6", cost: "30" });
+    await user.click(screen.getByRole("button", { name: "Add Fill-Up" }));
+
+    expect(await screen.findByText(/Already logged\?/)).toBeInTheDocument();
+    expect(calls.inserts).toHaveLength(0);
+
+    await user.click(screen.getByRole("button", { name: "Save anyway" }));
+    await user.click(await screen.findByRole("button", { name: "Save without odometer" }));
+    await waitFor(() => expect(calls.inserts).toHaveLength(1));
+  });
+
   it("says nothing for a normal fill-up within the tank and close to today's price", async () => {
     const user = userEvent.setup();
     const calls = mockDatabase({
@@ -1796,7 +1814,8 @@ describe("FuelLogPage — double tap guard (PLAN-07)", () => {
     await screen.findByText("Fill-up added.");
     expect(calls.inserts).toHaveLength(2);
 
-    await fillForm(user, { liters: "20", cost: "30" });
+    // A different cost, so the duplicate check (a separate prompt) does not stop this save.
+    await fillForm(user, { liters: "20", cost: "31" });
     await user.type(screen.getByLabelText("Odometer (km)"), "84900");
     await user.click(addButton);
     await waitFor(() => expect(calls.inserts).toHaveLength(3));

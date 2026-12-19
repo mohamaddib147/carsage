@@ -63,6 +63,7 @@ import { scanPhoto } from "../lib/scanPhoto.js";
 import { GEMINI_PRIVACY_NOTICE } from "../lib/geminiPrivacyNotice.js";
 import {
   fillUpChartPoints,
+  findDuplicateFillUp,
   formatFillDate,
   formatLiters,
   getFillUpErrors,
@@ -196,6 +197,9 @@ function FuelLogPage() {
   const currency = chosenCurrency ?? primaryCurrency;
   const skipKey = [selectedCarId, editingId, date, liters, cost, currency, odometer, fullTank].join("|");
   const skipWarning = skipFor === skipKey;
+  // Same snapshot pattern as skipFor: the duplicate prompt counts only while the form still matches it.
+  const [duplicateFor, setDuplicateFor] = useState(null);
+  const duplicateWarning = duplicateFor === skipKey;
   useEffect(() => {
     // Optional call: jsdom has no scrollIntoView. Instant (no smooth scroll), so there is no motion to reduce.
     if (skipWarning) skipPromptRef.current?.scrollIntoView?.({ block: "center" });
@@ -445,11 +449,15 @@ function FuelLogPage() {
    * this again with its own `confirmed*: true` plus every earlier one -- checked in this fixed order, so confirming one
    * still re-checks (and can still stop on) the next, but never sends the user back to a warning already confirmed
    * (warnings clear when their field changes, so earlier confirmations still match). Last in that order, a fill-up with no odometer
-   * reading asks "Skip the odometer?" (`confirmedSkip`); the reading stays optional and nothing is blocked.
-   * @param {{ confirmedPrice?: boolean, confirmedTank?: boolean, confirmedOrder?: boolean, confirmedSkip?: boolean }} options
+   * reading asks "Skip the odometer?" (`confirmedSkip`); the reading stays optional and nothing is blocked. Just before
+   * it, a fill-up matching one already logged for this car (same date, liters, cost and currency) asks "Already logged?"
+   * (`confirmedDuplicate`), so a double entry is caught.
+   * @param {{ confirmedPrice?: boolean, confirmedTank?: boolean, confirmedOrder?: boolean, confirmedDuplicate?: boolean, confirmedSkip?: boolean }} options
    * @returns {Promise<void>}
    */
-  async function save({ confirmedPrice = false, confirmedTank = false, confirmedOrder = false, confirmedSkip = false } = {}) {
+  async function save({
+    confirmedPrice = false, confirmedTank = false, confirmedOrder = false, confirmedDuplicate = false, confirmedSkip = false,
+  } = {}) {
     if (savingRef.current) return;
     savingRef.current = true;
     try {
@@ -506,6 +514,13 @@ function FuelLogPage() {
         }
       }
       setOrderWarning("");
+
+      if (!confirmedDuplicate && findDuplicateFillUp({ date, liters, cost, currency }, others)) {
+        setDuplicateFor(skipKey);
+        scrollToAlert(formRef.current);
+        return;
+      }
+      setDuplicateFor(null);
 
       if (odometer === "" && !confirmedSkip) {
         setSkipFor(skipKey);
@@ -879,7 +894,9 @@ function FuelLogPage() {
                   type="button"
                   className="fuel-log-order-warning__btn"
                   disabled={saving}
-                  onClick={() => save({ confirmedPrice: true, confirmedTank: true, confirmedSkip: true })}
+                  onClick={() => save({
+                    confirmedPrice: true, confirmedTank: true, confirmedOrder: true, confirmedDuplicate: true, confirmedSkip: true,
+                  })}
                 >
                   Save without odometer
                 </button>
@@ -932,6 +949,19 @@ function FuelLogPage() {
             <p className="camera-privacy-note">{GEMINI_PRIVACY_NOTICE}</p>
           </div>
 
+          {duplicateWarning && (
+            <div role="alert" className="fuel-log-order-warning">
+              <p>Already logged? This car has a fill-up on {formatFillDate(date)} with the same liters and cost.</p>
+              <button
+                type="button"
+                className="fuel-log-order-warning__btn"
+                disabled={saving}
+                onClick={() => save({ confirmedPrice: true, confirmedTank: true, confirmedOrder: true, confirmedDuplicate: true })}
+              >
+                Save anyway
+              </button>
+            </div>
+          )}
           {saveError && (
             <p role="alert" className="auth-form__error">{saveError}</p>
           )}
