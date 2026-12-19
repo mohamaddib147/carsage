@@ -7,7 +7,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import SiteNav from "../components/SiteNav.jsx";
 import FuelLogPage from "../pages/FuelLogPage.jsx";
 import TripPlannerPage from "../pages/TripPlannerPage.jsx";
@@ -75,7 +75,10 @@ async function planATrip(user) {
   await screen.findByText("Full Tank Cost");
 }
 
+afterEach(() => vi.useRealTimers());
 beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-09-29T12:00:00"));
   vi.clearAllMocks();
   window.localStorage.clear();
   supabase.auth.getSession.mockResolvedValue({ data: { session: SESSION } });
@@ -128,7 +131,7 @@ describe("the currency toggle across screens", () => {
       "2,745,918 LBP/20 L ($30.61/20 L)",
       "-", // CAR-61 Odometer: this fill-up has no reading
       "-", // CAR-61 km/L
-      "Delete", // PLAN-05 row action
+      "Edit Delete", // row actions
     ]);
 
     // switching back to USD on the Fuel Log flips it too
@@ -171,7 +174,7 @@ describe("the currency toggle across screens", () => {
     await screen.findByRole("table");
     expect(screen.getByRole("button", { name: "LBP" })).toHaveAttribute("aria-pressed", "true");
     expect(primaries()).toEqual(["LBP"]);
-    expect(prices()).toEqual(["2,691,000 LBP ($30.00)", "137,296 LBP/L ($1.53/L)", "2,745,918 LBP/20 L ($30.61/20 L)"]);
+    expect(prices()).toEqual(["2,691,000 LBP ($30.00)", "137,296 LBP/L ($1.53/L)", "2,691,000 LBP ($30.00)", "137,296 LBP/L ($1.53/L)", "2,745,918 LBP/20 L ($30.61/20 L)"]);
     secondVisit.unmount();
 
     openApp("/trip-planner"); // a different screen after the reload

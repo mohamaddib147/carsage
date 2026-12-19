@@ -36,7 +36,8 @@ from app.auth import get_current_user_id
 from app.services.fuel_prices import (
     LBP_PER_USD,
     FuelPriceError,
-    get_current_fuel_prices,
+    read_price_snapshot,
+    read_price_history,
     lbp_to_usd,
 )
 from app.services.google_maps import GoogleMapsError, get_route_summary
@@ -71,31 +72,54 @@ router = APIRouter(
 )
 
 
+class PriceInfo(BaseModel):
+    source: str
+    updated_at: str
+    stale: bool
+
+
 class FuelPrice(BaseModel):
     lbp_per_liter: float
     usd_per_liter: float
 
 
+class PriceObservation(BaseModel):
+    date: str
+    lbp_per_liter: float
+    source: str
+
+
 class FuelPricesResponse(BaseModel):
+    history: dict[str, list[PriceObservation]] | None = None
     prices: dict[str, FuelPrice]
+    details: dict[str, PriceInfo]
     lbp_per_usd: float
 
 
 @router.get("/fuel-prices", response_model=FuelPricesResponse)
-def get_fuel_prices():
+def get_fuel_prices(history: bool = False):
     """
     Returns the current default fuel price per liter, in both LBP and
     USD (fixed conversion rate — see fuel_prices.LBP_PER_USD), for each
     fuel type (95_octane, 98_octane, diesel). Used to prefill the Trip
-    Planner's user-overridable fuel price field. Cached weekly — see
+    Planner's user-overridable fuel price field. Checked Tuesday and Friday — see
     app/services/fuel_prices.py.
     """
     try:
-        prices_lbp = get_current_fuel_prices()
+        prices_lbp, details = read_price_snapshot()
     except FuelPriceError as error:
         raise HTTPException(status_code=503, detail=str(error)) from error
 
+    observations = None
+    if history:
+        try:
+            observations = read_price_history()
+        except Exception:
+            logger.warning("Could not load price history. Returning current prices only.")
+
     return {
+        "history": observations,
+        "details": details,
         "prices": {
             fuel_type: {
                 "lbp_per_liter": price,
@@ -138,21 +162,23 @@ def _traffic_adjusted_efficiency(
     return fuel_efficiency / (1 + penalty)
 
 
-def _price_bucket_for_car_fuel_type(car_fuel_type: str) -> str | None:
+def _price_bucket_for_car_fuel_type(
+    car_fuel_type: str, preferred_grade: str | None = None
+) -> str | None:
     """
     Maps a car's general fuel_type (from the Car Onboarding dropdown —
     Gasoline, Diesel, Hybrid, Electric, Other) onto one of the 3 grades
     fuel_prices.py actually tracks. Diesel maps directly; Electric has no
     liquid-fuel cost at all (returns None); everything else (Gasoline,
-    Hybrid, Other) defaults to 95-octane, the common regular grade —
-    there's no more specific octane-preference field to go on.
+    Hybrid, Other) uses the owner's preferred grade (cars.preferred_fuel_grade,
+    95 or 98), defaulting to 95-octane, the common regular grade.
     """
     normalized = car_fuel_type.strip().lower()
     if normalized == "diesel":
         return "diesel"
     if normalized == "electric":
         return None
-    return "95_octane"
+    return "98_octane" if preferred_grade == "98_octane" else "95_octane"
 
 
 class EstimateTripRequest(BaseModel):
@@ -172,6 +198,7 @@ class EstimateTripResponse(BaseModel):
     duration_min: int
     duration_in_traffic_min: int
     fuel_price_used_lbp: float
+    price_info: PriceInfo | None = None
     # Light-traffic estimate: distance / the km/L used (the car's rated
     # fuel_efficiency, or its real Fuel Log average since CAR-61; see
     # efficiency_source) — this is what `trips.estimated_cost` persists.
@@ -211,7 +238,7 @@ def _real_efficiency_for_car(user_id: str, car_id: str) -> dict | None:
     try:
         result = (
             supabase.table("fuel_logs")
-            .select("filled_at, created_at, liters, odometer_km")
+            .select("filled_at, created_at, liters, full_tank, odometer_km")
             .eq("user_id", user_id)
             .eq("car_id", car_id)
             .execute()
@@ -269,7 +296,7 @@ def post_estimate(
 
     car_result = (
         supabase.table("cars")
-        .select("fuel_efficiency, fuel_type")
+        .select("fuel_efficiency, fuel_type, preferred_fuel_grade")
         .eq("id", str(payload.car_id))
         .eq("user_id", user_id)
         .maybe_single()
@@ -308,11 +335,12 @@ def post_estimate(
         fuel_efficiency = float(fuel_efficiency)
         efficiency_source = "rated"
 
+    price_info = None
     if payload.fuel_price_per_liter_lbp is not None:
         fuel_price = payload.fuel_price_per_liter_lbp
     else:
         price_bucket = _price_bucket_for_car_fuel_type(
-            car_data.get("fuel_type") or ""
+            car_data.get("fuel_type") or "", car_data.get("preferred_fuel_grade")
         )
         if price_bucket is None:
             raise HTTPException(
@@ -324,7 +352,11 @@ def post_estimate(
                 ),
             )
         try:
-            fuel_price = get_current_fuel_prices()[price_bucket]
+            prices, details = read_price_snapshot()
+            if price_bucket not in prices:
+                raise FuelPriceError("This fuel grade is unavailable. Enter its price in Advanced options.")
+            fuel_price = prices[price_bucket]
+            price_info = details.get(price_bucket)
         except FuelPriceError as error:
             raise HTTPException(status_code=503, detail=str(error)) from error
 
@@ -377,6 +409,7 @@ def post_estimate(
         "duration_min": route["duration_min"],
         "duration_in_traffic_min": route["duration_in_traffic_min"],
         "fuel_price_used_lbp": fuel_price,
+        "price_info": price_info,
         "estimated_cost_lbp": estimated_cost_lbp,
         "estimated_cost_usd": lbp_to_usd(estimated_cost_lbp),
         "estimated_cost_current_traffic_lbp": estimated_cost_current_traffic_lbp,

@@ -12,6 +12,11 @@
 // The three fuel tiles come from the one fuel read, so a single error line with one Try again covers them; next
 // service, the month tile, maintenance and DIY each report their own failure, and the rest of the page keeps working.
 //
+// Fuel accuracy: two more hero tiles, "Cost per km" and "Full tank today", at this week's published price for the
+// active car's grade (one GET /trip-planner/fuel-prices; lib/carSnapshot.js's fuelCostTiles). Cost per km uses
+// Trip Planner's km/L (real average once reliable, else rated) and never an outdated price; a failed price request
+// only empties these two tiles. Six tiles: two columns on a phone, three from 720 px.
+//
 // Numbers are plain text (a fade at most, CAR-75); money goes through <Price>. Each tile and card has a skeleton, empty
 // and error state, and the blocks reserve their height so nothing moves when the data lands (CLS measured on Slow 4G).
 // Switcher chips carry a small dot in the make's brand accent colour, so cars of different makes are told apart at a
@@ -25,14 +30,15 @@
 // The optional car photo is intentionally NOT shown here — it stays behind the photo-code boundary; the hero uses the
 // brand badge, as the mobile reference does.
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import PageShell from "../components/PageShell.jsx";
 import Price from "../components/Price.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
-import { useAuth } from "../auth/AuthContext.jsx";
-import { useActiveCar } from "../theme/ActiveCarContext.jsx";
-import { carSnapshot } from "../lib/carSnapshot.js";
+import { useAuth } from "../auth/useAuth.js";
+import { useActiveCar } from "../theme/useActiveCar.js";
+import { carSnapshot, ECONOMY_SOURCE, economyOf, fuelCostTiles } from "../lib/carSnapshot.js";
+import { apiFetch } from "../lib/apiClient.js";
 import { heroSpecParts } from "../lib/carFormat.js";
 import { formatMonth, monthlySummary, monthOf } from "../lib/costs.js";
 import { diyFixCounts, diyFixRate, latestFixedMessage, timeAgo } from "../lib/diySuccess.js";
@@ -49,7 +55,7 @@ import { supabase } from "../lib/supabaseClient.js";
 import BrandBadge from "../theme/BrandBadge.jsx";
 import { getBrandTheme } from "../theme/carBrandThemes.js";
 import { ArrowRight } from "../components/icons.jsx";
-import { CalendarDays, Car, CircleCheck, Fuel, Gauge, MessageCircle, ReceiptText, Route, Wrench } from "../components/iconsMore.jsx";
+import { CalendarDays, Car, CircleCheck, Cylinder, Fuel, Gauge, MessageCircle, ReceiptText, Route, Wrench } from "../components/iconsMore.jsx";
 
 // CAR-62: the Maintenance card reads every item (with its history); the per-car latest reading comes from the one
 // fuel_logs read (CAR-78). lib/maintenance.js has the thresholds.
@@ -58,7 +64,7 @@ const DASHBOARD_ITEM_COLUMNS =
   "maintenance_records(id, done_on, odometer_km, created_at)";
 const MAX_DUE_SHOWN = 5;
 // CAR-78: the one fuel_logs read serves the tiles, the month's fuel cost and the maintenance readings.
-const DASHBOARD_FUEL_COLUMNS = "id, car_id, filled_at, created_at, liters, odometer_km, cost_amount, cost_currency";
+const DASHBOARD_FUEL_COLUMNS = "id, car_id, filled_at, created_at, liters, full_tank, odometer_km, cost_amount, cost_currency";
 
 // The quick actions under the hero (CAR-79). Each links to an existing screen; targets are 44 px tall (see CSS).
 const QUICK_ACTIONS = [
@@ -113,10 +119,12 @@ function HeroTile({ Icon, label, state, value, caption, emptyText, emptyTo, empt
 }
 
 /**
- * The four tiles plus the shared fuel error. The three fuel tiles (odometer, economy, last fill-up) come from the one
- * fuel read, so a single error with one Try again replaces them; next service has its own error.
+ * The six tiles plus the shared fuel error. The three fuel tiles (odometer, economy, last fill-up) come from the one
+ * fuel read, so a single error with one Try again replaces them; next service has its own error. The two price tiles
+ * (cost per km, full tank today) come from this week's fuel price (`costs`, lib/carSnapshot.js's fuelCostTiles) and
+ * say plainly when there is no price, no tank size or no km/L; cost per km also waits for the fill-ups (its km/L).
  */
-function HeroTiles({ fuelState, odometer, economy, lastFillUp, serviceState, nextService, onRetryFuel, fuelRetrying }) {
+function HeroTiles({ fuelState, odometer, economy, lastFillUp, serviceState, nextService, onRetryFuel, fuelRetrying, costs, carId }) {
   const fuelLoading = fuelState === "loading";
   const fuelOk = fuelState === "ok";
   return (
@@ -146,8 +154,8 @@ function HeroTiles({ fuelState, odometer, economy, lastFillUp, serviceState, nex
             label="Fuel economy"
             state={fuelLoading ? "loading" : fuelOk && economy ? "ok" : "empty"}
             value={economy && `${formatKmPerLiter(economy.kmPerLiter)} km/L`}
-            caption={economy && `${economy.intervalCount} ${economy.intervalCount === 1 ? "fill-up" : "fill-ups"}`}
-            emptyText="Log two fill-ups with odometer readings to see this."
+            caption={economy && `${economy.intervalCount} ${economy.intervalCount === 1 ? "interval" : "intervals"}`}
+            emptyText="Log two full tanks with odometer readings to see this."
             emptyTo="/fuel-log"
             emptyLinkText="Fuel Log"
           />
@@ -191,6 +199,36 @@ function HeroTiles({ fuelState, odometer, economy, lastFillUp, serviceState, nex
           emptyButton
         />
       )}
+      <HeroTile
+        Icon={Route}
+        label="Cost per km"
+        state={costs.loading || fuelLoading ? "loading" : costs.perKm ? "ok" : "empty"}
+        value={costs.perKm && <Price amount={costs.perKm.lbp} currency="LBP" suffix="/km" />}
+        caption={costs.perKm && `${costs.gradeLabel} · ${costs.perKm.source === ECONOMY_SOURCE.REAL ? "real average" : "rated km/L"}`}
+        emptyText={
+          !costs.grade ? "No fuel price for an electric car."
+            : !costs.lbpPerLiter ? "Fuel price unavailable right now."
+            : costs.stale ? "Waiting for this week's fuel price."
+            : "Add a rated km/L or log full tanks in the"
+        }
+        emptyTo={costs.grade && costs.lbpPerLiter && !costs.stale ? "/fuel-log" : undefined}
+        emptyLinkText="Fuel Log"
+      />
+      <HeroTile
+        Icon={Cylinder}
+        label="Full tank today"
+        state={costs.loading ? "loading" : costs.fullTank ? "ok" : "empty"}
+        value={costs.fullTank && <Price amount={costs.fullTank.lbp} currency="LBP" />}
+        caption={costs.fullTank &&
+          `${formatLiters(costs.fullTank.liters)} L · ${costs.gradeLabel}${costs.stale ? " · outdated price" : ""}`}
+        emptyText={
+          !costs.grade ? "No fuel price for an electric car."
+            : !costs.lbpPerLiter ? "Fuel price unavailable right now."
+            : "Add the tank size in"
+        }
+        emptyTo={costs.grade && costs.lbpPerLiter ? `/cars/${carId}` : undefined}
+        emptyLinkText="Car Profile"
+      />
     </div>
   );
 }
@@ -282,8 +320,12 @@ function CarSwitcher({ cars, activeCarId, onSelect }) {
  * @returns {JSX.Element}
  */
 function DashboardPage() {
-  const { user } = useAuth();
+  const { user, session } = useAuth();
   const { activeCarId, setActiveCarId, selectInitialCar } = useActiveCar();
+  // Read when the request starts, so a token refresh doesn't fetch the prices again.
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const [fuelPrices, setFuelPrices] = useState(undefined); // undefined loading, null failed, else the reply
 
   const [cars, setCars] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -363,6 +405,22 @@ function DashboardPage() {
       cancelled = true;
     };
   }, [user, fuelAttempt]);
+
+  // This week's fuel prices for the Cost per km and Full tank today tiles. Optional: a failure only empties those two.
+  useEffect(() => {
+    if (!user) return undefined;
+    let cancelled = false;
+    apiFetch("/trip-planner/fuel-prices", { accessToken: sessionRef.current?.access_token })
+      .then((reply) => {
+        if (!cancelled) setFuelPrices(reply);
+      })
+      .catch(() => {
+        if (!cancelled) setFuelPrices(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -468,6 +526,9 @@ function DashboardPage() {
       setFuelAttempt((count) => count + 1);
     },
     fuelRetrying,
+    // The km/L under Trip Planner's rule (real average once reliable, else rated), so cost per km matches its estimates.
+    costs: activeCar ? fuelCostTiles(activeCar, economyOf(activeFuel, activeCar.fuel_efficiency), fuelPrices) : { loading: true },
+    carId: activeCar?.id,
   };
 
   // CAR-64: this month's costs across all cars. Waits for the fill-ups (the total needs them).
@@ -491,7 +552,7 @@ function DashboardPage() {
         {loading ? (
           <>
             <p role="status" className="sr-only">Loading your cars...</p>
-            {/* Matches the loaded hero's shape (head, four tiles, four actions) so the layout does not move when the
+            {/* Matches the loaded hero's shape (head, six tiles, four actions) so the layout does not move when the
                 cars arrive. */}
             <div className="dashboard-hero dashboard-hero--skeleton" aria-hidden="true">
               <div className="dashboard-hero__head">
@@ -502,7 +563,7 @@ function DashboardPage() {
                 </div>
               </div>
               <div className="dashboard-tiles">
-                {[0, 1, 2, 3].map((index) => (
+                {[0, 1, 2, 3, 4, 5].map((index) => (
                   <div key={index} className="dashboard-tile">
                     <span className="skeleton-bar skeleton-bar--tile-value" />
                     <span className="skeleton-bar skeleton-bar--tile-caption" />

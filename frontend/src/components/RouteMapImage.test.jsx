@@ -7,7 +7,8 @@
 
 import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import RouteMapImage, { buildStaticMapUrl } from "./RouteMapImage.jsx";
+import RouteMapImage from "./RouteMapImage.jsx";
+import { buildStaticMapUrl } from "./staticMap.js";
 
 const POLYLINE = "_p~iF~ps|U_ulLnnqC_mqNvxq`@"; // ~ | ` @ need URL encoding
 

@@ -1,5 +1,5 @@
 // One car at a glance for the Dashboard (CAR-78): its odometer, fuel economy, last fill-up and next
-// service. Pure; built only from the existing helpers, so each figure is the one the other screens show:
+// service, plus (fuelCostTiles) its fuel cost per km and full-tank cost at this week's price. Pure; built only from the existing helpers, so each figure is the one the other screens show:
 //   * odometer     - latestOdometer(), as the Maintenance page uses;
 //   * economy      - realEfficiency() under the Trip Planner's rule (meetsTripPlannerFloor, mirroring the
 //                    backend gate): the real average once it rests on enough fill-ups and km, else the car's
@@ -10,7 +10,7 @@
 // Every figure comes from THIS car's rows only (filtered by car_id here, whatever the caller passes), and is
 // never NaN, zero or made up: a missing figure is null, and the economy says which source it is.
 
-import { sortFillUps } from "./fuelLog.js";
+import { GASOLINE_GRADES, priceBucketForFuelType, sortFillUps } from "./fuelLog.js";
 import { maintenanceStatus, sortByUrgency } from "./maintenance.js";
 import { latestOdometer, meetsTripPlannerFloor, realEfficiency } from "./odometer.js";
 
@@ -95,5 +95,37 @@ export function carSnapshot(car, { fuelLogs, maintenanceItems, today }) {
     nextService,
     fuelLogsFailed: fuelLogs === null,
     maintenanceFailed: maintenanceItems === null,
+  };
+}
+
+const GRADE_LABELS = { ...GASOLINE_GRADES, diesel: "Diesel" };
+
+/**
+ * The Dashboard's "Cost per km" and "Full tank today" for one car, at this week's published price for the car's grade
+ * (its preferred gasoline grade, or diesel; the same grade Fuel Log and Trip Planner use).
+ * @param {object} car - a `cars` row.
+ * @param {{ kmPerLiter: number | null, source: string }} economy - economyOf()'s result (real average or rated).
+ * @param {object | null | undefined} prices - the GET /trip-planner/fuel-prices reply; undefined while loading, null
+ *   when it failed.
+ * @returns {{ loading: true } | { grade: string | null, gradeLabel: string | null, lbpPerLiter: number | null,
+ *   stale: boolean, fullTank: { lbp: number, liters: number } | null, perKm: { lbp: number, source: string } | null }}
+ *   fullTank needs a price and the tank size; perKm needs a price that is not outdated and a km/L.
+ */
+export function fuelCostTiles(car, economy, prices) {
+  if (prices === undefined) return { loading: true };
+  const grade = priceBucketForFuelType(car.fuel_type, car.preferred_fuel_grade);
+  const lbpPerLiter = grade ? positive(prices?.prices?.[grade]?.lbp_per_liter) : null;
+  const stale = Boolean(grade && prices?.details?.[grade]?.stale);
+  const tank = positive(car.fuel_tank_capacity_liters);
+  return {
+    grade,
+    gradeLabel: grade ? GRADE_LABELS[grade] : null,
+    lbpPerLiter,
+    stale,
+    fullTank: lbpPerLiter && tank ? { lbp: tank * lbpPerLiter, liters: tank } : null,
+    // An outdated price would give a misleading running cost, so none is worked out from it.
+    perKm: lbpPerLiter && !stale && economy?.kmPerLiter
+      ? { lbp: lbpPerLiter / economy.kmPerLiter, source: economy.source }
+      : null,
   };
 }

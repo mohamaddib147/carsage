@@ -10,7 +10,7 @@
 
 import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { useAuth } from "../auth/AuthContext.jsx";
+import { useAuth } from "../auth/useAuth.js";
 import BlueprintHero from "../components/BlueprintHero.jsx";
 import Logo from "../components/Logo.jsx";
 import { loginDestination } from "../auth/loginDestination.js";

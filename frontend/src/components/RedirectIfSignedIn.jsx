@@ -9,7 +9,7 @@
 // the layout moving.
 
 import { Navigate, useLocation } from "react-router-dom";
-import { useAuthStatus } from "../auth/AuthContext.jsx";
+import { useAuthStatus } from "../auth/useAuth.js";
 import { loginDestination } from "../auth/loginDestination.js";
 
 /**

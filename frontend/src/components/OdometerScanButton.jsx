@@ -7,7 +7,7 @@
 // kept by nobody. The Google free-tier notice sits right under the button.
 
 import { useEffect, useRef, useState } from "react";
-import { useAuth } from "../auth/AuthContext.jsx";
+import { useAuth } from "../auth/useAuth.js";
 import { describeApiFetchError } from "../lib/limits.js";
 import { GEMINI_PRIVACY_NOTICE } from "../lib/geminiPrivacyNotice.js";
 import { getPhotoFileError } from "../lib/photoReencode.js";

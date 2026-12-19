@@ -69,12 +69,12 @@ def test_traffic_adjusted_efficiency_guards_against_a_zero_duration():
 
 
 def test_returns_current_fuel_prices_in_lbp_and_usd():
-    with patch("app.routers.trip_planner.get_current_fuel_prices") as mock_get_prices:
-        mock_get_prices.return_value = {
+    with patch("app.routers.trip_planner.read_price_snapshot") as mock_get_prices:
+        mock_get_prices.return_value = ({
             "95_octane": 89700.0,
             "98_octane": 88850.0,
             "diesel": 73300.0,
-        }
+        }, {})
 
         response = client.get("/trip-planner/fuel-prices")
 
@@ -88,7 +88,7 @@ def test_returns_current_fuel_prices_in_lbp_and_usd():
 
 
 def test_returns_a_clear_error_when_fuel_prices_are_unavailable():
-    with patch("app.routers.trip_planner.get_current_fuel_prices") as mock_get_prices:
+    with patch("app.routers.trip_planner.read_price_snapshot") as mock_get_prices:
         mock_get_prices.side_effect = FuelPriceError(
             "Could not reach the fuel price source."
         )
@@ -174,14 +174,14 @@ class TestPostEstimate:
         with patch("app.routers.trip_planner.supabase", mock_supabase), patch(
             "app.routers.trip_planner.get_route_summary"
         ) as mock_route, patch(
-            "app.routers.trip_planner.get_current_fuel_prices"
+            "app.routers.trip_planner.read_price_snapshot"
         ) as mock_prices:
             mock_route.return_value = {
                 "distance_km": 100.0,
                 "duration_min": 60,
                 "duration_in_traffic_min": 75,
             }
-            mock_prices.return_value = {"95_octane": 90000.0}
+            mock_prices.return_value = ({"95_octane": 90000.0}, {})
 
             response = client.post(
                 "/trip-planner/estimate",
@@ -220,7 +220,7 @@ class TestPostEstimate:
         with patch("app.routers.trip_planner.supabase", mock_supabase), patch(
             "app.routers.trip_planner.get_route_summary"
         ) as mock_route, patch(
-            "app.routers.trip_planner.get_current_fuel_prices"
+            "app.routers.trip_planner.read_price_snapshot"
         ) as mock_prices:
             mock_route.return_value = {
                 "distance_km": 100.0,
@@ -228,7 +228,7 @@ class TestPostEstimate:
                 "duration_in_traffic_min": 60,
                 **route_extra,
             }
-            mock_prices.return_value = {"95_octane": 90000.0}
+            mock_prices.return_value = ({"95_octane": 90000.0}, {})
 
             response = client.post(
                 "/trip-planner/estimate",
@@ -248,14 +248,14 @@ class TestPostEstimate:
         with patch("app.routers.trip_planner.supabase", mock_supabase), patch(
             "app.routers.trip_planner.get_route_summary"
         ) as mock_route, patch(
-            "app.routers.trip_planner.get_current_fuel_prices"
+            "app.routers.trip_planner.read_price_snapshot"
         ) as mock_prices:
             mock_route.return_value = {
                 "distance_km": 100.0,
                 "duration_min": 60,
                 "duration_in_traffic_min": 60,
             }
-            mock_prices.return_value = {"95_octane": 90000.0}
+            mock_prices.return_value = ({"95_octane": 90000.0}, {})
 
             response = client.post(
                 "/trip-planner/estimate",
@@ -272,7 +272,7 @@ class TestPostEstimate:
         with patch("app.routers.trip_planner.supabase", mock_supabase), patch(
             "app.routers.trip_planner.get_route_summary"
         ) as mock_route, patch(
-            "app.routers.trip_planner.get_current_fuel_prices"
+            "app.routers.trip_planner.read_price_snapshot"
         ) as mock_prices:
             mock_route.return_value = {
                 "distance_km": 100.0,
@@ -302,14 +302,14 @@ class TestPostEstimate:
         with patch("app.routers.trip_planner.supabase", mock_supabase), patch(
             "app.routers.trip_planner.get_route_summary"
         ) as mock_route, patch(
-            "app.routers.trip_planner.get_current_fuel_prices"
+            "app.routers.trip_planner.read_price_snapshot"
         ) as mock_prices:
             mock_route.return_value = {
                 "distance_km": 30.0,
                 "duration_min": 20,
                 "duration_in_traffic_min": 25,
             }
-            mock_prices.return_value = {"diesel": 73300.0}
+            mock_prices.return_value = ({"diesel": 73300.0}, {})
 
             response = client.post(
                 "/trip-planner/estimate",
@@ -318,6 +318,33 @@ class TestPostEstimate:
 
         assert response.status_code == 200
         assert response.json()["fuel_price_used_lbp"] == 73300.0
+
+    @pytest.mark.parametrize(
+        "car, expected_price",
+        [
+            ({"fuel_efficiency": 10, "fuel_type": "Gasoline", "preferred_fuel_grade": "98_octane"}, 95000.0),
+            ({"fuel_efficiency": 10, "fuel_type": "Gasoline", "preferred_fuel_grade": None}, 90000.0),
+            # A stale 98 preference never overrides a diesel car's own fuel.
+            ({"fuel_efficiency": 10, "fuel_type": "Diesel", "preferred_fuel_grade": "98_octane"}, 73300.0),
+        ],
+    )
+    def test_uses_the_owners_preferred_gasoline_grade(self, car, expected_price):
+        mock_supabase, _ = _mock_supabase_for_estimate(car)
+        with patch("app.routers.trip_planner.supabase", mock_supabase), patch(
+            "app.routers.trip_planner.get_route_summary"
+        ) as mock_route, patch(
+            "app.routers.trip_planner.read_price_snapshot"
+        ) as mock_prices:
+            mock_route.return_value = {"distance_km": 30.0, "duration_min": 20, "duration_in_traffic_min": 25}
+            mock_prices.return_value = ({"95_octane": 90000.0, "98_octane": 95000.0, "diesel": 73300.0}, {})
+
+            response = client.post(
+                "/trip-planner/estimate",
+                json={"car_id": "00000000-0000-4000-8000-000000000001", "origin": "A", "destination": "B"},
+            )
+
+        assert response.status_code == 200
+        assert response.json()["fuel_price_used_lbp"] == expected_price
 
     def test_returns_404_for_a_car_that_is_not_the_callers_own(self):
         mock_supabase, _ = _mock_supabase_for_estimate(None)
@@ -366,10 +393,10 @@ class TestPostEstimate:
         with patch("app.routers.trip_planner.supabase", mock_supabase), patch(
             "app.routers.trip_planner.get_route_summary"
         ) as mock_route, patch(
-            "app.routers.trip_planner.get_current_fuel_prices"
+            "app.routers.trip_planner.read_price_snapshot"
         ) as mock_prices:
             mock_route.side_effect = GoogleMapsError("Could not find a route.", user_fault=True)
-            mock_prices.return_value = {"95_octane": 90000.0}
+            mock_prices.return_value = ({"95_octane": 90000.0}, {})
 
             response = client.post(
                 "/trip-planner/estimate",
@@ -392,8 +419,8 @@ def _estimate_with_google_reply(google_get):
         {"fuel_efficiency": 10, "fuel_type": "Gasoline"}
     )
     with patch("app.routers.trip_planner.supabase", mock_supabase), patch(
-        "app.routers.trip_planner.get_current_fuel_prices",
-        return_value={"95_octane": 90000.0},
+        "app.routers.trip_planner.read_price_snapshot",
+        return_value=({"95_octane": 90000.0}, {}),
     ), patch("app.services.google_maps.httpx.get", side_effect=google_get):
         response = client.post(
             "/trip-planner/estimate",
@@ -497,8 +524,8 @@ class TestEstimateInputValidation:
         with patch("app.routers.trip_planner.supabase", mock_supabase), patch(
             "app.routers.trip_planner.get_route_summary", return_value=route
         ) as mock_route, patch(
-            "app.routers.trip_planner.get_current_fuel_prices",
-            return_value={"95_octane": 90000.0},
+            "app.routers.trip_planner.read_price_snapshot",
+            return_value=({"95_octane": 90000.0}, {}),
         ):
             if raw is not None:
                 response = client.post(
@@ -593,6 +620,7 @@ def _fill_ups(intervals, start_km=10000, distance=180, liters=20):
             "filled_at": f"2026-09-{day + 1:02d}",
             "created_at": f"2026-09-{day + 1:02d}T10:00:00+00:00",
             "liters": liters,
+            "full_tank": True,
             "odometer_km": start_km + day * distance,
         }
         for day in range(intervals + 1)

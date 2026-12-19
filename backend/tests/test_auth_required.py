@@ -116,8 +116,8 @@ def test_a_valid_session_gets_past_authentication_on_a_protected_route():
     user_response.user.id = "user-123"
 
     with patch("app.auth.supabase") as mock_supabase, patch(
-        "app.routers.trip_planner.get_current_fuel_prices",
-        return_value={"95_octane": 90000.0},
+        "app.routers.trip_planner.read_price_snapshot",
+        return_value=({"95_octane": 90000.0}, {}),
     ):
         mock_supabase.auth.get_user.return_value = user_response
         response = client.get(
@@ -132,7 +132,7 @@ def test_a_valid_session_gets_past_authentication_on_a_protected_route():
 def test_an_unauthenticated_call_never_reaches_the_paid_services():
     with patch("app.routers.trip_planner.get_route_summary") as maps, patch(
         "app.routers.car_specs.get_spec_suggestions"
-    ) as specs, patch("app.routers.trip_planner.get_current_fuel_prices") as prices, patch(
+    ) as specs, patch("app.routers.trip_planner.read_price_snapshot") as prices, patch(
         "app.routers.ai_advisor.classify_issue"
     ) as llm:
         client.post(

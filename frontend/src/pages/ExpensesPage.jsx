@@ -26,8 +26,8 @@ import { Droplets, Fuel, IdCard, Lock, MapPin, ReceiptText, Route, Settings2, Ta
 import { addPhoto, MAX_MAINTENANCE_PHOTOS } from "../lib/recordPhotos.js";
 import PendingPhotos from "../components/PendingPhotos.jsx";
 import RecordPhotos from "../components/RecordPhotos.jsx";
-import { useAuth } from "../auth/AuthContext.jsx";
-import { useCurrency } from "../currency/CurrencyContext.jsx";
+import { useAuth } from "../auth/useAuth.js";
+import { useCurrency } from "../currency/useCurrency.js";
 import { CURRENCIES, formatMoney } from "../lib/currency.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { describeActionError, describeSaveError, LIMITS } from "../lib/limits.js";
@@ -46,7 +46,7 @@ import {
   monthsEndingWith,
   sortExpenses,
 } from "../lib/costs.js";
-import { useActiveCar } from "../theme/ActiveCarContext.jsx";
+import { useActiveCar } from "../theme/useActiveCar.js";
 
 const EXPENSE_COLUMNS = "id, spent_on, category, amount, currency, note, created_at";
 const FUEL_COST_COLUMNS = "id, filled_at, cost_amount, cost_currency";

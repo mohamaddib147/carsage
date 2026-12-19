@@ -1,6 +1,7 @@
 # Loads configuration from environment variables (.env in local dev, the
 # host's env var settings in production). No secret ever lives in code.
 
+import math
 import os
 
 from dotenv import load_dotenv
@@ -53,3 +54,7 @@ API_NINJAS_KEY = os.environ.get("API_NINJAS_KEY", "")
 # that lookup just returns no video — it must never block or break a
 # classification response.
 YOUTUBE_API_KEY = os.environ.get("YOUTUBE_API_KEY", "")
+
+LBP_PER_USD = float(os.environ.get("LBP_PER_USD", "89700"))
+if not math.isfinite(LBP_PER_USD) or LBP_PER_USD <= 0:
+    raise ValueError("LBP_PER_USD must be a positive, finite exchange rate")

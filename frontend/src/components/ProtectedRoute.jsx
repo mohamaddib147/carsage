@@ -5,7 +5,7 @@
 // and then jumped), never the protected page and never a redirect.
 
 import { Navigate, useLocation } from "react-router-dom";
-import { useAuth } from "../auth/AuthContext.jsx";
+import { useAuth } from "../auth/useAuth.js";
 import RouteLoading from "./RouteLoading.jsx";
 
 /**

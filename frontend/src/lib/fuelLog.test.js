@@ -5,10 +5,15 @@
 import { describe, expect, it } from "vitest";
 import {
   fillUpChartPoints,
+  findDuplicateFillUp,
+  priceBucketForFuelType,
+  publishedPriceOn,
+  suggestFillUp,
   formatFillDate,
   CANISTER_LITERS,
   formatLiters,
   getFillUpErrors,
+  monthlyFuelEstimate,
   pricePer20Liters,
   pricePerLiter,
   sortFillUps,
@@ -273,5 +278,119 @@ describe("formatting", () => {
 
   it("returns something that is not a date unchanged rather than crashing", () => {
     expect(formatFillDate("not a date")).toBe("not a date");
+  });
+});
+
+describe("findDuplicateFillUp", () => {
+  const logged = [{ id: "a", filled_at: "2026-09-21", liters: "30", cost_amount: "45", cost_currency: "USD" }];
+  const values = { date: "2026-09-21", liters: "30.00", cost: "45", currency: "USD" };
+
+  it("finds a fill-up with the same date, liters, cost and currency (numbers compared, not text)", () => {
+    expect(findDuplicateFillUp(values, logged)?.id).toBe("a");
+  });
+
+  it.each([
+    ["date", { date: "2026-09-20" }],
+    ["liters", { liters: "30.5" }],
+    ["cost", { cost: "46" }],
+    ["currency", { currency: "LBP" }],
+  ])("ignores one that differs in %s", (_field, change) => {
+    expect(findDuplicateFillUp({ ...values, ...change }, logged)).toBeUndefined();
+  });
+
+  it("handles a log that has not loaded yet", () => {
+    expect(findDuplicateFillUp(values, null)).toBeUndefined();
+  });
+});
+
+describe("priceBucketForFuelType", () => {
+  it.each([
+    ["Gasoline", null, "95_octane"],
+    ["Gasoline", "98_octane", "98_octane"],
+    ["Hybrid", "98_octane", "98_octane"],
+    ["Diesel", "98_octane", "diesel"],
+    ["Electric", "98_octane", null],
+    ["", undefined, "95_octane"],
+  ])("%s with preference %s uses %s", (fuelType, preferred, expected) => {
+    expect(priceBucketForFuelType(fuelType, preferred)).toBe(expected);
+  });
+});
+
+describe("publishedPriceOn", () => {
+  // 2026-09-15 is a Tuesday and 2026-09-18 a Friday: the two weekly update days.
+  const history = [
+    { date: "2026-09-15", lbp_per_liter: 150_000 },
+    { date: "2026-09-18", lbp_per_liter: 145_000 },
+  ];
+
+  it("uses the latest quote on or before the date", () => {
+    expect(publishedPriceOn(history, "2026-09-17")?.lbp_per_liter).toBe(150_000);
+    expect(publishedPriceOn(history, "2026-09-18")?.lbp_per_liter).toBe(145_000);
+  });
+
+  it("never carries a quote past the next scheduled update (a missed Tuesday)", () => {
+    expect(publishedPriceOn(history, "2026-09-22")).toBeNull();
+  });
+
+  it("returns null before the first quote and for no history", () => {
+    expect(publishedPriceOn(history, "2026-09-01")).toBeNull();
+    expect(publishedPriceOn([], "2026-09-18")).toBeNull();
+  });
+});
+
+describe("suggestFillUp", () => {
+  it("works out the cost from liters, in the form's currency (whole pounds, cents for dollars)", () => {
+    expect(suggestFillUp({ liters: "20", cost: "", currency: "LBP" }, 150_000)).toEqual({ field: "cost", value: "3000000" });
+    expect(suggestFillUp({ liters: "20", cost: "", currency: "USD" }, LBP_PER_USD)).toEqual({ field: "cost", value: "20.00" });
+  });
+
+  it("works out liters from the cost, to 2 decimals", () => {
+    expect(suggestFillUp({ liters: "", cost: "1000000", currency: "LBP" }, 150_000)).toEqual({ field: "liters", value: "6.67" });
+  });
+
+  it.each([
+    ["both are typed", { liters: "20", cost: "30" }, 150_000],
+    ["neither is typed", { liters: "", cost: "" }, 150_000],
+    ["the typed value is not positive", { liters: "0", cost: "" }, 150_000],
+    ["there is no price", { liters: "20", cost: "" }, null],
+  ])("suggests nothing when %s", (_case, values, price) => {
+    expect(suggestFillUp({ currency: "USD", ...values }, price)).toBeNull();
+  });
+});
+
+describe("monthlyFuelEstimate", () => {
+  const fill = (filled_at, cost_amount, cost_currency = "USD") => ({ filled_at, liters: "30", cost_amount, cost_currency });
+
+  it("counts the fuel bought after the oldest fill-up over the days to the newest, scaled to 30 days", () => {
+    const entries = [fill("2026-09-01", "30"), fill("2026-09-15", "30"), fill("2026-09-30", "30")];
+    // $60 bought over the 29 days from 1 Sep to 30 Sep.
+    const estimate = monthlyFuelEstimate(entries, "2026-10-01", "USD");
+    expect(estimate.amount).toBeCloseTo((60 / 29) * 30);
+    expect(estimate).toMatchObject({ fillUps: 3, days: 29 });
+  });
+
+  it("does not jump when a fill-up is saved: a steady $30 every 14 days stays the same", () => {
+    const steady = [fill("2026-08-04", "30"), fill("2026-08-18", "30"), fill("2026-09-01", "30"), fill("2026-09-15", "30")];
+    const before = monthlyFuelEstimate(steady, "2026-09-28", "USD").amount;
+    const after = monthlyFuelEstimate([...steady, fill("2026-09-29", "30")], "2026-09-29", "USD").amount;
+    expect(before).toBeCloseTo((30 / 14) * 30);
+    expect(after).toBeCloseTo(before);
+  });
+
+  it("converts each fill-up into the result's currency", () => {
+    const entries = [fill("2026-09-01", "30"), fill("2026-09-15", String(30 * LBP_PER_USD), "LBP"), fill("2026-09-30", "30")];
+    expect(monthlyFuelEstimate(entries, "2026-10-01", "USD").amount).toBeCloseTo((60 / 29) * 30);
+  });
+
+  it("leaves out fill-ups older than 90 days and ones dated after today", () => {
+    const entries = [fill("2026-01-01", "999"), fill("2026-09-01", "30"), fill("2026-09-15", "30"), fill("2026-09-30", "30"), fill("2026-12-01", "999")];
+    expect(monthlyFuelEstimate(entries, "2026-10-01", "USD").amount).toBeCloseTo((60 / 29) * 30);
+  });
+
+  it.each([
+    ["fewer than 3 fill-ups", [fill("2026-09-01", "30"), fill("2026-09-30", "30")]],
+    ["fill-ups spanning less than 28 days", [fill("2026-09-05", "30"), fill("2026-09-20", "30"), fill("2026-09-30", "30")]],
+  ])("estimates nothing with %s", (_case, entries) => {
+    expect(monthlyFuelEstimate(entries, "2026-10-01", "USD")).toBeNull();
   });
 });

@@ -2,7 +2,7 @@
 // result as the backend's real_efficiency(), for every shared fixture. The fixtures
 // live in backend/tests/fixtures/efficiency_cases.json and are also read by
 // backend/tests/test_real_efficiency.py. If both suites pass, the two implementations
-// of the no-full-tank km/L method agree on every case.
+// of the full-to-full km/L method agree on every case.
 //
 // It also checks the partial-fill property directly: wild per-step figures, stable
 // average, first fill-up's liters excluded.
@@ -31,17 +31,19 @@ describe("realEfficiency matches the backend on the shared fixtures", () => {
   });
 });
 
-describe("no full-tank assumption", () => {
+describe("full-to-full", () => {
   const row = (id, date, odometer_km, liters) => ({
     id,
     filled_at: date,
     created_at: `${date}T09:00:00Z`,
+    full_tank: true,
     odometer_km,
     liters: String(liters),
   });
 
   it("gives a stable average though the per-step figures are wild (partial fills)", () => {
     const rows = [row("a", "2026-03-01", 10000, 20), row("b", "2026-03-05", 10400, 10), row("c", "2026-03-06", 10500, 50), row("d", "2026-03-20", 11000, 25)];
+    rows[1].full_tank = rows[2].full_tank = false;
     const perStep = [...fillUpEfficiencies(rows).values()].map((s) => Math.round(s.kmPerLiter * 1000) / 1000).sort((x, y) => x - y);
     expect(perStep).toEqual([2, 20, 40]); // genuinely wild per step
 
@@ -51,6 +53,7 @@ describe("no full-tank assumption", () => {
 
     // Moving fuel between the same two fills (still 60 L total) leaves the average unchanged.
     const moved = [row("a", "2026-03-01", 10000, 20), row("b", "2026-03-05", 10400, 30), row("c", "2026-03-06", 10500, 30), row("d", "2026-03-20", 11000, 25)];
+    moved[1].full_tank = moved[2].full_tank = false;
     expect(realEfficiency(moved).kmPerLiter).toBeCloseTo(result.kmPerLiter, 9);
   });
 
@@ -61,10 +64,11 @@ describe("no full-tank assumption", () => {
 
   it("merges a small top-up with the next fill instead of dropping it (the bias fix)", () => {
     const rows = [row("a", "2026-08-01", 10000, 30), row("b", "2026-08-10", 10500, 8), row("c", "2026-08-20", 11000, 58)];
+    rows[1].full_tank = false;
     const result = realEfficiency(rows);
     expect(result.kmPerLiter).toBeCloseTo(1000 / 66, 9); // 15.15, not 8.6
     expect(result.distanceKm).toBeCloseTo(1000, 9);
-    expect(result.intervalCount).toBe(2);
+    expect(result.intervalCount).toBe(1);
   });
 
   it("still excises a typo inside a run that the backwards check misses", () => {

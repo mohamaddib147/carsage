@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { carSnapshot, ECONOMY_LABELS, ECONOMY_SOURCE, economyOf } from "./carSnapshot.js";
+import { carSnapshot, ECONOMY_LABELS, ECONOMY_SOURCE, economyOf, fuelCostTiles } from "./carSnapshot.js";
 import { MIN_DISTANCE_FOR_TRIP_PLANNER, MIN_INTERVALS_FOR_TRIP_PLANNER, realEfficiency } from "./odometer.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -20,7 +20,7 @@ const fill = (id, date, odometer, liters, extra = {}) => ({
   car_id: "car-1",
   filled_at: date,
   created_at: `${date}T09:00:00Z`,
-  odometer_km: odometer,
+  full_tank: true, odometer_km: odometer,
   liters: String(liters),
   cost_amount: "45",
   cost_currency: "USD",
@@ -156,4 +156,30 @@ describe("carSnapshot", () => {
       expect(economyOf([], rated)).toMatchObject({ source: ECONOMY_SOURCE.NONE, kmPerLiter: null });
     },
   );
+});
+
+describe("fuelCostTiles", () => {
+  const prices = { prices: { "95_octane": { lbp_per_liter: 90_000 } }, details: { "95_octane": { stale: false } } };
+  const rated = { source: ECONOMY_SOURCE.RATED, kmPerLiter: 12 };
+
+  it("is loading until the price reply arrives", () => {
+    expect(fuelCostTiles({ fuel_type: "Gasoline" }, rated, undefined)).toEqual({ loading: true });
+  });
+
+  it("prices a gasoline car with no preference at 95", () => {
+    const tiles = fuelCostTiles({ fuel_type: "Gasoline", fuel_tank_capacity_liters: "40" }, rated, prices);
+    expect(tiles).toMatchObject({ grade: "95_octane", gradeLabel: "Gasoline 95", fullTank: { lbp: 3_600_000, liters: 40 } });
+    expect(tiles.perKm).toEqual({ lbp: 7_500, source: ECONOMY_SOURCE.RATED });
+  });
+
+  it.each([
+    ["an electric car", { fuel_type: "Electric", fuel_tank_capacity_liters: 40 }, prices],
+    ["a failed price request", { fuel_type: "Gasoline", fuel_tank_capacity_liters: 40 }, null],
+  ])("gives no figures for %s", (_case, car, reply) => {
+    expect(fuelCostTiles(car, rated, reply)).toMatchObject({ lbpPerLiter: null, fullTank: null, perKm: null });
+  });
+
+  it("gives no cost per km without a km/L", () => {
+    expect(fuelCostTiles({ fuel_type: "Gasoline" }, { source: ECONOMY_SOURCE.NONE, kmPerLiter: null }, prices).perKm).toBeNull();
+  });
 });
