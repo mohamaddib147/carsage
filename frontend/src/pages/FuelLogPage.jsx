@@ -155,7 +155,7 @@ function RealAverageLine({ real, ratedKmPerLiter, tankLiters, lbpPerLiter, estim
       {estimate && (
         <p className="fuel-log-real-average__note">
           Estimated monthly fuel cost: <strong><Price amount={estimate.amount} currency={currency} /></strong>, from{" "}
-          {estimate.fillUps} fill-ups over the last {Math.round(estimate.days)} days.
+          {estimate.fillUps} fill-ups over {Math.round(estimate.days)} days.
         </p>
       )}
     </div>

@@ -361,25 +361,35 @@ describe("suggestFillUp", () => {
 describe("monthlyFuelEstimate", () => {
   const fill = (filled_at, cost_amount, cost_currency = "USD") => ({ filled_at, liters: "30", cost_amount, cost_currency });
 
-  it("spreads the last 90 days' fill-ups over the days since the oldest, scaled to 30 days", () => {
+  it("counts the fuel bought after the oldest fill-up over the days to the newest, scaled to 30 days", () => {
     const entries = [fill("2026-09-01", "30"), fill("2026-09-15", "30"), fill("2026-09-30", "30")];
-    // $90 over 30 days -> $90 a month.
-    expect(monthlyFuelEstimate(entries, "2026-10-01", "USD")).toEqual({ amount: 90, fillUps: 3, days: 30 });
+    // $60 bought over the 29 days from 1 Sep to 30 Sep.
+    const estimate = monthlyFuelEstimate(entries, "2026-10-01", "USD");
+    expect(estimate.amount).toBeCloseTo((60 / 29) * 30);
+    expect(estimate).toMatchObject({ fillUps: 3, days: 29 });
+  });
+
+  it("does not jump when a fill-up is saved: a steady $30 every 14 days stays the same", () => {
+    const steady = [fill("2026-08-04", "30"), fill("2026-08-18", "30"), fill("2026-09-01", "30"), fill("2026-09-15", "30")];
+    const before = monthlyFuelEstimate(steady, "2026-09-28", "USD").amount;
+    const after = monthlyFuelEstimate([...steady, fill("2026-09-29", "30")], "2026-09-29", "USD").amount;
+    expect(before).toBeCloseTo((30 / 14) * 30);
+    expect(after).toBeCloseTo(before);
   });
 
   it("converts each fill-up into the result's currency", () => {
     const entries = [fill("2026-09-01", "30"), fill("2026-09-15", String(30 * LBP_PER_USD), "LBP"), fill("2026-09-30", "30")];
-    expect(monthlyFuelEstimate(entries, "2026-10-01", "USD").amount).toBeCloseTo(90);
+    expect(monthlyFuelEstimate(entries, "2026-10-01", "USD").amount).toBeCloseTo((60 / 29) * 30);
   });
 
   it("leaves out fill-ups older than 90 days and ones dated after today", () => {
     const entries = [fill("2026-01-01", "999"), fill("2026-09-01", "30"), fill("2026-09-15", "30"), fill("2026-09-30", "30"), fill("2026-12-01", "999")];
-    expect(monthlyFuelEstimate(entries, "2026-10-01", "USD").amount).toBe(90);
+    expect(monthlyFuelEstimate(entries, "2026-10-01", "USD").amount).toBeCloseTo((60 / 29) * 30);
   });
 
   it.each([
     ["fewer than 3 fill-ups", [fill("2026-09-01", "30"), fill("2026-09-30", "30")]],
-    ["less than 28 days of history", [fill("2026-09-20", "30"), fill("2026-09-25", "30"), fill("2026-09-30", "30")]],
+    ["fill-ups spanning less than 28 days", [fill("2026-09-05", "30"), fill("2026-09-20", "30"), fill("2026-09-30", "30")]],
   ])("estimates nothing with %s", (_case, entries) => {
     expect(monthlyFuelEstimate(entries, "2026-10-01", "USD")).toBeNull();
   });

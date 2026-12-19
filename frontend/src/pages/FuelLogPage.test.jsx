@@ -1383,11 +1383,11 @@ describe("FuelLogPage — camera scans (Step 2)", () => {
 });
 
 describe("FuelLogPage — fuel insights", () => {
-  // Four full tanks a week apart: 3 intervals of 200 km on 20 L each = 10.0 km/L over 600 km (Trip Planner's floors).
+  // Five full tanks a week apart: 4 intervals of 200 km on 20 L each = 10.0 km/L over 800 km (Trip Planner's floors).
   const full = (id, filled_at, odometer_km) => ({
     id, filled_at, odometer_km, liters: "20", cost_amount: "30", cost_currency: "USD", full_tank: true, created_at: `${filled_at}T09:00:00Z`,
   });
-  const MEASURED = [full("f4", "2026-09-22", 10600), full("f3", "2026-09-15", 10400), full("f2", "2026-09-08", 10200), full("f1", "2026-09-01", 10000)];
+  const MEASURED = [full("f4", "2026-09-22", 10600), full("f3", "2026-09-15", 10400), full("f2", "2026-09-08", 10200), full("f1", "2026-09-01", 10000), full("f0", "2026-08-25", 9800)];
 
   it("compares real and rated consumption, and gives range, cost per km and a monthly estimate", async () => {
     mockDatabase({
@@ -1400,8 +1400,8 @@ describe("FuelLogPage — fuel insights", () => {
     expect(screen.getByText("Full-tank range: about 500 km.")).toBeInTheDocument();
     // 150,000 LBP/L at 10 km/L.
     expect(screen.getByText(/Fuel cost per km at this week's price/).textContent).toMatch(/15,000 LBP\/km/);
-    // $120 over the 28 days since 1 Sep, scaled to 30 days.
-    expect(screen.getByText(/Estimated monthly fuel cost/).textContent).toMatch(/\$128\.57.*from 4 fill-ups over the last 28 days/);
+    // The $120 bought after 25 Aug, over the 28 days to 22 Sep, scaled to 30 days.
+    expect(screen.getByText(/Estimated monthly fuel cost/).textContent).toMatch(/\$128\.57.*from 5 fill-ups over 28 days/);
   });
 
   it("holds the derived figures back until the real average meets Trip Planner's floors", async () => {

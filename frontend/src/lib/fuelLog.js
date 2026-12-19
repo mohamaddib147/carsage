@@ -151,21 +151,22 @@ export const MIN_DAYS_FOR_ESTIMATE = 28;
 const ESTIMATE_WINDOW_DAYS = 90;
 
 /**
- * Estimated monthly fuel cost from recent driving: what the last 90 days of fill-ups cost, spread over the days from
- * the oldest of them to today and scaled to 30 days.
+ * Estimated monthly fuel cost from recent driving, from the last 90 days of fill-ups: the fuel bought AFTER the oldest
+ * of them, over the days from the oldest to the newest, scaled to 30 days. (The oldest fill-up's fuel was used before
+ * the span starts and the newest one's after it ends, so counting one end only keeps each fill-up matched to its
+ * driving days, and saving a fill-up doesn't make the figure jump.)
  * @param {object[]} entries - ONE car's fill-ups.
- * @param {string} today - YYYY-MM-DD.
+ * @param {string} today - YYYY-MM-DD; fill-ups after it are left out.
  * @param {"USD" | "LBP"} currency - the currency of the result.
- * @returns {{ amount: number, fillUps: number, days: number } | null} null below the floors (3 fill-ups over 28 days).
+ * @returns {{ amount: number, fillUps: number, days: number } | null} null below the floors (3 fill-ups spanning 28 days).
  */
 export function monthlyFuelEstimate(entries, today, currency) {
   const from = new Date(Date.parse(today) - ESTIMATE_WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);
-  const recent = entries.filter((entry) => entry.filled_at > from && entry.filled_at <= today);
+  const recent = sortFillUps(entries.filter((entry) => entry.filled_at > from && entry.filled_at <= today)).reverse();
   if (recent.length < MIN_FILL_UPS_FOR_ESTIMATE) return null;
-  const oldest = recent.reduce((min, entry) => (entry.filled_at < min ? entry.filled_at : min), today);
-  const days = (Date.parse(today) - Date.parse(oldest)) / DAY_MS;
+  const days = (Date.parse(recent.at(-1).filled_at) - Date.parse(recent[0].filled_at)) / DAY_MS;
   if (days < MIN_DAYS_FOR_ESTIMATE) return null;
-  const spent = recent.reduce(
+  const spent = recent.slice(1).reduce(
     (sum, entry) => sum + convertAmount(Number(entry.cost_amount), entry.cost_currency, currency), 0);
   return { amount: (spent / days) * 30, fillUps: recent.length, days };
 }
