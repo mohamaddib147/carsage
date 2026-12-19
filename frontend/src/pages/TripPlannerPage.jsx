@@ -248,7 +248,7 @@ function TripPlannerPage() {
       setLoadingCar(true);
       const { data } = await supabase
         .from("cars")
-        .select("id, make, model, year, fuel_type, fuel_tank_capacity_liters")
+        .select("id, make, model, year, fuel_type, preferred_fuel_grade, fuel_tank_capacity_liters")
         .eq("user_id", user.id)
         .order("created_at", { ascending: true });
 
@@ -326,7 +326,7 @@ function TripPlannerPage() {
   // The current pump price for the selected car's fuel grade, from the same fuel-prices
   // reply that prefills the Fuel Price box. Shown inside Advanced options, next to the
   // Fuel Price field it explains, as a real price that follows the USD | LBP switch.
-  const pumpBucket = selectedCar ? priceBucketForFuelType(selectedCar.fuel_type) : null;
+  const pumpBucket = selectedCar ? priceBucketForFuelType(selectedCar.fuel_type, selectedCar.preferred_fuel_grade) : null;
   const pumpPriceLbp = pumpBucket ? Number(fuelPrices?.prices?.[pumpBucket]?.lbp_per_liter) : 0;
 
   const priceInfo = fuelPrices?.details?.[pumpBucket];

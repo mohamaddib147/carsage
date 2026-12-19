@@ -179,10 +179,15 @@ export function formatFillDate(isoDate) {
 /** Maps a car's general fuel_type onto the price bucket fuel-prices
  * tracks — mirrors app/routers/trip_planner.py's
  * _price_bucket_for_car_fuel_type so the prefilled price matches what
- * the backend would pick by default. */
-export function priceBucketForFuelType(fuelType) {
+ * the backend would pick by default. A gasoline (or hybrid/other) car uses
+ * the owner's preferred grade (cars.preferred_fuel_grade), else 95; diesel and
+ * electric ignore it. */
+export function priceBucketForFuelType(fuelType, preferredGrade = null) {
   const normalized = (fuelType || "").trim().toLowerCase();
   if (normalized === "diesel") return "diesel";
   if (normalized === "electric") return null;
-  return "95_octane";
+  return preferredGrade === "98_octane" ? "98_octane" : "95_octane";
 }
+
+/** The gasoline grades an owner can choose between (cars.preferred_fuel_grade), with their labels. */
+export const GASOLINE_GRADES = { "95_octane": "Gasoline 95", "98_octane": "Gasoline 98" };

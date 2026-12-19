@@ -272,7 +272,7 @@ function FuelLogPage() {
   const priorSpend = previousPoints.reduce((sum, point) => sum + point.cost, 0);
   const trend = entries && consumptionTrend(entries, month);
   const change = trend?.baseline ? (trend.current / trend.baseline - 1) * 100 : null;
-  const grade = priceBucketForFuelType(selectedCar?.fuel_type);
+  const grade = priceBucketForFuelType(selectedCar?.fuel_type, selectedCar?.preferred_fuel_grade);
   const priceInfo = fuelPrices?.details?.[grade];
 
   useEffect(() => {
@@ -284,7 +284,7 @@ function FuelLogPage() {
       setLoadingCars(true);
       const { data } = await supabase
         .from("cars")
-        .select("id, make, model, year, fuel_type, fuel_efficiency, fuel_tank_capacity_liters")
+        .select("id, make, model, year, fuel_type, preferred_fuel_grade, fuel_efficiency, fuel_tank_capacity_liters")
         .eq("user_id", user.id)
         .order("created_at", { ascending: true });
 

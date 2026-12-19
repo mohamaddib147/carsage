@@ -162,21 +162,23 @@ def _traffic_adjusted_efficiency(
     return fuel_efficiency / (1 + penalty)
 
 
-def _price_bucket_for_car_fuel_type(car_fuel_type: str) -> str | None:
+def _price_bucket_for_car_fuel_type(
+    car_fuel_type: str, preferred_grade: str | None = None
+) -> str | None:
     """
     Maps a car's general fuel_type (from the Car Onboarding dropdown —
     Gasoline, Diesel, Hybrid, Electric, Other) onto one of the 3 grades
     fuel_prices.py actually tracks. Diesel maps directly; Electric has no
     liquid-fuel cost at all (returns None); everything else (Gasoline,
-    Hybrid, Other) defaults to 95-octane, the common regular grade —
-    there's no more specific octane-preference field to go on.
+    Hybrid, Other) uses the owner's preferred grade (cars.preferred_fuel_grade,
+    95 or 98), defaulting to 95-octane, the common regular grade.
     """
     normalized = car_fuel_type.strip().lower()
     if normalized == "diesel":
         return "diesel"
     if normalized == "electric":
         return None
-    return "95_octane"
+    return "98_octane" if preferred_grade == "98_octane" else "95_octane"
 
 
 class EstimateTripRequest(BaseModel):
@@ -294,7 +296,7 @@ def post_estimate(
 
     car_result = (
         supabase.table("cars")
-        .select("fuel_efficiency, fuel_type")
+        .select("fuel_efficiency, fuel_type, preferred_fuel_grade")
         .eq("id", str(payload.car_id))
         .eq("user_id", user_id)
         .maybe_single()
@@ -338,7 +340,7 @@ def post_estimate(
         fuel_price = payload.fuel_price_per_liter_lbp
     else:
         price_bucket = _price_bucket_for_car_fuel_type(
-            car_data.get("fuel_type") or ""
+            car_data.get("fuel_type") or "", car_data.get("preferred_fuel_grade")
         )
         if price_bucket is None:
             raise HTTPException(

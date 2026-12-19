@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import {
   fillUpChartPoints,
   findDuplicateFillUp,
+  priceBucketForFuelType,
   formatFillDate,
   CANISTER_LITERS,
   formatLiters,
@@ -296,5 +297,18 @@ describe("findDuplicateFillUp", () => {
 
   it("handles a log that has not loaded yet", () => {
     expect(findDuplicateFillUp(values, null)).toBeUndefined();
+  });
+});
+
+describe("priceBucketForFuelType", () => {
+  it.each([
+    ["Gasoline", null, "95_octane"],
+    ["Gasoline", "98_octane", "98_octane"],
+    ["Hybrid", "98_octane", "98_octane"],
+    ["Diesel", "98_octane", "diesel"],
+    ["Electric", "98_octane", null],
+    ["", undefined, "95_octane"],
+  ])("%s with preference %s uses %s", (fuelType, preferred, expected) => {
+    expect(priceBucketForFuelType(fuelType, preferred)).toBe(expected);
   });
 });

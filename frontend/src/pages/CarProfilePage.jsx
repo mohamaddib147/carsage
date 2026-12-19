@@ -34,6 +34,7 @@ import {
 } from "../lib/limits.js";
 import { deleteCarPhoto, getCarPhotoError, getCarPhotoUrl, uploadCarPhoto } from "../lib/carPhoto.js";
 import { getTankCapacityError } from "../lib/tankCapacity.js";
+import { GASOLINE_GRADES, priceBucketForFuelType } from "../lib/fuelLog.js";
 import { useActiveCar } from "../theme/useActiveCar.js";
 import BrandBadge from "../theme/BrandBadge.jsx";
 import { hasBrandBadge } from "../theme/brandAssets.js";
@@ -68,6 +69,7 @@ const FIELD_LABELS = {
   engine_type: "Engine Type",
   fuel_type: "Fuel Type",
   fuel_efficiency: "Fuel Efficiency (km/L)",
+  preferred_fuel_grade: "Gasoline Grade",
   cylinders: "Cylinders",
   fuel_tank_capacity_liters: "Fuel Tank Capacity (L)",
   drivetrain: "Drivetrain",
@@ -86,6 +88,7 @@ const FIELD_ICONS = {
   engine_type: Wrench,
   fuel_type: Fuel,
   fuel_efficiency: Gauge,
+  preferred_fuel_grade: Fuel,
   cylinders: Cog,
   fuel_tank_capacity_liters: Cylinder,
   drivetrain: Settings2,
@@ -93,6 +96,17 @@ const FIELD_ICONS = {
   license_plate: IdCard,
   vin: Hash,
 };
+
+/**
+ * The gasoline grade a car uses, as shown ("Gasoline 98"), or null for a car whose fuel type has no grade to choose
+ * (Diesel, Electric, or none yet).
+ * @param {string} fuelType - cars.fuel_type.
+ * @param {string | null} [preferred] - cars.preferred_fuel_grade.
+ * @returns {string | null}
+ */
+function gradeLabel(fuelType, preferred = null) {
+  return fuelType ? GASOLINE_GRADES[priceBucketForFuelType(fuelType, preferred)] ?? null : null;
+}
 
 /** Converts a car row into edit-form string values (never null, for controlled inputs). */
 function toFormValues(car) {
@@ -103,6 +117,7 @@ function toFormValues(car) {
     engine_type: car.engine_type ?? "",
     fuel_type: car.fuel_type ?? "",
     fuel_efficiency: car.fuel_efficiency == null ? "" : String(car.fuel_efficiency),
+    preferred_fuel_grade: car.preferred_fuel_grade ?? "95_octane",
     cylinders: car.cylinders == null ? "" : String(car.cylinders),
     fuel_tank_capacity_liters:
       car.fuel_tank_capacity_liters == null
@@ -499,6 +514,8 @@ function CarProfilePage() {
           year: Number(form.year),
           engine_type: form.engine_type.trim() || null,
           fuel_type: form.fuel_type,
+          // Only a gasoline-type car has a grade to choose; diesel and electric store none.
+          preferred_fuel_grade: gradeLabel(form.fuel_type) ? form.preferred_fuel_grade : null,
           fuel_efficiency: form.fuel_efficiency.trim()
             ? Number(form.fuel_efficiency)
             : null,
@@ -633,6 +650,25 @@ function CarProfilePage() {
                 <p role="alert" className="auth-form__error">{fieldErrors.fuel_type}</p>
               )}
             </div>
+
+            {gradeLabel(form.fuel_type) && (
+              <div className="form-field">
+                <label htmlFor="preferred_fuel_grade">Gasoline Grade</label>
+                <select
+                  id="preferred_fuel_grade"
+                  aria-describedby="preferredFuelGradeHint"
+                  value={form.preferred_fuel_grade}
+                  onChange={handleChange("preferred_fuel_grade")}
+                >
+                  {Object.entries(GASOLINE_GRADES).map(([value, label]) => (
+                    <option key={value} value={value}>{label}</option>
+                  ))}
+                </select>
+                <p id="preferredFuelGradeHint" className="form-field__hint">
+                  The grade you usually buy. Fuel Log and Trip Planner use its weekly price.
+                </p>
+              </div>
+            )}
 
             <div className="form-field">
               <label htmlFor="fuel_efficiency">Fuel Efficiency (km/L)</label>
@@ -875,7 +911,9 @@ function CarProfilePage() {
                   {label}
                 </dt>
                 <dd>
-                  {car[field] == null || car[field] === "" ? "-" : car[field]}
+                  {field === "preferred_fuel_grade"
+                    ? gradeLabel(car.fuel_type, car.preferred_fuel_grade) ?? "-"
+                    : car[field] == null || car[field] === "" ? "-" : car[field]}
                 </dd>
               </div>
             );

@@ -189,6 +189,7 @@ CarSage uses a Supabase project (PostgreSQL + Auth). The database is described b
 | 29 | `2026-12-02_trip_estimate_spec_lookup_limits.sql` | Data only: adds `trip_estimate` and `spec_lookup` rows to `api_limits` (40 per user per day each, no global cap), the daily caps on Trip Planner estimates and the Car Onboarding spec lookup. Must run before the backend that uses them is deployed: a feature with no row is refused every time. Run in the SQL editor, so it has no migration-history version. Roll back (only after reverting that backend) by deleting the two rows. |
 | 30 | `2026-12-03_full_tank.sql` | Apply before deploying the new clients. Older records remain unconfirmed. |
 | 31 | `2026-12-04_fuel_log_edits.sql` | Allows owners to correct fill-ups while keeping ownership and car identity fixed. |
+| 32 | `2026-12-19_cars_preferred_fuel_grade.sql` | Adds the optional gasoline grade (95 or 98) per car. Apply before deploying the new clients and backend. |
 
    The file names sort in the order they must be run. Files 1 to 11 are verbatim copies of the migration history; files 12 to 27 were checked against what is applied to the project.
 4. **Copy your keys** (Project Settings → API): the project URL, the `anon` key (frontend) and the `service_role` key (backend only) into the two `.env` files.

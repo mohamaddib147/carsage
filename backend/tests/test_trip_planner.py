@@ -319,6 +319,33 @@ class TestPostEstimate:
         assert response.status_code == 200
         assert response.json()["fuel_price_used_lbp"] == 73300.0
 
+    @pytest.mark.parametrize(
+        "car, expected_price",
+        [
+            ({"fuel_efficiency": 10, "fuel_type": "Gasoline", "preferred_fuel_grade": "98_octane"}, 95000.0),
+            ({"fuel_efficiency": 10, "fuel_type": "Gasoline", "preferred_fuel_grade": None}, 90000.0),
+            # A stale 98 preference never overrides a diesel car's own fuel.
+            ({"fuel_efficiency": 10, "fuel_type": "Diesel", "preferred_fuel_grade": "98_octane"}, 73300.0),
+        ],
+    )
+    def test_uses_the_owners_preferred_gasoline_grade(self, car, expected_price):
+        mock_supabase, _ = _mock_supabase_for_estimate(car)
+        with patch("app.routers.trip_planner.supabase", mock_supabase), patch(
+            "app.routers.trip_planner.get_route_summary"
+        ) as mock_route, patch(
+            "app.routers.trip_planner.read_price_snapshot"
+        ) as mock_prices:
+            mock_route.return_value = {"distance_km": 30.0, "duration_min": 20, "duration_in_traffic_min": 25}
+            mock_prices.return_value = ({"95_octane": 90000.0, "98_octane": 95000.0, "diesel": 73300.0}, {})
+
+            response = client.post(
+                "/trip-planner/estimate",
+                json={"car_id": "00000000-0000-4000-8000-000000000001", "origin": "A", "destination": "B"},
+            )
+
+        assert response.status_code == 200
+        assert response.json()["fuel_price_used_lbp"] == expected_price
+
     def test_returns_404_for_a_car_that_is_not_the_callers_own(self):
         mock_supabase, _ = _mock_supabase_for_estimate(None)
         with patch("app.routers.trip_planner.supabase", mock_supabase):
