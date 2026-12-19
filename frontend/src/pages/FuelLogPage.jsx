@@ -33,6 +33,11 @@
 // PLAN-05: each row has a Delete button with the same inline confirm as the Expenses table ("Delete this fill-up?",
 // Delete / Keep it). A deleted row leaves the
 // list held on screen, so the chart, the per-liter figures and the real km/L recompute without a reload.
+//
+// Fuel accuracy: the form lives in a modal <dialog> panel (slide-out on desktop, full screen on a phone), opened by
+// "Log a fill-up", Edit or "Add your first fill-up" and closed after a save, by Close or by Escape. It stays mounted,
+// so an unfinished entry survives closing. Before saving it also asks about a likely duplicate, and with only liters
+// or cost typed it offers the other at the published price for the date and the car's grade.
 
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -212,6 +217,7 @@ function FuelLogPage() {
   // QA fix: scrolls the first message in the form into view when a tap on Add Fill-Up stops with one (see lib/scrollToAlert.js).
   const scrollToAlert = useScrollToAlert();
   const formRef = useRef(null);
+  const panelRef = useRef(null);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
   // PLAN-07: `saving` only disables the button after a re-render; this ref stops a second call in the same tick.
@@ -235,7 +241,6 @@ function FuelLogPage() {
   // hint, never something that should block the page.
   const [fuelPrices, setFuelPrices] = useState(undefined);
 
-  const litersInputRef = useRef(null);
   // The "Skip the odometer?" prompt sits under the Odometer field, above the scan card and the submit button, so on a phone
   // it can be off screen when Add Fill-Up is tapped; it is scrolled into view when it appears.
   const skipPromptRef = useRef(null);
@@ -385,7 +390,22 @@ function FuelLogPage() {
     setConfirmDeleteId(null);
     setScanPumpError("");
     setScanOdometerError("");
-    if (entry) formRef.current?.querySelector("#fillDate")?.focus();
+    if (entry) openPanel();
+  }
+
+  /**
+   * Opens the fill-up panel (a modal <dialog>, so focus stays inside it and Escape closes it) and focuses a field.
+   * @param {string} [fieldId] - the id of the field to focus.
+   */
+  function openPanel(fieldId = "fillDate") {
+    if (!panelRef.current?.open) panelRef.current?.showModal();
+    formRef.current?.querySelector(`#${fieldId}`)?.focus();
+  }
+
+  /** Closes the panel. An edit in progress is dropped and any unfinished new entry restored, as "Cancel edit" did. */
+  function closePanel() {
+    if (editingId) loadForm();
+    panelRef.current?.close();
   }
 
   function handleCarChange(carId) {
@@ -576,6 +596,7 @@ function FuelLogPage() {
         setDate(todayLocal());
       }
       setSaved(editingId ? "Fill-up updated." : "Fill-up added.");
+      panelRef.current?.close();
     } finally {
       savingRef.current = false;
       setSaving(false);
@@ -714,13 +735,34 @@ function FuelLogPage() {
         ) : (
           <p className="fuel-log-car-name">{label}</p>
         )}
-        <a href="#fillDate">{editingId ? "Return to edit" : "Jump to fill-up form"}</a>
+        <button type="button" className="btn-primary" onClick={() => openPanel()}>Log a fill-up</button>
       </div>
+      {saved && (
+        <p role="status" className="fuel-log-saved">{saved}</p>
+      )}
       <WeeklyPrices key={selectedCarId} data={fuelPrices} car={selectedCar}
         grade={grade} entries={loadError ? null : entries} currentMonth={currentMonth} />
 
+      {/* The form lives in a modal panel: slid in from the right on desktop, full screen on a phone (see
+          weeklyPrices.css). It stays mounted while closed, so a half-typed fill-up survives closing it. */}
+      <dialog
+        ref={panelRef}
+        className="fuel-panel"
+        aria-labelledby="fuelPanelTitle"
+        onCancel={() => {
+          // Escape: the browser closes the panel; an edit in progress is dropped like "Cancel edit".
+          if (editingId) loadForm();
+        }}
+      >
       <div className="route-params-card">
-        <p className="form-section-label">{editingId ? "Edit fill-up" : "Log a fill-up"}</p>
+        <div className="fuel-panel__head">
+          <h2 id="fuelPanelTitle" className="form-section-label">
+            {editingId ? "Edit fill-up" : "Log a fill-up"}{label ? ` · ${label}` : ""}
+          </h2>
+          <button type="button" className="maintenance-link-btn" disabled={saving} onClick={closePanel}>
+            Close
+          </button>
+        </div>
 
         <form ref={formRef} onSubmit={handleSubmit} noValidate className="car-form">
           <div className="form-field">
@@ -746,7 +788,6 @@ function FuelLogPage() {
             <label htmlFor="fillLiters">Liters *</label>
             <input
               id="fillLiters"
-              ref={litersInputRef}
               type="number"
               inputMode="decimal"
               step="0.01"
@@ -992,20 +1033,18 @@ function FuelLogPage() {
           {saveError && (
             <p role="alert" className="auth-form__error">{saveError}</p>
           )}
-          {saved && (
-            <p role="status" className="fuel-log-saved">{saved}</p>
-          )}
 
           <button className="btn-primary btn-block" type="submit" disabled={saving}>
             {saving ? "Saving..." : editingId ? "Save changes" : "Add Fill-Up"}
           </button>
           {editingId && (
-            <button type="button" className="maintenance-link-btn" disabled={saving || scanPumpLoading || scanOdometerLoading} onClick={() => loadForm()}>
+            <button type="button" className="maintenance-link-btn" disabled={saving || scanPumpLoading || scanOdometerLoading} onClick={closePanel}>
               Cancel edit
             </button>
           )}
         </form>
       </div>
+      </dialog>
 
       <RealAverageLine real={real} ratedKmPerLiter={selectedCar?.fuel_efficiency ?? null} />
       {entries?.length > 0 && (
@@ -1092,13 +1131,13 @@ function FuelLogPage() {
           <div className="fuel-log-empty">
             <p className="fuel-log-empty__title">No fill-ups logged yet</p>
             <p>
-              Every time you fill up, log the date, liters and cost above to
+              Every time you fill up, log the date, liters and cost to
               see what you really pay per liter.
             </p>
             <button
               type="button"
               className="btn-primary"
-              onClick={() => litersInputRef.current?.focus()}
+              onClick={() => openPanel("fillLiters")}
             >
               Add your first fill-up
             </button>

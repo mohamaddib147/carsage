@@ -187,6 +187,10 @@ async function addFillUp(user) {
   if (skip) await user.click(skip);
 }
 
+// The fill-up form sits in a <dialog> panel, which jsdom hides while closed. Most tests here are about the form itself,
+// so a closed panel stays rendered; the panel's own open/close behaviour is tested through `dialog.open`.
+document.head.append(Object.assign(document.createElement("style"), { textContent: "dialog:not([open]) { display: block !important; }" }));
+
 afterEach(() => vi.useRealTimers());
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
@@ -1375,6 +1379,55 @@ describe("FuelLogPage — camera scans (Step 2)", () => {
 
     const notices = screen.getAllByText(/sent to Google's Gemini API/);
     expect(notices).toHaveLength(2);
+  });
+});
+
+describe("FuelLogPage — fill-up panel", () => {
+  const panel = () => document.querySelector("dialog.fuel-panel");
+
+  it("starts closed and opens from 'Log a fill-up' with the date focused", async () => {
+    const user = userEvent.setup();
+    mockDatabase({ logsByCar: { "car-1": { data: [ROW_B], error: null } } });
+
+    renderPage();
+    await screen.findByRole("table");
+    expect(panel().open).toBe(false);
+
+    await user.click(screen.getByRole("button", { name: "Log a fill-up" }));
+    expect(panel().open).toBe(true);
+    expect(screen.getByLabelText("Date *")).toHaveFocus();
+  });
+
+  it("closes after a fill-up is added and says so on the page", async () => {
+    const user = userEvent.setup();
+    mockDatabase({ logsByCar: { "car-1": { data: [], error: null } } });
+
+    renderPage();
+    await user.click(await screen.findByRole("button", { name: "Add your first fill-up" }));
+    expect(panel().open).toBe(true);
+    expect(screen.getByLabelText("Liters *")).toHaveFocus();
+    await fillForm(user, { liters: "20", cost: "30" });
+    await addFillUp(user);
+
+    expect(await screen.findByText("Fill-up added.")).toBeInTheDocument();
+    expect(panel().open).toBe(false);
+  });
+
+  it("opens with a fill-up's values for Edit, and Close drops the edit and restores the unfinished new entry", async () => {
+    const user = userEvent.setup();
+    mockDatabase({ logsByCar: { "car-1": { data: [ROW_B], error: null } } });
+
+    renderPage();
+    await screen.findByRole("table");
+    await fillForm(user, { liters: "12" });
+    await user.click(screen.getByRole("button", { name: /^Edit the fill-up of/ }));
+    expect(panel().open).toBe(true);
+    expect(screen.getByLabelText("Liters *")).toHaveValue(19.6);
+
+    await user.click(screen.getByRole("button", { name: "Close" }));
+    expect(panel().open).toBe(false);
+    expect(screen.getByLabelText("Liters *")).toHaveValue(12);
+    expect(screen.getByRole("button", { name: "Add Fill-Up" })).toBeInTheDocument();
   });
 });
 
