@@ -13,6 +13,7 @@ import {
   CANISTER_LITERS,
   formatLiters,
   getFillUpErrors,
+  monthlyFuelEstimate,
   pricePer20Liters,
   pricePerLiter,
   sortFillUps,
@@ -354,5 +355,32 @@ describe("suggestFillUp", () => {
     ["there is no price", { liters: "20", cost: "" }, null],
   ])("suggests nothing when %s", (_case, values, price) => {
     expect(suggestFillUp({ currency: "USD", ...values }, price)).toBeNull();
+  });
+});
+
+describe("monthlyFuelEstimate", () => {
+  const fill = (filled_at, cost_amount, cost_currency = "USD") => ({ filled_at, liters: "30", cost_amount, cost_currency });
+
+  it("spreads the last 90 days' fill-ups over the days since the oldest, scaled to 30 days", () => {
+    const entries = [fill("2026-09-01", "30"), fill("2026-09-15", "30"), fill("2026-09-30", "30")];
+    // $90 over 30 days -> $90 a month.
+    expect(monthlyFuelEstimate(entries, "2026-10-01", "USD")).toEqual({ amount: 90, fillUps: 3, days: 30 });
+  });
+
+  it("converts each fill-up into the result's currency", () => {
+    const entries = [fill("2026-09-01", "30"), fill("2026-09-15", String(30 * LBP_PER_USD), "LBP"), fill("2026-09-30", "30")];
+    expect(monthlyFuelEstimate(entries, "2026-10-01", "USD").amount).toBeCloseTo(90);
+  });
+
+  it("leaves out fill-ups older than 90 days and ones dated after today", () => {
+    const entries = [fill("2026-01-01", "999"), fill("2026-09-01", "30"), fill("2026-09-15", "30"), fill("2026-09-30", "30"), fill("2026-12-01", "999")];
+    expect(monthlyFuelEstimate(entries, "2026-10-01", "USD").amount).toBe(90);
+  });
+
+  it.each([
+    ["fewer than 3 fill-ups", [fill("2026-09-01", "30"), fill("2026-09-30", "30")]],
+    ["less than 28 days of history", [fill("2026-09-20", "30"), fill("2026-09-25", "30"), fill("2026-09-30", "30")]],
+  ])("estimates nothing with %s", (_case, entries) => {
+    expect(monthlyFuelEstimate(entries, "2026-10-01", "USD")).toBeNull();
   });
 });

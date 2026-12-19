@@ -73,6 +73,7 @@ import {
   formatLiters,
   GASOLINE_GRADES,
   getFillUpErrors,
+  monthlyFuelEstimate,
   priceBucketForFuelType,
   pricePer20Liters,
   pricePerLiter,
@@ -104,29 +105,59 @@ const DELETE_FAILED = "Could not delete this fill-up. Please try again.";
 
 /**
  * "Your real average: 9.0 km/L (rated: 12.0 km/L)" under the chart, plus whether
- * Trip Planner uses it yet. Renders nothing until there is a measured step.
- * @param {{ real: { kmPerLiter: number, intervalCount: number, distanceKm: number } | null, ratedKmPerLiter: number | null }} props
+ * Trip Planner uses it yet. Once the average meets Trip Planner's floors it also gives L/100 km against the rated
+ * figure, the full-tank range and the fuel cost per km; the monthly estimate shows whenever it meets its own floors.
+ * Renders nothing with neither a measured step nor an estimate.
+ * @param {{ real: { kmPerLiter: number, intervalCount: number, distanceKm: number } | null, ratedKmPerLiter: number | null,
+ *   tankLiters: number | null, lbpPerLiter: number | null, estimate: { amount: number, fillUps: number, days: number } | null,
+ *   currency: "USD" | "LBP" }} props
  * @returns {JSX.Element | null}
  */
-function RealAverageLine({ real, ratedKmPerLiter }) {
-  if (!real) return null;
+function RealAverageLine({ real, ratedKmPerLiter, tankLiters, lbpPerLiter, estimate, currency }) {
+  if (!real && !estimate) return null;
   const rated = Number(ratedKmPerLiter);
-  // Trip Planner needs enough fill-ups AND enough distance (both floors).
-  const trusted = meetsTripPlannerFloor(real);
-  const intervals = `${real.intervalCount} measured ${real.intervalCount === 1 ? "interval" : "intervals"}`;
+  const hasRated = Number.isFinite(rated) && rated > 0;
+  // Trip Planner needs enough fill-ups AND enough distance (both floors). The figures derived from the real average
+  // (L/100 km vs rated, range, cost per km) wait for the same floors, so a single interval never drives them.
+  const trusted = real && meetsTripPlannerFloor(real);
+  const tank = Number(tankLiters);
+  const intervals = real && `${real.intervalCount} measured ${real.intervalCount === 1 ? "interval" : "intervals"}`;
+  const difference = trusted && hasRated ? (rated / real.kmPerLiter - 1) * 100 : null;
   return (
     <div className="fuel-log-real-average">
-      <p className="fuel-log-real-average__figure">
-        Your real average: <strong>{formatKmPerLiter(real.kmPerLiter)} km/L</strong>
-        {Number.isFinite(rated) && rated > 0
-          ? ` (rated: ${formatKmPerLiter(rated)} km/L)`
-          : " (no rated figure set for this car)"}
-      </p>
-      <p className="fuel-log-real-average__note">
-        {trusted
-          ? `Based on ${intervals} over ${formatKm(real.distanceKm)}. Trip Planner uses it for your cost estimates.`
-          : `Based on ${intervals} over ${formatKm(real.distanceKm)}. Trip Planner starts using it after ${MIN_INTERVALS_FOR_TRIP_PLANNER} full-to-full intervals and ${formatKm(MIN_DISTANCE_FOR_TRIP_PLANNER)}.`}
-      </p>
+      {real && (
+        <>
+          <p className="fuel-log-real-average__figure">
+            Your real average: <strong>{formatKmPerLiter(real.kmPerLiter)} km/L</strong>
+            {hasRated ? ` (rated: ${formatKmPerLiter(rated)} km/L)` : " (no rated figure set for this car)"}
+          </p>
+          <p className="fuel-log-real-average__note">
+            {trusted
+              ? `Based on ${intervals} over ${formatKm(real.distanceKm)}. Trip Planner uses it for your cost estimates.`
+              : `Based on ${intervals} over ${formatKm(real.distanceKm)}. Trip Planner starts using it after ${MIN_INTERVALS_FOR_TRIP_PLANNER} full-to-full intervals and ${formatKm(MIN_DISTANCE_FOR_TRIP_PLANNER)}.`}
+          </p>
+        </>
+      )}
+      {difference !== null && Math.abs(difference) >= 1 && (
+        <p className="fuel-log-real-average__note">
+          You use {(100 / real.kmPerLiter).toFixed(1)} L/100 km against the rated {(100 / rated).toFixed(1)} L/100 km,{" "}
+          {Math.abs(difference).toFixed(0)}% {difference > 0 ? "more" : "less"} fuel.
+        </p>
+      )}
+      {trusted && tank > 0 && (
+        <p className="fuel-log-real-average__note">Full-tank range: about {formatKm(tank * real.kmPerLiter)}.</p>
+      )}
+      {trusted && lbpPerLiter > 0 && (
+        <p className="fuel-log-real-average__note">
+          Fuel cost per km at this week's price: <Price amount={lbpPerLiter / real.kmPerLiter} currency="LBP" suffix="/km" />
+        </p>
+      )}
+      {estimate && (
+        <p className="fuel-log-real-average__note">
+          Estimated monthly fuel cost: <strong><Price amount={estimate.amount} currency={currency} /></strong>, from{" "}
+          {estimate.fillUps} fill-ups over the last {Math.round(estimate.days)} days.
+        </p>
+      )}
     </div>
   );
 }
@@ -1046,7 +1077,15 @@ function FuelLogPage() {
       </div>
       </dialog>
 
-      <RealAverageLine real={real} ratedKmPerLiter={selectedCar?.fuel_efficiency ?? null} />
+      <RealAverageLine
+        real={real}
+        ratedKmPerLiter={selectedCar?.fuel_efficiency ?? null}
+        tankLiters={selectedCar?.fuel_tank_capacity_liters ?? null}
+        // An outdated price would give a misleading cost per km, so none is shown then.
+        lbpPerLiter={priceInfo?.stale ? null : fuelPrices?.prices?.[grade]?.lbp_per_liter}
+        estimate={entries ? monthlyFuelEstimate(entries, todayLocal(), primaryCurrency) : null}
+        currency={primaryCurrency}
+      />
       {entries?.length > 0 && (
         <section className="dashboard-section fuel-month" aria-label="Monthly fuel summary">
           <label className="form-field">

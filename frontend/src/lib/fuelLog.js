@@ -145,6 +145,31 @@ export function suggestFillUp({ liters, cost, currency }, lbpPerLiter) {
   return null;
 }
 
+/** Monthly estimate floors: enough fill-ups over enough days that one big fill-up can't set the figure. */
+export const MIN_FILL_UPS_FOR_ESTIMATE = 3;
+export const MIN_DAYS_FOR_ESTIMATE = 28;
+const ESTIMATE_WINDOW_DAYS = 90;
+
+/**
+ * Estimated monthly fuel cost from recent driving: what the last 90 days of fill-ups cost, spread over the days from
+ * the oldest of them to today and scaled to 30 days.
+ * @param {object[]} entries - ONE car's fill-ups.
+ * @param {string} today - YYYY-MM-DD.
+ * @param {"USD" | "LBP"} currency - the currency of the result.
+ * @returns {{ amount: number, fillUps: number, days: number } | null} null below the floors (3 fill-ups over 28 days).
+ */
+export function monthlyFuelEstimate(entries, today, currency) {
+  const from = new Date(Date.parse(today) - ESTIMATE_WINDOW_DAYS * DAY_MS).toISOString().slice(0, 10);
+  const recent = entries.filter((entry) => entry.filled_at > from && entry.filled_at <= today);
+  if (recent.length < MIN_FILL_UPS_FOR_ESTIMATE) return null;
+  const oldest = recent.reduce((min, entry) => (entry.filled_at < min ? entry.filled_at : min), today);
+  const days = (Date.parse(today) - Date.parse(oldest)) / DAY_MS;
+  if (days < MIN_DAYS_FOR_ESTIMATE) return null;
+  const spent = recent.reduce(
+    (sum, entry) => sum + convertAmount(Number(entry.cost_amount), entry.cost_currency, currency), 0);
+  return { amount: (spent / days) * 30, fillUps: recent.length, days };
+}
+
 /** Fuel prices in Lebanon are posted per 20-liter canister, so that is the unit shown next to the per-liter figure. */
 export const CANISTER_LITERS = 20;
 
