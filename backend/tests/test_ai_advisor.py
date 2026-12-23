@@ -941,11 +941,14 @@ class TestArabic:
         assert "استدعاء" in response.json()["guidance"]
         video.assert_not_called()
 
-    def test_without_an_english_description_the_answer_stands(self):
-        response, _, check, _, _ = self._post([{"status": "no_match"}], {**self.DIY, "issue_en": None})
+    def test_without_an_english_description_diy_becomes_mechanic(self):
+        response, saved, check, _, video = self._post([{"status": "no_match"}], {**self.DIY, "issue_en": None})
 
-        assert response.json()["recommendation"] == "diy"
+        assert response.json()["recommendation"] == "mechanic"  # recalls could not be checked
+        assert "ميكانيكي" in response.json()["guidance"]
+        assert saved[1]["recommendation"] == "mechanic"
         check.assert_called_once()
+        video.assert_not_called()
 
     def test_a_car_nhtsa_does_not_know_gets_the_note_in_arabic_and_no_second_lookup(self):
         response, _, check, _, _ = self._post([{"status": "not_found"}])

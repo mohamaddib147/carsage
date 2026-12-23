@@ -437,7 +437,7 @@ def classify_issue(
     if result is DEFAULT_RESULT:
         return {**result, "guidance": DEFAULT_GUIDANCE_AR, "issue_en": None}
     issue = json.loads(_strip_code_fence(raw_text)).get("issue_en")  # _parse_response proved this is an object
-    return {**result, "issue_en": issue[:MAX_ISSUE_EN_CHARS] if isinstance(issue, str) else None}
+    return {**result, "issue_en": issue[:MAX_ISSUE_EN_CHARS] if isinstance(issue, str) and re.search("[A-Za-z]", issue) else None}
 
 
 def _parse_tank_response(text: str) -> float | None:

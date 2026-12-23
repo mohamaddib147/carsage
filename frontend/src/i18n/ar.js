@@ -996,6 +996,14 @@ export default {
   "Insurance renewal": "تجديد التأمين",
 
   // Messages from our backend
+  "This fuel grade is unavailable. Enter its price in Advanced options.": "هذا النوع من الوقود غير متوفر. أدخل سعره في الخيارات المتقدمة.",
+  "Please upload a single still photo, not an animation.": "يُرجى رفع صورة ثابتة واحدة، لا صورة متحركة.",
+  "That doesn't look like a readable photo. Please try again.": "لا تبدو هذه صورة قابلة للقراءة. يُرجى المحاولة مجددًا.",
+  "That image is too large to process. Please use a smaller photo.": "الصورة أكبر من أن تُعالج. يُرجى استخدام صورة أصغر.",
+  "Could not reach the fuel price source.": "تعذّر الوصول إلى مصدر أسعار الوقود.",
+  "Saved prices are unavailable. Enter a price manually.": "الأسعار المحفوظة غير متوفرة. أدخل السعر يدويًا.",
+  "No saved fuel prices yet. Enter a price manually or try again shortly.":
+    "لا أسعار وقود محفوظة بعد. أدخل السعر يدويًا أو حاول بعد قليل.",
   "Something went wrong on our side. Please try again.": "حدث خطأ من جهتنا. يُرجى المحاولة مجددًا.",
   "Missing or invalid Authorization header.": "انتهت جلستك. يُرجى تسجيل الدخول من جديد.",
   "Invalid or expired session.": "انتهت جلستك. يُرجى تسجيل الدخول من جديد.",

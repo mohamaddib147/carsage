@@ -38,7 +38,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.auth import get_current_user_id
-from app.services.llm_client import LLMError, classify_issue
+from app.services.llm_client import DEFAULT_GUIDANCE_AR, LLMError, classify_issue
 from app.services.nhtsa_safety import check_safety_data
 from app.services.photo_findings import must_see_a_mechanic, parse_photo_flag
 from app.services.usage_limiter import UsageCheckFailed, UsageLimitExceeded, enforce_usage
@@ -291,6 +291,10 @@ def post_classify_issue(
                         english_description,
                     )
                     result = _safety_result(safety, payload.language) or result
+            elif arabic and safety["status"] == "no_match" and result["recommendation"] == "diy":
+                # No English description came back, so recalls were never really checked: never answer DIY then.
+                logger.warning("Arabic advisor reply without issue_en: recall check not possible, sent to a mechanic")
+                result = {"recommendation": "mechanic", "guidance": DEFAULT_GUIDANCE_AR}
 
         if safety["status"] == "not_found":
             result["guidance"] += (

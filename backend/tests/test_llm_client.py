@@ -503,7 +503,7 @@ def test_classify_issue_adds_the_photo_caution_only_when_the_text_came_from_a_ph
 
 @pytest.mark.parametrize(
     "issue, expected",
-    [("Brakes squeak", "Brakes squeak"), (None, None), (["Brakes"], None), ("x" * 500, "x" * 200)],
+    [("Brakes squeak", "Brakes squeak"), (None, None), (["Brakes"], None), ("  ", None), ("صرير الفرامل", None), ("x" * 500, "x" * 200)],
 )
 def test_classify_issue_in_arabic_also_returns_the_problem_in_english(issue, expected):
     reply = json.dumps({"recommendation": "diy", "guidance": "نظّف الفرامل.", "issue_en": issue})
