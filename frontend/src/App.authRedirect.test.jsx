@@ -20,6 +20,8 @@ vi.mock("./lib/supabaseClient.js", () => ({
       getSession: vi.fn(),
       onAuthStateChange: vi.fn(),
       signOut: vi.fn(),
+      admin: { signOut: vi.fn(async () => ({ error: null })) },
+      storage: { removeItem: vi.fn() },
       signInWithPassword: vi.fn(),
       updateUser: vi.fn(),
     },
