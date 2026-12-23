@@ -355,8 +355,9 @@ describe("quick actions and the three lower cards", () => {
     }
   });
 
-  it("styles the small outline button in the stylesheet (transparent fill, primary outline)", () => {
-    expect(indexCss).toMatch(/\.dashboard-tile__button[^{]*\{[^}]*background-color:\s*transparent[^}]*var\(--color-primary\)/);
+  it("styles the small outline button in the stylesheet (transparent fill, brand-green outline)", () => {
+    // .btn-secondary draws it: PLAN-21 gave every secondary button this look (contrast: theme/secondaryButtonContrast.test.js).
+    expect(indexCss).toMatch(/\.btn-secondary \{[^}]*background-color:\s*transparent;\s*color:\s*var\(--brand-primary\);\s*border:\s*1px solid;/);
   });
 
   it("keeps the Set up reminders button compact so the Next service tile never grows the hero (CLS)", () => {
