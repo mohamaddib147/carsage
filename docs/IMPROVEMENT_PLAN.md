@@ -56,6 +56,9 @@ Each one has my recommendation and what it costs. Nothing that depends on a deci
 - PLAN-01: replaced. Tailwind is kept, with automatic source scanning turned off (merged on dev). Do not remove Tailwind.
 - PLAN-02: done (merged on dev).
 - PLAN-03: done (merged on dev).
+- PLAN-04: done 2026-12-23 (merged on dev). Main stylesheet 72.74 to 63.31 kB; the budget stays 73 / 13.
+- PLAN-17 to PLAN-30: done 2026-12-23 (merged on dev). Item prompts below are kept as history; do not run them again.
+- PLAN-31 (reminder emails): skipped for now by decision on 2026-12-23.
 
 1. **CSS room without raising the budget (PLAN-01, replaced).**
    - **Tailwind is kept, with automatic source scanning turned off (merged on dev). PLAN-01 is replaced and must not be run. PLAN-04 is only a fallback if more CSS room is needed.** The CSS is now 66.83 kB against the 73 kB budget, so visual changes can ship.
