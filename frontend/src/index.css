@@ -341,6 +341,35 @@ button {
   outline-offset: 4px;
 }
 
+/* PLAN-18: the skip link is the first Tab stop. Off screen until focused, then a gold pill above the sticky header
+   (above the loading bar too). It is fixed and moved with a transform, so showing it never shifts the layout. */
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: 1100;
+  padding: 8px 16px;
+  border-radius: 99px;
+  background-color: var(--bp-action);
+  color: var(--bp-action-text);
+  font-size: 0.875rem;
+  font-weight: 700;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+
+.skip-link:focus {
+  transform: none;
+  outline: 2px solid var(--bp-on-surface);
+  outline-offset: 2px;
+}
+
+/* <main> is focusable (tabindex -1) only while the skip link has just moved focus to it; it is not a control, so it
+   never draws a ring around the whole page. */
+.app-main:focus {
+  outline: none;
+}
+
 /* CAR-74: the Menu button and the panel only exist as boxes on narrow screens.
    Wide screens never show the button, and the panel is `display: contents`, so
    the links and actions stay grid items of .site-nav exactly as before. */

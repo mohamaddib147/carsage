@@ -60,6 +60,15 @@ function titleFor(pathname) {
 }
 
 /**
+ * Blur handler for <main>: it is only focusable while it holds focus from the skip link.
+ * @param {FocusEvent} event
+ * @returns {void}
+ */
+function dropTabIndex(event) {
+  event.currentTarget.removeAttribute("tabindex");
+}
+
+/**
  * Application root: renders the nav and the route table.
  * @returns {JSX.Element}
  */
@@ -80,12 +89,36 @@ function App() {
     document.title = titleFor(pathname);
   }, [pathname]);
 
+  // PLAN-18: a plain "#main" anchor would put a hash in the address (a second Back press, a hash Landing's section
+  // scroll and the router would read, and it would replace a password recovery link's hash), so the click is handled
+  // here and the href only serves "open in a new tab" and assistive technology.
+  const mainRef = useRef(null);
+  /**
+   * Skip link click: makes <main> focusable, focuses it and scrolls its top into view (below the sticky header, by
+   * the page's scroll-padding-top), and leaves the URL alone. Focus alone would not scroll when part of <main> is
+   * already on screen. <main> has no tabindex otherwise: a permanent one would take the focus of every click on plain
+   * text (the next Tab would restart from <main>) and would count as a control in SiteNav's "click on plain content"
+   * check. dropTabIndex removes it again when focus leaves.
+   * @param {React.MouseEvent<HTMLAnchorElement>} event
+   * @returns {void}
+   */
+  function skipToContent(event) {
+    event.preventDefault();
+    const main = mainRef.current;
+    if (!main) return;
+    main.tabIndex = -1;
+    main.addEventListener("blur", dropTabIndex, { once: true }); // the same function twice is one listener
+    main.focus();
+    main.scrollIntoView?.(); // optional call: jsdom has no scrollIntoView
+  }
+
   return (
     <div className="carsage-blueprint">
+      <a className="skip-link" href="#main" onClick={skipToContent}>Skip to content</a>
       <ScreenLoadingBar active={slowScreenLoad} />
       <SiteNav />
       <ColdStartBanner />
-      <main className="app-main" aria-busy={slowScreenLoad}>
+      <main id="main" className="app-main" ref={mainRef} aria-busy={slowScreenLoad}>
         {/* One boundary for all lazy screens: the skeleton stands in for
             the page while its chunk downloads; nav and footer stay put.
             The error boundary around it shows a Reload button if a screen
