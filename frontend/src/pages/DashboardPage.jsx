@@ -37,7 +37,7 @@ import Price from "../components/Price.jsx";
 import StatusBadge from "../components/StatusBadge.jsx";
 import { useAuth } from "../auth/useAuth.js";
 import { useActiveCar } from "../theme/useActiveCar.js";
-import { carSnapshot, ECONOMY_SOURCE, economyOf, fuelCostTiles } from "../lib/carSnapshot.js";
+import { carSnapshot, ECONOMY_SOURCE, economyOf, fuelCostTiles, fullCostPerKm } from "../lib/carSnapshot.js";
 import { apiFetch } from "../lib/apiClient.js";
 import { heroSpecParts } from "../lib/carFormat.js";
 import { formatMonth, monthlySummary, monthOf } from "../lib/costs.js";
@@ -123,8 +123,10 @@ function HeroTile({ Icon, label, state, value, caption, emptyText, emptyTo, empt
  * fuel read, so a single error with one Try again replaces them; next service has its own error. The two price tiles
  * (cost per km, full tank today) come from this week's fuel price (`costs`, lib/carSnapshot.js's fuelCostTiles) and
  * say plainly when there is no price, no tank size or no km/L; cost per km also waits for the fill-ups (its km/L).
+ * Cost per km is what the car really cost, expenses included (`fullCost`, lib/carSnapshot.js's fullCostPerKm;
+ * undefined while loading), with the fuel-only figure under it; without enough readings it is the fuel-only figure.
  */
-function HeroTiles({ fuelState, odometer, economy, lastFillUp, serviceState, nextService, onRetryFuel, fuelRetrying, costs, carId }) {
+function HeroTiles({ fuelState, odometer, economy, lastFillUp, serviceState, nextService, onRetryFuel, fuelRetrying, costs, fullCost, carId }) {
   const fuelLoading = fuelState === "loading";
   const fuelOk = fuelState === "ok";
   return (
@@ -202,9 +204,19 @@ function HeroTiles({ fuelState, odometer, economy, lastFillUp, serviceState, nex
       <HeroTile
         Icon={Route}
         label="Cost per km"
-        state={costs.loading || fuelLoading ? "loading" : costs.perKm ? "ok" : "empty"}
-        value={costs.perKm && <Price amount={costs.perKm.lbp} currency="LBP" suffix="/km" />}
-        caption={costs.perKm && `${costs.gradeLabel} · ${costs.perKm.source === ECONOMY_SOURCE.REAL ? "real average" : "rated km/L"}`}
+        state={costs.loading || fuelLoading || fullCost === undefined ? "loading" : fullCost || costs.perKm ? "ok" : "empty"}
+        value={
+          fullCost ? <Price amount={fullCost.lbp} currency="LBP" suffix="/km" />
+            : costs.perKm && <Price amount={costs.perKm.lbp} currency="LBP" suffix="/km" />
+        }
+        caption={
+          fullCost ? (
+            <>
+              All costs, {formatFillDate(fullCost.from)} to {formatFillDate(fullCost.to)} ({formatKm(fullCost.distanceKm)})
+              {costs.perKm && <><br />Fuel only: <Price amount={costs.perKm.lbp} currency="LBP" suffix="/km" /></>}
+            </>
+          ) : costs.perKm && `Fuel only · ${costs.gradeLabel} · ${costs.perKm.source === ECONOMY_SOURCE.REAL ? "real average" : "rated km/L"}`
+        }
         emptyText={
           !costs.grade ? "No fuel price for an electric car."
             : !costs.lbpPerLiter ? "Fuel price unavailable right now."
@@ -528,6 +540,12 @@ function DashboardPage() {
     fuelRetrying,
     // The km/L under Trip Planner's rule (real average once reliable, else rated), so cost per km matches its estimates.
     costs: activeCar ? fuelCostTiles(activeCar, economyOf(activeFuel, activeCar.fuel_efficiency), fuelPrices) : { loading: true },
+    // Undefined while the expenses load; null when they failed or the readings are not enough for a fair figure.
+    fullCost: !expenses
+      ? undefined
+      : activeFuel && !expenses.failed
+        ? fullCostPerKm(activeFuel, expenses.rows.filter((row) => row.car_id === activeCar.id), today)
+        : null,
     carId: activeCar?.id,
   };
 

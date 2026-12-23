@@ -1636,7 +1636,7 @@ label:has(+ input[type="file"]:focus-visible),
 /* The four stat tiles: two by two at phone width, four across when there is room. */
 .dashboard-tiles {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px;
   margin: 20px 0;
 }
@@ -1681,6 +1681,20 @@ label:has(+ input[type="file"]:focus-visible),
   font-size: 1.25rem;
   font-weight: 700;
   overflow-wrap: anywhere;
+}
+
+/* Half a phone screen is too narrow for a long LBP amount on one line; small phones get one column. */
+@media (max-width: 389px) {
+  .dashboard-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 719px) {
+  .dashboard-tile .price > *,
+  .dashboard-costs .price > * {
+    white-space: normal;
+  }
 }
 
 .dashboard-tile__caption {
