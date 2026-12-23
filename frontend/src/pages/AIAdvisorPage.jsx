@@ -91,14 +91,14 @@ function VerdictBanner({ recommendation }) {
 
 /**
  * Splits a guidance string into short steps, one per sentence or line. The list draws the numbers, so the AI's own
- * "1." "2." are dropped, but only where they count up in order: "Use fuse no. 5." keeps its 5.
+ * "1." "2." are dropped, but only where they count up in order and do not follow "no." or "cyl.": "Use fuse no. 1." keeps its 1.
  * @param {string} guidance
  * @returns {string[]}
  */
 function guidanceSteps(guidance) {
   let next = 1;
   return guidance
-    .replace(/(^|[.!?:]\s+|\n\s*)(\d{1,2})[.)]\s+/g, (match, before, number) => {
+    .replace(/(^|(?<!\b(?:no|cyl))[.!?:]\s+|\n\s*)(\d{1,2})[.)]\s+/gi, (match, before, number) => {
       if (Number(number) !== next) return match;
       next += 1;
       return `${before}\n`;

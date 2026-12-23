@@ -892,6 +892,7 @@ describe("AIAdvisorPage — verdict banner (PLAN-23)", () => {
     ["numbers on one line", "1. Check the cap. 2. Tighten it. 3. Drive again.", ["Check the cap.", "Tighten it.", "Drive again."]],
     ["numbers on their own lines, no full stops", "1) Check the cap\n2) Tighten it", ["Check the cap", "Tighten it"]],
     ["a sentence ending in a number", "Fill the tyre to 32. Check the cap. Use fuse no. 5. Then drive.", ["Fill the tyre to 32.", "Check the cap.", "Use fuse no.", "5.", "Then drive."]],
+    ["a part number that is 1", "Check fuse no. 1. It sits on the left. Check cyl. 1. Then drive.", ["Check fuse no.", "1.", "It sits on the left.", "Check cyl.", "1.", "Then drive."]],
   ])("numbers the steps once and loses no other number: %s", async (_case, guidance, steps) => {
     history([reply("m1", "diy", guidance)]);
     renderPage();
