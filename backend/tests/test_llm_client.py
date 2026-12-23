@@ -496,3 +496,67 @@ def test_classify_issue_adds_the_photo_caution_only_when_the_text_came_from_a_ph
     sent = photo.call_args.kwargs["json"]["systemInstruction"]["parts"][0]["text"]
     assert sent == SYSTEM_PROMPT + PHOTO_CAUTION
     assert "automated guess about a photo" in sent and "recommend a mechanic" in sent
+
+
+# --- extract_receipt_fields (Expenses receipt scan) -
+
+from app.services.llm_client import _parse_receipt_fields, extract_receipt_fields  # noqa: E402
+
+
+@pytest.fixture
+def beirut_today():
+    with patch("app.services.llm_client.today_in_beirut", return_value="2026-10-20"):
+        yield
+
+
+def _receipt(**over):
+    return json.dumps({"readable": True, "amount": 45.5, "currency": "USD", "date": "2026-10-05", **over})
+
+
+def test_extract_receipt_fields_returns_gemini_result_on_the_normal_path(beirut_today):
+    with patch("app.services.llm_client.httpx.post", return_value=_gemini_reply(_receipt())):
+        result = extract_receipt_fields(b"fake-image-bytes", "image/jpeg")
+
+    assert result == {"readable": True, "amount": 45.5, "currency": "USD", "date": "2026-10-05"}
+
+
+def test_extract_receipt_fields_never_falls_back_to_groq(monkeypatch):
+    monkeypatch.setattr("app.services.llm_client.GROQ_API_KEY", "test-groq-key")
+    with patch("app.services.llm_client.httpx.post", return_value=MagicMock(status_code=429)) as mock_post:
+        with pytest.raises(LLMError) as excinfo:
+            extract_receipt_fields(b"fake-image-bytes", "image/jpeg")
+
+    mock_post.assert_called_once()
+    assert str(excinfo.value) == CAMERA_SCAN_FAILURE_MESSAGE
+
+
+@pytest.mark.parametrize("text", ["", "not json", "{broken", "null", "[]", '{"readable": false, "amount": 5}', '{"readable": true, "amount": ' + "9" * 5000 + "}"])
+def test_parse_receipt_fields_defaults_to_unreadable_on_malformed_replies(text):
+    assert _parse_receipt_fields(text) == {"readable": False, "amount": None, "currency": None, "date": None}
+
+
+@pytest.mark.parametrize(
+    "amount, expected",
+    [
+        (3_000_000, 3_000_000.0), (10.006, 10.01), (0.01, 0.01), (0.004, None), (0, None), (-5, None),
+        (10**12, 1e12), (10**12 + 1, None), (True, None), ("45", None), (float("nan"), None), (float("inf"), None),
+    ],
+)
+def test_parse_receipt_fields_range_checks_the_amount(beirut_today, amount, expected):
+    assert _parse_receipt_fields(_receipt(amount=amount))["amount"] == expected
+
+
+@pytest.mark.parametrize("currency", ["EUR", None, 5, ["USD"]])
+def test_parse_receipt_fields_only_accepts_lbp_or_usd(beirut_today, currency):
+    assert _parse_receipt_fields(_receipt(currency=currency))["currency"] is None
+
+
+@pytest.mark.parametrize(
+    "value, kept",
+    [
+        ("2026-10-20", True), ("2000-01-01", True), ("2026-10-21", False), ("1999-12-31", False),
+        ("2026-02-30", False), ("05/10/2026", False), ("20261005", False), ("2026-10-05T00:00", False), (None, False), (5, False),
+    ],
+)
+def test_parse_receipt_fields_keeps_only_a_real_date_that_is_not_in_the_future(beirut_today, value, kept):
+    assert _parse_receipt_fields(_receipt(date=value))["date"] == (value if kept else None)
