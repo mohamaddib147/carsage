@@ -18,7 +18,7 @@ const LIMIT = "You've reached today's limit of 20 for this feature. It resets at
 
 // applyAccept false: the file picker's "All files" choice lets a user pick a non-image despite accept="image/*".
 const setup = () => userEvent.setup({ applyAccept: false });
-const scanInput = () => screen.getByLabelText("Scan the odometer for Mark as done");
+const scanInput = () => screen.getByLabelText("Scan odometer for Mark as done");
 const renderButton = (onReading = vi.fn()) => {
   renderSignedIn(<OdometerScanButton id="done-km-scan" label="Mark as done" onReading={onReading} />);
   return onReading;
@@ -173,5 +173,13 @@ describe("OdometerScanButton", () => {
     renderButton();
 
     expect(screen.getByText(GEMINI_PRIVACY_NOTICE)).toBeInTheDocument();
+  });
+
+  it("names the control with its visible words first (WCAG 2.5.3) and links it to the notice", () => {
+    renderButton();
+
+    // The visible label is "Scan odometer"; the accessible name must start with it (it adds what the reading is for).
+    expect(scanInput()).toHaveAccessibleName("Scan odometer for Mark as done");
+    expect(scanInput()).toHaveAccessibleDescription(GEMINI_PRIVACY_NOTICE);
   });
 });

@@ -1,0 +1,136 @@
+/* Fuel Log history table, loaded only with the Fuel Log page: stacked cards on a phone and a scroll hint.
+   Scoped under .fill-ups because Expenses shares .fuel-log-table; the longer selectors out-rank index.css's. */
+
+/* Shown while the table is wider than its box (data-scrolls, set by watchOverflow in FuelLogPage.jsx). */
+.fill-ups[data-scrolls]::before {
+  content: "Scroll sideways to see more columns.";
+  content: "Scroll sideways to see more columns." / "";
+  position: sticky;
+  left: 0;
+  display: block;
+  padding: 12px 16px 0;
+  color: var(--color-text-muted);
+  font-size: 0.8125rem;
+}
+
+/* 520 px and below: each fill-up is a stacked card. Line 1: date and the 44 px Edit and Delete. Line 2: liters, cost
+   and km/L in fixed columns (the same x in every row). Then odometer and prices, smaller; a missing one is hidden
+   from sight but still read out. */
+@media (max-width: 520px) {
+  .fill-ups .fuel-log-table,
+  .fill-ups tbody,
+  .fill-ups td {
+    display: block;
+  }
+
+  /* Out of sight but still the column headers for screen readers. */
+  .fill-ups thead,
+  .fill-ups td.fuel-log-table__none {
+    position: absolute;
+    clip-path: inset(50%);
+  }
+
+  .fill-ups tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 2px 12px;
+    padding: 0 12px 10px;
+  }
+
+  /* Empty full-width items: liters, cost and km/L start a new line under the date and actions, and the odometer and
+     prices always start another, so a wrapped km/L is never followed on its line by an unlabelled odometer. */
+  .fill-ups tr::before,
+  .fill-ups tr::after {
+    content: "";
+    flex-basis: 100%;
+    order: 1;
+  }
+
+  .fill-ups tr::after {
+    order: 2;
+  }
+
+  .fill-ups tbody tr + tr {
+    border-top: 1px solid var(--color-border);
+  }
+
+  .fill-ups .fuel-log-table td {
+    order: 1;
+    padding: 0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .fill-ups .fuel-log-table tr + tr td {
+    border: 0;
+  }
+
+  .fill-ups td::before {
+    content: attr(data-label);
+    content: attr(data-label) / "";
+    display: block;
+    color: var(--color-text-muted);
+    font-size: 0.75rem;
+  }
+
+  .fill-ups td:first-child,
+  .fill-ups td:last-child {
+    order: 0;
+    align-self: center;
+  }
+
+  .fill-ups td:first-child {
+    flex: 1 0 auto;
+    font-weight: 600;
+  }
+
+  /* Labels stay on the three key figures; the date and the prices carry their own meaning (the column headers still name them). */
+  .fill-ups td:first-child::before,
+  .fill-ups td:nth-child(n + 4):nth-child(-n + 6)::before,
+  .fill-ups .fuel-log-table__dot {
+    display: none;
+  }
+
+  /* rem, not px, so large text keeps "45.68 L" on one line; the column only grows for a longer figure. */
+  .fill-ups td:nth-child(2) {
+    flex: none;
+    min-width: 4.5rem;
+    white-space: nowrap;
+  }
+
+  .fill-ups td:nth-child(3) {
+    flex: 1;
+  }
+
+  .fill-ups td:nth-child(7) {
+    min-width: 3.5rem;
+  }
+
+  .fill-ups td:nth-child(n + 4):nth-child(-n + 6) {
+    order: 3;
+    color: var(--color-text-muted);
+    font-size: 0.8125rem;
+  }
+
+  .fill-ups td:nth-child(n + 4):nth-child(-n + 5) {
+    order: 4;
+  }
+
+  .fill-ups td:nth-child(n + 4):nth-child(-n + 6) .price__primary {
+    font-weight: 400;
+  }
+
+  .fill-ups td:last-child {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0 8px;
+  }
+
+  .fill-ups td:last-child button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
