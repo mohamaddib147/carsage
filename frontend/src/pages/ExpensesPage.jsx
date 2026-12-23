@@ -263,7 +263,6 @@ function ExpensesPage() {
     setActionError("");
     const read = [readAmount && "amount", readDate && "date"].filter(Boolean).join(" and ");
     const missing = [!readAmount && "the amount", readAmount && !readCurrency && "the currency", !readDate && "the date"].filter(Boolean).join(" and ");
-    setNotice("");
     setScanNote(`Filled in the ${read} from your receipt. Check before you save${missing ? `: ${missing} couldn't be read` : ""}.`);
   }
 

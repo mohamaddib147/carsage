@@ -587,7 +587,7 @@ def _parse_receipt_fields(text: str) -> dict:
 
     try:
         parsed = json.loads(_strip_code_fence(text))
-    except (json.JSONDecodeError, TypeError):
+    except (ValueError, TypeError):  # ValueError also covers an absurdly long number
         return dict(_EMPTY_RECEIPT_FIELDS)
 
     if not isinstance(parsed, dict) or parsed.get("readable") is not True:

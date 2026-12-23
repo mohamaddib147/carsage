@@ -530,7 +530,7 @@ def test_extract_receipt_fields_never_falls_back_to_groq(monkeypatch):
     assert str(excinfo.value) == CAMERA_SCAN_FAILURE_MESSAGE
 
 
-@pytest.mark.parametrize("text", ["", "not json", "{broken", "null", "[]", '{"readable": false, "amount": 5}'])
+@pytest.mark.parametrize("text", ["", "not json", "{broken", "null", "[]", '{"readable": false, "amount": 5}', '{"readable": true, "amount": ' + "9" * 5000 + "}"])
 def test_parse_receipt_fields_defaults_to_unreadable_on_malformed_replies(text):
     assert _parse_receipt_fields(text) == {"readable": False, "amount": None, "currency": None, "date": None}
 
