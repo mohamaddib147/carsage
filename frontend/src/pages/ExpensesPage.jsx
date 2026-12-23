@@ -587,7 +587,17 @@ function ExpensesPage() {
                       {confirmDeleteId === expense.id ? (
                         <span role="alert" className="costs-confirm">
                           Delete this expense?{" "}
-                          <button type="button" className="maintenance-danger-btn" disabled={busy} onClick={() => handleDelete(expense)}>
+                          {/* A mouse click that is the 2nd or later of a quick run (detail > 1) is the tail of a double
+                              click on the row's Delete, whatever is under the pointer. Keyboard activation has detail 0. */}
+                          <button
+                            type="button"
+                            className="maintenance-danger-btn"
+                            disabled={busy}
+                            onClick={(event) => {
+                              if (event.detail > 1) return;
+                              handleDelete(expense);
+                            }}
+                          >
                             Delete
                           </button>{" "}
                           <button type="button" className="maintenance-link-btn" onClick={() => setConfirmDeleteId(null)}>
