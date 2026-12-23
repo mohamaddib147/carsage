@@ -69,3 +69,29 @@ describe("table scroll wrappers (QA fix)", () => {
     expect(rule(".fuel-log-table-wrap")).toMatch(/overflow-x: auto/);
   });
 });
+
+describe("focus ring on the photo and scan pickers (PLAN-20)", () => {
+  // The file inputs are .sr-only, so a keyboard user's focus has to show on the label. jsdom cannot compute :has() or
+  // :focus-visible, so the stylesheet text is checked. Real Tab walks in the harness cover the rendering.
+  // \s* between the two selectors: the file may use CRLF line endings.
+  const ring =
+    /label:has\(\+ input\[type="file"\]:focus-visible\),\s*\.car-photo:has\(> input\[type="file"\]:focus-visible\) label \{([^}]*)\}/.exec(css)?.[1] ?? "";
+
+  it("covers a label placed before its input and Car Onboarding's labels after it", () => {
+    expect(ring).not.toBe("");
+  });
+
+  it("draws the standard ring, with a surface gap so it reads on a photo", () => {
+    expect(ring).toMatch(/outline: 2px solid var\(--color-primary\)/);
+    expect(ring).toMatch(/outline-offset: 2px/);
+    expect(ring).toMatch(/box-shadow: 0 0 0 2px var\(--color-surface\)/);
+  });
+
+  it("is keyboard-only: no plain :focus rule, so a mouse click draws nothing", () => {
+    expect(css).not.toMatch(/input\[type="file"\]:focus[^-]/);
+  });
+
+  it("still hides the file input itself with .sr-only, so the label is the only thing to ring", () => {
+    expect(rule(".sr-only")).toMatch(/clip-path: inset\(50%\)/);
+  });
+});
