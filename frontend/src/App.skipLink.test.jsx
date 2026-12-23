@@ -1,5 +1,5 @@
-// PLAN-18: the skip-to-content link is the first Tab stop on a page that does not move focus itself (the Advisor focuses
-// its message input on load, as before), activating it moves focus to <main> without touching the URL (so Back, the
+// PLAN-18: the skip-to-content link is the first Tab stop on every screen but the Advisor, where the
+// first Tab goes to the message input (as before); activating it moves focus to <main> without touching the URL (so Back, the
 // router, a password recovery hash and the auth redirect are unaffected), <main> is focusable only while it holds
 // that focus (a permanent tabindex would break click-then-Tab and the phone menu), and the stylesheet keeps the link
 // off screen, above the sticky header, readable, and ring-free for <main>.
