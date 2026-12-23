@@ -1006,6 +1006,8 @@ describe("AIAdvisorPage — verdict banner (PLAN-23)", () => {
       history([reply("m1", "diy", "Tighten the cap."), reply("m2", "mechanic", "Have it checked.")]);
       renderPage();
       const yes = await screen.findByRole("button", { name: "Yes" });
+      // The history's own scroll can come just after its text on a slow machine: wait for it before counting.
+      await waitFor(() => expect(scroll).toHaveBeenCalled());
       scroll.mockClear();
 
       await user.click(yes);
