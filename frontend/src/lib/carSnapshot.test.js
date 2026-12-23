@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
-import { carSnapshot, ECONOMY_LABELS, ECONOMY_SOURCE, economyOf, fuelCostTiles } from "./carSnapshot.js";
+import { carSnapshot, ECONOMY_LABELS, ECONOMY_SOURCE, economyOf, fuelCostTiles, fullCostPerKm } from "./carSnapshot.js";
+import { LBP_PER_USD } from "./currency.js";
 import { MIN_DISTANCE_FOR_TRIP_PLANNER, MIN_INTERVALS_FOR_TRIP_PLANNER, realEfficiency } from "./odometer.js";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -181,5 +182,52 @@ describe("fuelCostTiles", () => {
 
   it("gives no cost per km without a km/L", () => {
     expect(fuelCostTiles({ fuel_type: "Gasoline" }, { source: ECONOMY_SOURCE.NONE, kmPerLiter: null }, prices).perKm).toBeNull();
+  });
+});
+
+describe("fullCostPerKm", () => {
+  // 4,000 km from 1 Jun to 1 Oct at 10 km/L; $45 a fill-up, the first one left out: $180 of fuel.
+  const LOGS = [["a", "2026-06-01", 10000], ["b", "2026-07-01", 11000], ["c", "2026-08-01", 12000], ["d", "2026-09-01", 13000], ["e", "2026-10-01", 14000]]
+    .map(([id, date, km]) => fill(id, date, km, 100));
+  const spent = (spent_on, amount, currency = "USD") => ({ car_id: "car-1", spent_on, amount, currency });
+  const usd = (result) => result && { perKm: Number((result.lbp / LBP_PER_USD).toFixed(4)), distanceKm: result.distanceKm };
+
+  it("spreads fuel and every other cost, in either currency, over the km between the first and last readings", () => {
+    const expenses = [spent("2026-06-01", 100), spent("2026-08-10", 20 * LBP_PER_USD, "LBP"), spent("2026-10-01", 100)];
+    expect(usd(fullCostPerKm(LOGS, expenses, TODAY))).toEqual({ perKm: 0.1, distanceKm: 4000 }); // (180 + 220) / 4,000
+    expect(usd(fullCostPerKm([...LOGS].reverse(), [], TODAY))).toEqual({ perKm: 0.045, distanceKm: 4000 });
+  });
+
+  it("leaves out costs before the first reading and after the last", () => {
+    expect(usd(fullCostPerKm(LOGS, [spent("2026-05-31", 999), spent("2026-10-02", 999)], TODAY)).perKm).toBe(0.045);
+  });
+
+  it("looks back one year only", () => {
+    const old = [fill("x", "2025-10-21", 9000, 100), ...LOGS];
+    expect(fullCostPerKm(old, [], TODAY).distanceKm).toBe(4000);
+    expect(fullCostPerKm([fill("x", "2025-10-22", 9000, 100), ...LOGS], [], TODAY).distanceKm).toBe(5000);
+  });
+
+  it("counts a fill-up with no reading, and ignores a reading the average discards as a typo", () => {
+    const partial = fill("p", "2026-08-15", null, 10, { full_tank: false });
+    expect(usd(fullCostPerKm([...LOGS, partial], [], TODAY)).perKm).toBe(0.0563); // $225 / 4,000
+    const typo = fill("t", "2026-10-10", 1_450_000, 50);
+    expect(fullCostPerKm([...LOGS, typo], [], TODAY).distanceKm).toBe(4000);
+  });
+
+  it.each([
+    ["nothing logged", []],
+    ["one reading", [LOGS[0]]],
+    ["no readings", LOGS.map((row) => ({ ...row, odometer_km: null }))],
+    ["89 days", [fill("a", "2026-06-01", 10000, 100), fill("b", "2026-08-29", 11000, 100)]],
+    ["under 500 km", [fill("a", "2026-06-01", 10000, 100), fill("b", "2026-10-01", 10499, 100)]],
+    ["readings going backwards", [fill("a", "2026-06-01", 14000, 100), fill("b", "2026-10-01", 10000, 100)]],
+    ["most fill-ups not logged (90 km/L)", [fill("a", "2026-06-01", 10000, 100, { full_tank: false }), fill("b", "2026-10-01", 19000, 100, { full_tank: false })]],
+  ])("is null, never a misleading figure: %s", (_case, logs) => {
+    expect(fullCostPerKm(logs, [spent("2026-07-01", 600)], TODAY)).toBeNull();
+  });
+
+  it("starts at exactly 90 days and 500 km", () => {
+    expect(fullCostPerKm([fill("a", "2026-06-01", 10000, 50), fill("b", "2026-08-30", 10500, 50)], [], TODAY).distanceKm).toBe(500);
   });
 });

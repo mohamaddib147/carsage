@@ -10,9 +10,12 @@
 // Every figure comes from THIS car's rows only (filtered by car_id here, whatever the caller passes), and is
 // never NaN, zero or made up: a missing figure is null, and the economy says which source it is.
 
+import { convertAmount } from "./currency.js";
 import { GASOLINE_GRADES, priceBucketForFuelType, sortFillUps } from "./fuelLog.js";
 import { maintenanceStatus, sortByUrgency } from "./maintenance.js";
-import { latestOdometer, meetsTripPlannerFloor, realEfficiency } from "./odometer.js";
+import {
+  isPlausible, latestOdometer, meetsTripPlannerFloor, MIN_DISTANCE_FOR_TRIP_PLANNER, readingOf, realEfficiency, STEP_STATUS, stepDispositions,
+} from "./odometer.js";
 
 export const ECONOMY_SOURCE = {
   REAL: "real",
@@ -128,4 +131,37 @@ export function fuelCostTiles(car, economy, prices) {
       ? { lbp: lbpPerLiter / economy.kmPerLiter, source: economy.source }
       : null,
   };
+}
+
+/** The full cost per km needs readings at least this far apart, so one yearly bill is not spread over a few trips. */
+export const MIN_DAYS_FOR_FULL_COST = 90;
+
+/**
+ * What the car really cost per km: every logged fill-up and expense between its first and last odometer readings of
+ * the past year, over the km between them. Null rather than a misleading figure when the readings are too close
+ * (under 90 days or 500 km), or when the km don't fit the liters logged (a typo in a reading, or fill-ups not logged).
+ * @param {object[]} fuelLogs - ONE car's fuel_logs rows.
+ * @param {object[]} expenses - the SAME car's car_expenses rows.
+ * @param {string} today - today's Beirut date (YYYY-MM-DD).
+ * @returns {{ lbp: number, distanceKm: number } | null} the cost per km in LBP, and the km it rests on.
+ */
+export function fullCostPerKm(fuelLogs, expenses, today) {
+  const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
+  const dispositions = stepDispositions(fuelLogs);
+  const rows = sortFillUps(fuelLogs).reverse().filter((row) => row.filled_at >= yearAgo && row.filled_at <= today);
+  const read = rows.filter((row) => readingOf(row) != null && dispositions.get(row.id)?.status !== STEP_STATUS.DISCARDED);
+  const first = read[0];
+  const last = read[read.length - 1];
+  if (!first || Date.parse(last.filled_at) - Date.parse(first.filled_at) < MIN_DAYS_FOR_FULL_COST * 86_400_000) return null;
+  const distanceKm = readingOf(last) - readingOf(first);
+  if (distanceKm < MIN_DISTANCE_FOR_TRIP_PLANNER) return null;
+
+  // The first fill-up refilled the tank for km driven before its reading, so its fuel is left out.
+  const fills = rows.slice(rows.indexOf(first) + 1, rows.indexOf(last) + 1);
+  if (!isPlausible(distanceKm / fills.reduce((sum, row) => sum + Number(row.liters), 0))) return null;
+  const spent = expenses.filter((row) => row.spent_on >= first.filled_at && row.spent_on <= last.filled_at);
+  const lbp =
+    fills.reduce((sum, row) => sum + convertAmount(Number(row.cost_amount), row.cost_currency, "LBP"), 0) +
+    spent.reduce((sum, row) => sum + convertAmount(Number(row.amount), row.currency, "LBP"), 0);
+  return Number.isFinite(lbp) && lbp > 0 ? { lbp: lbp / distanceKm, distanceKm } : null;
 }

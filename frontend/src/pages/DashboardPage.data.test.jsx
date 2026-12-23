@@ -535,10 +535,38 @@ describe("the Cost per km and Full tank today tiles (fuel accuracy)", () => {
 
     // 95,000 LBP/L at the real 10 km/L; 50 L at 95,000.
     await waitFor(() => expect(tile("Cost per km")).toHaveTextContent("9,500 LBP/km"));
-    expect(tile("Cost per km")).toHaveTextContent("Gasoline 98 · real average");
+    expect(tile("Cost per km")).toHaveTextContent("Fuel only · Gasoline 98 · real average");
     expect(tile("Full tank today")).toHaveTextContent("4,750,000 LBP");
     expect(tile("Full tank today")).toHaveTextContent("50 L · Gasoline 98");
     expect(apiFetch).toHaveBeenCalledWith("/trip-planner/fuel-prices", { accessToken: "token" });
+  });
+
+  // 3,000 km from 1 Jun to 1 Sep at 10 km/L, $45 a fill-up (the first one left out).
+  const longRun = (n) => [0, 1, 2, 3].map((i) => fill(`car-${n}`, `l${n}-${i}`, `2026-0${6 + i}-01`, 10000 + i * 1000, 100));
+
+  it("shows the full cost, this car's expenses included, with fuel only under it, once the readings span 90 days", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-10-20T09:00:00Z"));
+    try {
+      apiFetch.mockResolvedValue(PRICES);
+      const cost = (id, carId, amount) => ({ id, car_id: carId, spent_on: "2026-07-10", category: "repair", amount, currency: "USD" });
+      mockTables({ cars: [car(1, gasoline98), car(2)], fuelLogs: longRun(1), expenses: [cost("e1", "car-1", 165), cost("e2", "car-2", 9000)] });
+      renderAt("/dashboard");
+      await settled();
+
+      await waitFor(() => expect(tile("Cost per km")).toHaveTextContent("$0.10/km")); // (135 + 165) / 3,000
+      expect(tile("Cost per km")).toHaveTextContent("All costs over 3,000 km");
+      expect(tile("Cost per km")).toHaveTextContent(/Fuel only: .*9,500 LBP\/km/);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("falls back to fuel only when the expenses can't be read", async () => {
+    apiFetch.mockResolvedValue(PRICES);
+    mockTables({ cars: [car(1, gasoline98)], fuelLogs: longRun(1), fail: { car_expenses: true } });
+    renderAt("/dashboard");
+    await waitFor(() => expect(tile("Cost per km")).toHaveTextContent("Fuel only · Gasoline 98"));
   });
 
   it("falls back to the rated km/L before the real average is reliable, and a diesel car uses the diesel price", async () => {

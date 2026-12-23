@@ -41,7 +41,7 @@ export function formatKmPerLiter(kmPerLiter) {
 }
 
 /** True for an interval's km/L inside the plausible range (inclusive). */
-function isPlausible(kmPerLiter) {
+export function isPlausible(kmPerLiter) {
   return kmPerLiter >= MIN_PLAUSIBLE_KM_PER_L && kmPerLiter <= MAX_PLAUSIBLE_KM_PER_L;
 }
 
