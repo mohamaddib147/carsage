@@ -49,6 +49,7 @@ import {
   sortExpenses,
 } from "../lib/costs.js";
 import { useActiveCar } from "../theme/useActiveCar.js";
+import { keepOrder, rich, t } from "../i18n/index.js";
 
 const EXPENSE_COLUMNS = "id, spent_on, category, amount, currency, note, created_at";
 const FUEL_COST_COLUMNS = "id, filled_at, cost_amount, cost_currency";
@@ -71,7 +72,7 @@ const CATEGORY_ICONS = {
 };
 
 // The chart's two series are not categories, so each gets its own icon in the legend (CAR-83).
-const LEGEND_ICONS = { Fuel, "Other costs": ReceiptText };
+const LEGEND_ICONS = { [t("Fuel")]: Fuel, [t("Other costs")]: ReceiptText };
 
 /**
  * A category's name with its icon beside it. The icon is decorative (aria-hidden), so the label stays
@@ -109,7 +110,7 @@ function legendLabel(value) {
 
 /** "2005 Mercedes-Benz C230" — the car as the user knows it. */
 function carLabel(car) {
-  return [car.year, car.make, car.model].filter(Boolean).join(" ");
+  return keepOrder([car.year, car.make, car.model].filter(Boolean).join(" "));
 }
 
 /**
@@ -123,7 +124,7 @@ async function fetchCarCosts(carId) {
     supabase.from("fuel_logs").select(FUEL_COST_COLUMNS).eq("car_id", carId),
   ]);
   if (expensesReply.error) {
-    return { carId, expenses: [], fuelLogs: [], error: describeActionError(expensesReply.error, "Could not load your expenses. Please try again.") };
+    return { carId, expenses: [], fuelLogs: [], error: describeActionError(expensesReply.error, t("Could not load your expenses. Please try again.")) };
   }
   return {
     carId,
@@ -145,8 +146,8 @@ function MonthTooltip({ active, payload, currency }) {
   return (
     <div className="fuel-log-chart__tooltip">
       <p className="fuel-log-chart__tooltip-date">{point.label}</p>
-      <p>Fuel: {point.fuel == null ? "none logged" : formatMoney(point.fuel, currency)}</p>
-      <p>Other costs: {point.other == null ? "none logged" : formatMoney(point.other, currency)}</p>
+      <p>{rich("Fuel: {0}", point.fuel == null ? t("none logged") : formatMoney(point.fuel, currency))}</p>
+      <p>{rich("Other costs: {0}", point.other == null ? t("none logged") : formatMoney(point.other, currency))}</p>
     </div>
   );
 }
@@ -261,9 +262,9 @@ function ExpensesPage() {
     if (readDate) setDate(readDate);
     setFieldErrors({});
     setActionError("");
-    const read = [readAmount && "amount", readDate && "date"].filter(Boolean).join(" and ");
-    const missing = [!readAmount && "the amount", readAmount && !readCurrency && "the currency", !readDate && "the date"].filter(Boolean).join(" and ");
-    setScanNote(`Filled in the ${read} from your receipt. Check before you save${missing ? `: ${missing} couldn't be read` : ""}.`);
+    const read = [readAmount && t("amount"), readDate && t("date")].filter(Boolean).join(t(" and "));
+    const missing = [!readAmount && t("the amount"), readAmount && !readCurrency && t("the currency"), !readDate && t("the date")].filter(Boolean).join(t(" and "));
+    setScanNote(t`Filled in the ${read} from your receipt. Check before you save${missing ? t`: ${missing} couldn't be read` : ""}.`);
   }
 
   /**
@@ -321,8 +322,8 @@ function ExpensesPage() {
       setDate(todayInBeirut());
       setNotice(
         failed === 0
-          ? `${categoryLabel(category)} expense added.`
-          : `Saved, but ${failed === 1 ? "1 receipt couldn't be attached. You can add it from the list below." : `${failed} receipts couldn't be attached. You can add them from the list below.`}`,
+          ? t`${categoryLabel(category)} expense added.`
+          : t`Saved, but ${failed === 1 ? t("1 receipt couldn't be attached. You can add it from the list below.") : t`${failed} receipts couldn't be attached. You can add them from the list below.`}`,
       );
     } finally {
       addingRef.current = false;
@@ -344,13 +345,13 @@ function ExpensesPage() {
     try {
       const { error } = await supabase.from("car_expenses").delete().eq("id", expense.id);
       if (error) {
-        setActionError(describeActionError(error, "Could not delete this expense. Please try again."));
+        setActionError(describeActionError(error, t("Could not delete this expense. Please try again.")));
         scrollToAlert();
         return;
       }
       await reload(selectedCarId);
       setConfirmDeleteId(null);
-      setNotice(`${categoryLabel(expense.category)} expense of ${formatFillDate(expense.spent_on)} deleted.`);
+      setNotice(t`${categoryLabel(expense.category)} expense of ${formatFillDate(expense.spent_on)} deleted.`);
     } finally {
       deletingRef.current = false;
       setBusy(false);
@@ -360,7 +361,7 @@ function ExpensesPage() {
   if (loadingCars) {
     return (
       <PageShell art="08-expenses">
-        <p role="status" className="sr-only">Loading your cars...</p>
+        <p role="status" className="sr-only">{t("Loading your cars...")}</p>
         <div className="skeleton-stack" aria-hidden="true">
           <div className="skeleton-bar skeleton-bar--w-40 skeleton-bar--h-md" />
           <div className="skeleton-bar skeleton-bar--card" />
@@ -371,9 +372,9 @@ function ExpensesPage() {
 
   if (cars.length === 0) {
     return (
-      <PageShell art="08-expenses" description="Add a car before logging its costs.">
+      <PageShell art="08-expenses" description={t("Add a car before logging its costs.")}>
         <Link className="btn-primary" to="/cars/new">
-          Add Your Car
+          {t("Add Your Car")}
         </Link>
       </PageShell>
     );
@@ -387,11 +388,11 @@ function ExpensesPage() {
   return (
     <PageShell art="08-expenses">
       <div className="route-params-card">
-        <p className="form-section-label">Add an expense</p>
+        <p className="form-section-label">{t("Add an expense")}</p>
         <form onSubmit={handleAdd} noValidate className="car-form">
           {cars.length > 1 ? (
             <div className="form-field">
-              <label htmlFor="expenseCarId">Car</label>
+              <label htmlFor="expenseCarId">{t("Car")}</label>
               <select id="expenseCarId" value={selectedCarId} onChange={(event) => handleCarChange(event.target.value)}>
                 {cars.map((car) => (
                   <option key={car.id} value={car.id}>
@@ -408,7 +409,7 @@ function ExpensesPage() {
           {scanNote && <p role="status" className="form-hint">{scanNote}</p>}
 
           <div className="form-field">
-            <label htmlFor="expenseDate">Date *</label>
+            <label htmlFor="expenseDate">{t("Date *")}</label>
             <input
               id="expenseDate"
               type="date"
@@ -422,7 +423,7 @@ function ExpensesPage() {
           </div>
 
           <div className="form-field">
-            <label htmlFor="expenseCategory">Category *</label>
+            <label htmlFor="expenseCategory">{t("Category *")}</label>
             {/* A native <option> cannot hold an icon, so the chosen category's icon sits inside the select's left padding (CAR-83). */}
             <div className="category-select">
               {SelectedCategoryIcon && <SelectedCategoryIcon size={18} className="category-select__icon" />}
@@ -432,7 +433,7 @@ function ExpensesPage() {
                 aria-invalid={fieldErrors.category ? "true" : undefined}
                 onChange={(event) => setCategory(event.target.value)}
               >
-                <option value="">Choose a category</option>
+                <option value="">{t("Choose a category")}</option>
                 {EXPENSE_CATEGORIES.map((option) => (
                   <option key={option.key} value={option.key}>
                     {option.label}
@@ -444,7 +445,7 @@ function ExpensesPage() {
           </div>
 
           <div className="form-field">
-            <label htmlFor="expenseAmount">Amount *</label>
+            <label htmlFor="expenseAmount">{t("Amount *")}</label>
             <div className="fuel-log-cost-row">
               <input
                 id="expenseAmount"
@@ -452,12 +453,12 @@ function ExpensesPage() {
                 inputMode="decimal"
                 step="any"
                 min="0"
-                placeholder="e.g. 25"
+                placeholder={t("e.g. 25")}
                 value={amount}
                 aria-invalid={fieldErrors.amount ? "true" : undefined}
                 onChange={(event) => setAmount(event.target.value)}
               />
-              <select aria-label="Currency of the amount" value={currency} onChange={(event) => setChosenCurrency(event.target.value)}>
+              <select aria-label={t("Currency of the amount")} value={currency} onChange={(event) => setChosenCurrency(event.target.value)}>
                 {CURRENCIES.map((code) => (
                   <option key={code} value={code}>
                     {code}
@@ -469,12 +470,12 @@ function ExpensesPage() {
           </div>
 
           <div className="form-field">
-            <label htmlFor="expenseNote">Note</label>
+            <label htmlFor="expenseNote">{t("Note")}</label>
             <input
               id="expenseNote"
               type="text"
               maxLength={LIMITS.EXPENSE_NOTE}
-              placeholder="e.g. Hamra parking, 3 hours"
+              placeholder={t("e.g. Hamra parking, 3 hours")}
               value={note}
               aria-invalid={fieldErrors.note ? "true" : undefined}
               onChange={(event) => setNote(event.target.value)}
@@ -485,7 +486,7 @@ function ExpensesPage() {
           <PendingPhotos
             kind="receipt"
             id="expense-photos"
-            label="this expense"
+            label={t("this expense")}
             files={pendingPhotos}
             max={MAX_MAINTENANCE_PHOTOS}
             disabled={busy}
@@ -496,42 +497,41 @@ function ExpensesPage() {
           {notice && <p role="status" className="fuel-log-saved">{notice}</p>}
 
           <button className="btn-primary btn-block" type="submit" disabled={busy}>
-            {busy ? "Saving..." : "Add Expense"}
+            {busy ? t("Saving...") : t("Add Expense")}
           </button>
         </form>
       </div>
 
-      <section className="dashboard-section" aria-label={`Cost of ownership, ${monthName}`}>
-        <h2>{monthName}{label ? ` for ${label}` : ""}</h2>
+      <section className="dashboard-section" aria-label={t`Cost of ownership, ${monthName}`}>
+        <h2>{monthName}{label ? t` for ${label}` : ""}</h2>
         {expenses === null ? (
-          <p>Loading costs...</p>
+          <p>{t("Loading costs...")}</p>
         ) : loadError ? (
           <p role="alert" className="auth-form__error">{loadError}</p>
         ) : summary.total == null ? (
           <p className="costs-empty">
-            Nothing logged for {monthName} yet. Log fill-ups in the <Link to="/fuel-log">Fuel Log</Link> and
-            other costs above to see what this car costs you each month.
+            {rich("Nothing logged for {0} yet. Log fill-ups in the <1>Fuel Log</1> and other costs above to see what this car costs you each month.", monthName, <Link to="/fuel-log" />)}
           </p>
         ) : (
           <div className="costs-summary">
             <div className="costs-summary__total">
-              <p className="costs-summary__label">Total this month</p>
+              <p className="costs-summary__label">{t("Total this month")}</p>
               <p className="costs-summary__value">
                 <Price amount={summary.total} currency="LBP" />
               </p>
             </div>
             <dl className="costs-summary__split">
               <div>
-                <dt>Fuel</dt>
-                <dd>{summary.fuel == null ? "No fill-ups logged this month" : <Price amount={summary.fuel} currency="LBP" />}</dd>
+                <dt>{t("Fuel")}</dt>
+                <dd>{summary.fuel == null ? t("No fill-ups logged this month") : <Price amount={summary.fuel} currency="LBP" />}</dd>
               </div>
               <div>
-                <dt>Other costs</dt>
-                <dd>{summary.other == null ? "No other costs this month" : <Price amount={summary.other} currency="LBP" />}</dd>
+                <dt>{t("Other costs")}</dt>
+                <dd>{summary.other == null ? t("No other costs this month") : <Price amount={summary.other} currency="LBP" />}</dd>
               </div>
             </dl>
             {summary.byCategory.length > 0 && (
-              <ul className="costs-breakdown" aria-label="Other costs by category">
+              <ul className="costs-breakdown" aria-label={t("Other costs by category")}>
                 {summary.byCategory.map((row) => (
                   <li key={row.key}>
                     <CategoryName categoryKey={row.key} />
@@ -545,48 +545,48 @@ function ExpensesPage() {
       </section>
 
       {expenses && hasChartData(chartPoints) && (
-        <section className="dashboard-section fuel-log-chart" aria-label="Monthly costs chart">
-          <h2>Last {chartPoints.length} months</h2>
+        <section className="dashboard-section fuel-log-chart" aria-label={t("Monthly costs chart")}>
+          <h2>{rich("Last {0} months", chartPoints.length)}</h2>
           <p className="fuel-log-chart__caption">
-            Fuel and other costs per month, in {primaryCurrency}. A month with nothing logged is left empty.
+            {rich("Fuel and other costs per month, in {0}. A month with nothing logged is left empty.", primaryCurrency)}
           </p>
           <div className="fuel-log-chart__wrap">
-            <ResponsiveContainer width="100%" height={240}>
+            <ResponsiveContainer style={{ direction: "ltr" }} width="100%" height={240}>
               <BarChart data={chartPoints} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
                 <XAxis dataKey="label" tick={{ fontSize: 12, fill: "var(--color-text-muted)" }} />
                 <YAxis width={76} tickFormatter={(value) => formatAxisMoney(value, primaryCurrency)} tick={{ fontSize: 12, fill: "var(--color-text-muted)" }} />
                 <Tooltip content={(tooltipProps) => <MonthTooltip {...tooltipProps} currency={primaryCurrency} />} cursor={{ fill: "var(--color-border)", opacity: 0.4 }} />
                 <Legend formatter={legendLabel} />
-                <Bar dataKey="fuel" name="Fuel" stackId="cost" fill="var(--color-primary)" />
-                <Bar dataKey="other" name="Other costs" stackId="cost" fill="var(--color-accent)" radius={[4, 4, 0, 0]} />
+                <Bar dataKey="fuel" name={t("Fuel")} stackId="cost" fill="var(--color-primary)" />
+                <Bar dataKey="other" name={t("Other costs")} stackId="cost" fill="var(--color-accent)" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
         </section>
       )}
 
-      <section className="dashboard-section" aria-label="Expense history">
-        <h2>Expenses{label ? ` for ${label}` : ""}</h2>
+      <section className="dashboard-section" aria-label={t("Expense history")}>
+        <h2>{rich("Expenses{0}", label ? t` for ${label}` : "")}</h2>
         {expenses === null ? (
-          <p>Loading expenses...</p>
+          <p>{t("Loading expenses...")}</p>
         ) : loadError ? null : expenses.length === 0 ? (
           <div className="fuel-log-empty">
-            <p className="fuel-log-empty__title">No expenses logged yet</p>
-            <p>Add a repair, parking, insurance or any other cost above. Fuel is counted from your Fuel Log.</p>
+            <p className="fuel-log-empty__title">{t("No expenses logged yet")}</p>
+            <p>{t("Add a repair, parking, insurance or any other cost above. Fuel is counted from your Fuel Log.")}</p>
           </div>
         ) : (
           <div className="fuel-log-table-wrap">
             <table className="fuel-log-table">
-              <caption className="sr-only">Expenses for {label}, newest first</caption>
+              <caption className="sr-only">{rich("Expenses for {0}, newest first", label)}</caption>
               <thead>
                 <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Category</th>
-                  <th scope="col">Amount</th>
-                  <th scope="col">Note</th>
-                  <th scope="col">Receipts</th>
-                  <th scope="col"><span className="sr-only">Actions</span></th>
+                  <th scope="col">{t("Date")}</th>
+                  <th scope="col">{t("Category")}</th>
+                  <th scope="col">{t("Amount")}</th>
+                  <th scope="col">{t("Note")}</th>
+                  <th scope="col">{t("Receipts")}</th>
+                  <th scope="col"><span className="sr-only">{t("Actions")}</span></th>
                 </tr>
               </thead>
               <tbody>
@@ -597,44 +597,35 @@ function ExpensesPage() {
                     <td>
                       <Price amount={Number(expense.amount)} currency={expense.currency} />
                     </td>
-                    <td>{expense.note || "-"}</td>
+                    <td>{expense.note ? <bdi>{t(expense.note)}</bdi> : "-"}</td>
                     <td>
                       <RecordPhotos
                         kind="receipt"
                         parentId={expense.id}
                         userId={user.id}
-                        label={`the ${categoryLabel(expense.category)} expense of ${formatFillDate(expense.spent_on)}`}
+                        label={t`the ${categoryLabel(expense.category)} expense of ${formatFillDate(expense.spent_on)}`}
                       />
                     </td>
                     <td>
                       {confirmDeleteId === expense.id ? (
                         <span role="alert" className="costs-confirm">
-                          Delete this expense?{" "}
-                          {/* A mouse click that is the 2nd or later of a quick run (detail > 1) is the tail of a double
-                              click on the row's Delete, whatever is under the pointer. Keyboard activation has detail 0. */}
-                          <button
+                          {rich("Delete this expense? <0>Delete</0> <1>Keep it</1>", <button
                             type="button"
                             className="maintenance-danger-btn"
                             disabled={busy}
                             onClick={(event) => {
                               if (event.detail > 1) return;
                               handleDelete(expense);
-                            }}
-                          >
-                            Delete
-                          </button>{" "}
-                          <button type="button" className="maintenance-link-btn" onClick={() => setConfirmDeleteId(null)}>
-                            Keep it
-                          </button>
+                            }} />, <button type="button" className="maintenance-link-btn" onClick={() => setConfirmDeleteId(null)} />)}
                         </span>
                       ) : (
                         <button
                           type="button"
                           className="maintenance-link-btn maintenance-link-btn--danger"
-                          aria-label={`Delete the ${categoryLabel(expense.category)} expense of ${formatFillDate(expense.spent_on)}`}
+                          aria-label={t`Delete the ${categoryLabel(expense.category)} expense of ${formatFillDate(expense.spent_on)}`}
                           onClick={() => setConfirmDeleteId(expense.id)}
                         >
-                          Delete
+                          {t("Delete")}
                         </button>
                       )}
                     </td>

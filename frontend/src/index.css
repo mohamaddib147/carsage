@@ -284,7 +284,7 @@ button {
   min-width: 190px;
   padding: 6px;
   list-style: none;
-  text-align: left;
+  text-align: start;
   background-color: var(--color-surface);
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
@@ -346,7 +346,7 @@ button {
 .skip-link {
   position: fixed;
   top: 12px;
-  left: 12px;
+  inset-inline-start: 12px;
   z-index: 1100;
   padding: 8px 16px;
   border-radius: 99px;
@@ -478,7 +478,7 @@ button {
   .site-nav__links,
   .site-nav__actions {
     justify-self: stretch;
-    text-align: left;
+    text-align: start;
   }
 
   .site-nav__links {
@@ -507,9 +507,9 @@ button {
   .site-nav__links > li > a.active::after,
   .site-nav__menu-btn.active::after {
     top: 6px;
-    right: auto;
+    inset-inline-end: auto;
     bottom: 6px;
-    left: -8px;
+    inset-inline-start: -8px;
     width: 3px;
     height: auto;
   }
@@ -519,7 +519,8 @@ button {
     position: static;
     transform: none;
     min-width: 0;
-    padding: 0 0 8px 16px;
+    padding-block: 0 8px;
+    padding-inline: 16px 0;
     background: none;
     border: none;
     border-radius: 0;
@@ -638,7 +639,7 @@ button {
 }
 
 .legal-content ul {
-  padding-left: 20px;
+  padding-inline-start: 20px;
 }
 
 .legal-content li {
@@ -980,12 +981,12 @@ label:has(+ input[type="file"]:focus-visible),
 
 .overlay-icon-btn--lg.overlay-icon-btn--change {
   bottom: 10px;
-  right: 10px;
+  inset-inline-end: 10px;
 }
 
 .overlay-icon-btn--lg.overlay-icon-btn--remove {
   top: 10px;
-  right: 10px;
+  inset-inline-end: 10px;
 }
 
 /* Small variant: Car Profile's round identity icon — a visible border in
@@ -1000,12 +1001,12 @@ label:has(+ input[type="file"]:focus-visible),
 
 .overlay-icon-btn--sm.overlay-icon-btn--change {
   bottom: -2px;
-  right: -2px;
+  inset-inline-end: -2px;
 }
 
 .overlay-icon-btn--sm.overlay-icon-btn--remove {
   top: -2px;
-  right: -2px;
+  inset-inline-end: -2px;
 }
 
 /* Before a file is picked, a compact clickable "well" (its own label, not
@@ -1135,7 +1136,7 @@ label:has(+ input[type="file"]:focus-visible),
 .car-profile__field-icon {
   position: absolute;
   top: 0;
-  right: calc(100% + var(--spacing-unit) * 2);
+  inset-inline-end: calc(100% + var(--spacing-unit) * 2);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1950,7 +1951,7 @@ label:has(+ input[type="file"]:focus-visible),
 
 .route-input-row__marker {
   position: absolute;
-  left: 12px;
+  inset-inline-start: 12px;
   width: 10px;
   height: 10px;
   border-radius: 999px;
@@ -1969,7 +1970,7 @@ label:has(+ input[type="file"]:focus-visible),
 }
 
 .route-input-row input {
-  padding-left: 36px;
+  padding-inline-start: 36px;
 }
 
 .trip-result-card {
@@ -2027,13 +2028,13 @@ label:has(+ input[type="file"]:focus-visible),
 
   .trip-planner .trip-result__field dt {
     position: relative;
-    padding-left: 28px;
+    padding-inline-start: 28px;
     line-height: 1.7; /* leaves room for the 18 px info button, so neither tile grows taller than its neighbour */
   }
 
   .trip-planner .trip-result__icon {
     position: absolute;
-    left: 0;
+    inset-inline-start: 0;
   }
 
   .trip-result-hold {
@@ -2093,7 +2094,7 @@ label:has(+ input[type="file"]:focus-visible),
   background: none;
   color: inherit;
   font: inherit;
-  text-align: left;
+  text-align: start;
 }
 
 .trip-recent__route {
@@ -2296,7 +2297,7 @@ label:has(+ input[type="file"]:focus-visible),
   display: flex;
   flex-direction: column;
   gap: 16px;
-  text-align: left;
+  text-align: start;
 }
 
 /* Professional-polish pass (no Jira task): "Forgot password?" / "Back to
@@ -2643,7 +2644,7 @@ label:has(+ input[type="file"]:focus-visible),
 .advisor-bubble--user {
   align-self: flex-end;
   background-color: var(--color-input-bg);
-  border-bottom-right-radius: 4px;
+  border-end-end-radius: 4px;
 }
 
 .advisor-bubble--assistant {
@@ -2653,7 +2654,7 @@ label:has(+ input[type="file"]:focus-visible),
   /* Fixed, not the car's primary: a red Ferrari bubble hid the red verdict and made a DIY reply look like a warning. */
   background-color: var(--bp-surface);
   color: #ffffff;
-  border-bottom-left-radius: 4px;
+  border-end-start-radius: 4px;
 }
 
 .advisor-bubble--loading {
@@ -2728,7 +2729,7 @@ label:has(+ input[type="file"]:focus-visible),
 
 .advisor-steps {
   margin: 0;
-  padding-left: 1.25em;
+  padding-inline-start: 1.25em;
 }
 
 .advisor-steps li {
@@ -2974,7 +2975,7 @@ label:has(+ input[type="file"]:focus-visible),
   position: relative;
   display: inline-flex;
   vertical-align: middle;
-  margin-left: 6px;
+  margin-inline-start: 6px;
 }
 
 .info-tip__button {
@@ -3005,7 +3006,7 @@ label:has(+ input[type="file"]:focus-visible),
   position: absolute;
   z-index: 10;
   top: calc(100% + 6px);
-  left: 0;
+  inset-inline-start: 0;
   width: 240px;
   max-width: 70vw;
   padding: 10px 12px;
@@ -3137,7 +3138,7 @@ label:has(+ input[type="file"]:focus-visible),
   display: inline-block;
   width: 0.5em;
   height: 0.5em;
-  margin-left: 0.1em;
+  margin-inline-start: 0.1em;
   border-top: 2px solid currentColor;
   border-right: 2px solid currentColor;
   transform: rotate(45deg);
@@ -3337,7 +3338,7 @@ label:has(+ input[type="file"]:focus-visible),
 .maintenance-notice {
   margin: 0 0 16px;
   padding: 8px 12px;
-  border-left: 3px solid var(--color-accent);
+  border-inline-start: 3px solid var(--color-accent);
   background-color: var(--color-surface);
   border-radius: var(--radius-base);
   font-size: 0.875rem;
@@ -3712,13 +3713,13 @@ label:has(+ input[type="file"]:focus-visible),
 .category-select__icon {
   position: absolute;
   top: 50%;
-  left: 12px;
+  inset-inline-start: 12px;
   transform: translateY(-50%);
   pointer-events: none;
 }
 
 .category-select select {
-  padding-left: calc(var(--spacing-unit) * 4.5);
+  padding-inline-start: calc(var(--spacing-unit) * 4.5);
 }
 
 .costs-confirm {
@@ -3797,7 +3798,7 @@ label:has(+ input[type="file"]:focus-visible),
 }
 
 .dashboard-maintenance__when {
-  margin-left: auto;
+  margin-inline-start: auto;
 }
 
 .dashboard-maintenance__more {
@@ -3896,7 +3897,7 @@ label:has(+ input[type="file"]:focus-visible),
 .fuel-log-table th,
 .fuel-log-table td {
   padding: 12px 16px;
-  text-align: left;
+  text-align: start;
   white-space: nowrap;
 }
 
@@ -4303,7 +4304,7 @@ textarea[aria-invalid="true"] {
 
 .bp-hero::after {
   top: -45%;
-  right: 4%;
+  inset-inline-end: 4%;
   width: 39vw;
   aspect-ratio: 1;
   border: 1px solid #a6efda38;
@@ -4320,7 +4321,8 @@ textarea[aria-invalid="true"] {
   max-width: var(--bp-content);
   min-height: 310px;
   margin: 0 auto;
-  padding: 36px 0 70px 28px;
+  padding-block: 36px 70px;
+  padding-inline: 28px 0;
 }
 
 .bp-hero__intro {
@@ -4369,7 +4371,7 @@ textarea[aria-invalid="true"] {
 .bp-hero__wall {
   position: absolute;
   top: 0;
-  right: -3%;
+  inset-inline-end: -3%;
   bottom: 36px;
   z-index: -1;
   display: flex;
@@ -4495,7 +4497,7 @@ textarea[aria-invalid="true"] {
 }
 
 .bp-hero--landing .bp-hero__wall {
-  right: -7%;
+  inset-inline-end: -7%;
   bottom: 0;
   width: 67%;
   mix-blend-mode: normal;
@@ -4514,7 +4516,7 @@ textarea[aria-invalid="true"] {
 /* The 404's road illustration, contained on the right. */
 .bp-hero--not-found .bp-hero__wall {
   top: 2%;
-  right: -6%;
+  inset-inline-end: -6%;
   bottom: 2%;
   width: 60%;
 }
@@ -4540,7 +4542,8 @@ textarea[aria-invalid="true"] {
   grid-row: 2;
   width: auto;
   min-height: 340px;
-  margin: 20px 0 0 -3%;
+  margin-block: 20px 0;
+  margin-inline: -3% 0;
 }
 
 /* The card starts 36 px below the band's top edge, as in the handoff, and uses the page's dark text (the hero's own text is light). */
@@ -4695,3 +4698,34 @@ textarea[aria-invalid="true"] {
 .fuel-month select { min-height: 44px; padding: .5rem; border-radius: .5rem; background: inherit; border: 1px solid var(--color-border); }
 .form-field label.fuel-full { display: flex; align-items: center; gap: .6rem; min-height: 44px; }
 .form-field .fuel-full input { width: 1.2rem; height: 1.2rem; accent-color: var(--color-primary); }
+
+/* Arabic (right to left). The layout follows the page direction by itself (logical properties above); this block only
+   turns what has a fixed side. Arabic letters are joined, so no letter spacing, and they come from the system's font:
+   the two brand fonts have Latin letters only. */
+[dir="rtl"] {
+  --font-body: "Manrope", "Segoe UI", system-ui, sans-serif;
+  --font-heading: "Space Grotesk", "Segoe UI", system-ui, sans-serif;
+}
+
+[dir="rtl"] * {
+  letter-spacing: 0 !important;
+}
+
+[dir="rtl"] .advanced-options:not([open]) .advanced-options__toggle::before {
+  transform: rotate(225deg);
+}
+
+[dir="rtl"] .bp-hero::before {
+  mask-image: linear-gradient(270deg, #0001, #000);
+}
+
+@media (min-width: 701px) {
+  [dir="rtl"] .bp-hero--landing .bp-hero__wall img {
+    mask-image: linear-gradient(270deg, transparent, #000 41%);
+  }
+}
+
+/* Charts stay left to right, but each Arabic label is read right to left. */
+[dir="rtl"] .recharts-text * {
+  unicode-bidi: plaintext;
+}

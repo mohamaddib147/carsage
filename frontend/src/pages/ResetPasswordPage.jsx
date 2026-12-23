@@ -17,6 +17,7 @@ import BlueprintHero from "../components/BlueprintHero.jsx";
 import Logo from "../components/Logo.jsx";
 import { LIMITS, describeAuthError } from "../lib/limits.js";
 import { ArrowRight } from "../components/icons.jsx";
+import { t } from "../i18n/index.js";
 
 /**
  * Lets someone who followed a password-reset email link set a new password.
@@ -39,11 +40,11 @@ function ResetPasswordPage() {
     setError("");
 
     if (password.length < LIMITS.PASSWORD_MIN) {
-      setError(`Password must be at least ${LIMITS.PASSWORD_MIN} characters.`);
+      setError(t`Password must be at least ${LIMITS.PASSWORD_MIN} characters.`);
       return;
     }
     if (password !== confirmPassword) {
-      setError("Passwords don't match.");
+      setError(t("Passwords don't match."));
       return;
     }
 
@@ -70,41 +71,41 @@ function ResetPasswordPage() {
           <Logo mark />
         </div>
 
-        <h2 className="auth-card__title">Set a new password</h2>
+        <h2 className="auth-card__title">{t("Set a new password")}</h2>
 
         {loading ? (
-          <p className="auth-card__subtitle">Loading...</p>
+          <p className="auth-card__subtitle">{t("Loading...")}</p>
         ) : !user ? (
           <>
             <p className="auth-card__subtitle">
-              This reset link has expired or was already used. Request a new one from the Log In page.
+              {t("This reset link has expired or was already used. Request a new one from the Log In page.")}
             </p>
             {/* CAR-73: a way forward instead of a dead end. "Request a new link"
                 opens Log In on its "Forgot password?" form. */}
             <div className="auth-card__actions">
               <Link className="btn-primary" to="/login">
-                Back to Log In
+                {t("Back to Log In")}
               </Link>
               <Link className="btn-secondary" to="/login" state={{ mode: "forgot" }}>
-                Request a new link
+                {t("Request a new link")}
               </Link>
             </div>
           </>
         ) : done ? (
           <p role="status" className="auth-form__info">
-            Password updated. Taking you to your dashboard...
+            {t("Password updated. Taking you to your dashboard...")}
           </p>
         ) : (
           <form onSubmit={handleSubmit} noValidate className="auth-card__form">
             <div className="form-field">
-              <label htmlFor="newPassword">New password</label>
+              <label htmlFor="newPassword">{t("New password")}</label>
               <div className="auth-card__password-row">
                 <input
                   id="newPassword"
                   name="newPassword"
                   type={showPassword ? "text" : "password"}
                   autoComplete="new-password"
-                  placeholder={`At least ${LIMITS.PASSWORD_MIN} characters`}
+                  placeholder={t`At least ${LIMITS.PASSWORD_MIN} characters`}
                   maxLength={LIMITS.PASSWORD_MAX}
                   value={password}
                   onChange={(event) => setPassword(event.target.value)}
@@ -113,15 +114,15 @@ function ResetPasswordPage() {
                   type="button"
                   className="auth-card__password-toggle"
                   onClick={() => setShowPassword((previous) => !previous)}
-                  aria-label={showPassword ? "Hide password" : "Show password"}
+                  aria-label={showPassword ? t("Hide password") : t("Show password")}
                   aria-pressed={showPassword}
                 >
-                  {showPassword ? "Hide" : "Show"}
+                  {showPassword ? t("Hide") : t("Show")}
                 </button>
               </div>
             </div>
             <div className="form-field">
-              <label htmlFor="confirmPassword">Confirm new password</label>
+              <label htmlFor="confirmPassword">{t("Confirm new password")}</label>
               <input
                 id="confirmPassword"
                 name="confirmPassword"
@@ -140,7 +141,7 @@ function ResetPasswordPage() {
             )}
 
             <button className="btn-primary auth-card__submit" type="submit" disabled={submitting}>
-              Set new password
+              {t("Set new password")}
               <ArrowRight size={18} />
             </button>
           </form>

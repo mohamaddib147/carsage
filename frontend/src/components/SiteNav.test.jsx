@@ -764,6 +764,8 @@ describe("SiteNav sticky header, active state and keyboard (CAR-77)", () => {
     expect(screen.getByRole("link", { name: "Trip Planner" })).toHaveFocus();
     await user.tab();
     expect(screen.getByRole("link", { name: "AI Advisor" })).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "العربية" })).toHaveFocus();
     // The Dashboard shows prices, so the USD | LBP switch is inline in the bar, before Log Out (CAR-64).
     await user.tab();
     expect(screen.getByRole("button", { name: "USD" })).toHaveFocus();

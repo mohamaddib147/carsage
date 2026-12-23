@@ -4,6 +4,8 @@
 // new API call. The thresholds are the ticket's starting point (adjust
 // here if they don't feel right against real data).
 
+import { t } from "../i18n/index.js";
+
 /** Upper bound (inclusive) of "Light": under 10% slower than baseline. */
 export const LIGHT_MAX_INCREASE = 0.1;
 /** Upper bound (inclusive) of "Moderate": 10–30% slower; above is Heavy. */
@@ -29,10 +31,10 @@ export function getTrafficLevel(durationMin, durationInTrafficMin) {
   const increase = (durationInTrafficMin - durationMin) / durationMin;
 
   if (increase < LIGHT_MAX_INCREASE) {
-    return { level: "light", label: "Light Traffic" };
+    return { level: "light", label: t("Light Traffic") };
   }
   if (increase <= MODERATE_MAX_INCREASE) {
-    return { level: "moderate", label: "Moderate Traffic" };
+    return { level: "moderate", label: t("Moderate Traffic") };
   }
-  return { level: "heavy", label: "Heavy Traffic" };
+  return { level: "heavy", label: t("Heavy Traffic") };
 }

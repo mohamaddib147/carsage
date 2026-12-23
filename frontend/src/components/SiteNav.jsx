@@ -28,6 +28,7 @@ import Logo from "./Logo.jsx";
 import CurrencyToggle from "./CurrencyToggle.jsx";
 import { PRICE_PAGES } from "../lib/currency.js";
 import { ChevronDown } from "./icons.jsx";
+import { language, switchLanguage, t } from "../i18n/index.js";
 
 // CAR-62: the per-car screens sit under one menu so the bar stays at four items (and
 // doesn't wrap on phones) as Maintenance and, later, Expenses are added. Adding a car is
@@ -43,19 +44,19 @@ import { ChevronDown } from "./icons.jsx";
  */
 function manageCarLinks(activeCarId) {
   return [
-    { to: activeCarId ? `/cars/${encodeURIComponent(activeCarId)}` : "/cars/mine", label: "Car Profile" },
-    { to: "/fuel-log", label: "Fuel Log" },
-    { to: "/maintenance", label: "Maintenance" },
-    { to: "/expenses", label: "Expenses" },
-    { to: "/cars/new", label: "Add a car" },
+    { to: activeCarId ? `/cars/${encodeURIComponent(activeCarId)}` : "/cars/mine", label: t("Car Profile") },
+    { to: "/fuel-log", label: t("Fuel Log") },
+    { to: "/maintenance", label: t("Maintenance") },
+    { to: "/expenses", label: t("Expenses") },
+    { to: "/cars/new", label: t("Add a car") },
   ];
 }
 
 const CENTER_LINKS = [
-  { to: "/dashboard", label: "Dashboard" },
-  { menu: "Manage car" },
-  { to: "/trip-planner", label: "Trip Planner" },
-  { to: "/advisor", label: "AI Advisor" },
+  { to: "/dashboard", label: t("Dashboard") },
+  { menu: t("Manage car") },
+  { to: "/trip-planner", label: t("Trip Planner") },
+  { to: "/advisor", label: t("AI Advisor") },
 ];
 
 /** True when the current path is one of the Manage car screens (any car's profile included). */
@@ -178,8 +179,8 @@ function NavMenu({ label, links }) {
 
 // Signed-out nav: anchors on the Landing page (its sections carry these ids).
 const MARKETING_LINKS = [
-  { hash: "#features", label: "Features" },
-  { hash: "#how-it-works", label: "How it works" },
+  { hash: "#features", label: t("Features") },
+  { hash: "#how-it-works", label: t("How it works") },
 ];
 
 /** CAR-77: how far the page must scroll before the sticky header casts its shadow. */
@@ -283,7 +284,7 @@ function SiteNav() {
       onKeyDown={handleNavKeyDown}
       onBlur={handleNavBlur}
     >
-      <NavLink to="/" end className="site-nav__brand" aria-label="CarSage home">
+      <NavLink to="/" end className="site-nav__brand" aria-label={t("CarSage home")}>
         <Logo onDark />
       </NavLink>
 
@@ -300,7 +301,7 @@ function SiteNav() {
           onClick={togglePanel}
         >
           <span className="site-nav__toggle-icon" aria-hidden="true" />
-          Menu
+          {t("Menu")}
         </button>
       )}
 
@@ -329,9 +330,20 @@ function SiteNav() {
         </ul>
 
         <div className="site-nav__actions">
+          {/* Named in the language it switches to, so someone who can't read this one can find it. */}
+          {status !== "loading" && (
+            <button
+              type="button"
+              className="site-nav__logout"
+              lang={language === "ar" ? "en" : "ar"}
+              onClick={() => switchLanguage(language === "ar" ? "en" : "ar")}
+            >
+              {language === "ar" ? "English" : "العربية"}
+            </button>
+          )}
           {status === "signedOut" && (
             <NavLink to="/login" className="site-nav__auth-link">
-              Sign Up / Log In
+              {t("Sign Up / Log In")}
             </NavLink>
           )}
           {status === "signedIn" && (
@@ -344,7 +356,7 @@ function SiteNav() {
                 aria-busy={loggingOut}
                 onClick={handleLogOut}
               >
-                Log Out
+                {t("Log Out")}
               </button>
             </>
           )}

@@ -42,6 +42,7 @@ import BrandBadge from "../theme/BrandBadge.jsx";
 import { hasBrandBadge } from "../theme/brandAssets.js";
 import { Check } from "../components/icons.jsx";
 import { CalendarDays, Camera, Car, Cog, Cylinder, Fuel, Gauge, Hash, IdCard, Repeat, Settings2, Tag, Trash2, Wrench } from "../components/iconsMore.jsx";
+import { keepOrder, t } from "../i18n/index.js";
 
 // QA fix: letters, digits, hyphens and underscores only (a real id is a UUID; tests use short ones).
 const CAR_ID_PATTERN = /^[A-Za-z0-9_-]+$/;
@@ -65,18 +66,18 @@ const FUEL_TYPE_OPTIONS = [
 ];
 
 const FIELD_LABELS = {
-  make: "Make",
-  model: "Model",
-  year: "Year",
-  engine_type: "Engine Type",
-  fuel_type: "Fuel Type",
-  fuel_efficiency: "Fuel Efficiency (km/L)",
-  preferred_fuel_grade: "Gasoline Grade",
-  cylinders: "Cylinders",
-  fuel_tank_capacity_liters: "Fuel Tank Capacity (L)",
-  drivetrain: "Drivetrain",
-  transmission: "Transmission",
-  license_plate: "License Plate",
+  make: t("Make"),
+  model: t("Model"),
+  year: t("Year"),
+  engine_type: t("Engine Type"),
+  fuel_type: t("Fuel Type"),
+  fuel_efficiency: t("Fuel Efficiency (km/L)"),
+  preferred_fuel_grade: t("Gasoline Grade"),
+  cylinders: t("Cylinders"),
+  fuel_tank_capacity_liters: t("Fuel Tank Capacity (L)"),
+  drivetrain: t("Drivetrain"),
+  transmission: t("Transmission"),
+  license_plate: t("License Plate"),
   vin: "VIN",
 };
 
@@ -102,9 +103,9 @@ const FIELD_ICONS = {
 // The spec rows, grouped (Blueprint spec sheet). Each group is its own <dl> under a heading, in the order the
 // page reads, so the two-column layout on a wide screen keeps DOM order equal to visual order.
 const SPEC_GROUPS = [
-  { title: "Identity", fields: ["make", "model", "year", "license_plate", "vin"] },
-  { title: "Engine and drive", fields: ["engine_type", "cylinders", "drivetrain", "transmission"] },
-  { title: "Fuel", fields: ["fuel_type", "preferred_fuel_grade", "fuel_efficiency", "fuel_tank_capacity_liters"] },
+  { title: t("Identity"), fields: ["make", "model", "year", "license_plate", "vin"] },
+  { title: t("Engine and drive"), fields: ["engine_type", "cylinders", "drivetrain", "transmission"] },
+  { title: t("Fuel"), fields: ["fuel_type", "preferred_fuel_grade", "fuel_efficiency", "fuel_tank_capacity_liters"] },
 ];
 
 /**
@@ -129,6 +130,7 @@ function specText(field, car) {
   const value =
     field === "preferred_fuel_grade" ? gradeLabel(car.fuel_type, car.preferred_fuel_grade)
     : field === "drivetrain" ? formatDrivetrain(car.drivetrain)
+    : field === "fuel_type" ? car.fuel_type && t(car.fuel_type)
     : field === "transmission" ? formatTransmission(car.transmission)
     : car[field];
   const text = String(value ?? "").trim();
@@ -167,31 +169,31 @@ function toFormValues(car) {
  */
 function validate(form, savedVin) {
   const errors = {};
-  if (!form.make.trim()) errors.make = "Make is required.";
-  if (!form.model.trim()) errors.model = "Model is required.";
-  if (!form.fuel_type) errors.fuel_type = "Fuel type is required.";
+  if (!form.make.trim()) errors.make = t("Make is required.");
+  if (!form.model.trim()) errors.model = t("Model is required.");
+  if (!form.fuel_type) errors.fuel_type = t("Fuel type is required.");
 
   const currentYear = new Date().getFullYear();
   if (!form.year.trim()) {
-    errors.year = "Year is required.";
+    errors.year = t("Year is required.");
   } else {
     const yearNumber = Number(form.year);
     if (!Number.isInteger(yearNumber) || yearNumber < 1900 || yearNumber > currentYear + 1) {
-      errors.year = `Enter a valid year between 1900 and ${currentYear + 1}.`;
+      errors.year = t`Enter a valid year between 1900 and ${currentYear + 1}.`;
     }
   }
 
   if (form.fuel_efficiency.trim()) {
     const efficiencyNumber = Number(form.fuel_efficiency);
     if (!Number.isFinite(efficiencyNumber) || efficiencyNumber <= 0) {
-      errors.fuel_efficiency = "Fuel efficiency must be a positive number.";
+      errors.fuel_efficiency = t("Fuel efficiency must be a positive number.");
     }
   }
 
   if (form.cylinders.trim()) {
     const cylindersNumber = Number(form.cylinders);
     if (!Number.isInteger(cylindersNumber) || cylindersNumber <= 0) {
-      errors.cylinders = "Cylinders must be a positive whole number.";
+      errors.cylinders = t("Cylinders must be a positive whole number.");
     }
   }
 
@@ -404,7 +406,7 @@ function CarProfilePage() {
       const previousPath = car.photo_path;
       const { path, error: uploadError } = await uploadCarPhoto(user.id, car.id, file);
       if (uploadError) {
-        setPhotoError("Could not upload that photo. Please try again.");
+        setPhotoError(t("Could not upload that photo. Please try again."));
         return;
       }
 
@@ -473,7 +475,7 @@ function CarProfilePage() {
       .eq("id", user.id);
 
     if (error) {
-      setDefaultError("Couldn't save that, try again.");
+      setDefaultError(t("Couldn't save that, try again."));
     } else {
       setDefaultCarId(car.id);
     }
@@ -505,7 +507,7 @@ function CarProfilePage() {
     try {
       const { error } = await supabase.from("cars").delete().eq("id", car.id);
       if (error) {
-        setDeleteError(describeActionError(error, "Could not delete this car. Please try again."));
+        setDeleteError(describeActionError(error, t("Could not delete this car. Please try again.")));
         return;
       }
       await deleteCarPhoto(car.photo_path);
@@ -583,7 +585,7 @@ function CarProfilePage() {
   if (loading) {
     return (
       <PageShell art="04-car-profile">
-        <p role="status" className="sr-only">Loading your car...</p>
+        <p role="status" className="sr-only">{t("Loading your car...")}</p>
         <div className="profile-header" aria-hidden="true">
           <span className="skeleton-bar skeleton-bar--avatar" />
           <div className="profile-header__info skeleton-stack">
@@ -601,12 +603,12 @@ function CarProfilePage() {
   if (problem) {
     const missing = problem === "missing";
     return (
-      <PageShell art="04-car-profile" title={missing ? "Car not found" : "Couldn't load this car"} description={missing ? "That car doesn't exist, or it isn't one of yours." : "Check your connection and try again."}>
+      <PageShell art="04-car-profile" title={missing ? t("Car not found") : t("Couldn't load this car")} description={missing ? t("That car doesn't exist, or it isn't one of yours.") : t("Check your connection and try again.")}>
         <Link className="btn-primary" to="/dashboard">
-          Go to Dashboard
+          {t("Go to Dashboard")}
         </Link>{" "}
         <Link className="maintenance-link-btn" to="/cars/mine">
-          View your cars
+          {t("View your cars")}
         </Link>
       </PageShell>
     );
@@ -614,9 +616,9 @@ function CarProfilePage() {
 
   if (notFound) {
     return (
-      <PageShell art="04-car-profile" description="You haven't added a car yet.">
+      <PageShell art="04-car-profile" description={t("You haven't added a car yet.")}>
         <Link className="btn-primary" to="/cars/new">
-          Add Your Car
+          {t("Add Your Car")}
         </Link>
       </PageShell>
     );
@@ -624,38 +626,38 @@ function CarProfilePage() {
 
   if (isEditing) {
     return (
-      <PageShell art="04-car-profile" title="Edit Car" description={`${car.make} ${car.model}`}>
+      <PageShell art="04-car-profile" title={t("Edit Car")} description={`${car.make} ${car.model}`}>
         <form onSubmit={handleSave} noValidate className="car-form">
           <div className="form-grid">
             <div className="form-field">
-              <label htmlFor="make">Make *</label>
-              <input id="make" placeholder="e.g. Toyota" type="text" maxLength={LIMITS.MAKE_MODEL} value={form.make} onChange={handleChange("make")} />
+              <label htmlFor="make">{t("Make *")}</label>
+              <input id="make" placeholder={t("e.g. Toyota")} type="text" maxLength={LIMITS.MAKE_MODEL} value={form.make} onChange={handleChange("make")} />
               {fieldErrors.make && (
                 <p role="alert" className="auth-form__error">{fieldErrors.make}</p>
               )}
             </div>
 
             <div className="form-field">
-              <label htmlFor="model">Model *</label>
-              <input id="model" placeholder="e.g. Corolla" type="text" maxLength={LIMITS.MAKE_MODEL} value={form.model} onChange={handleChange("model")} />
+              <label htmlFor="model">{t("Model *")}</label>
+              <input id="model" placeholder={t("e.g. Corolla")} type="text" maxLength={LIMITS.MAKE_MODEL} value={form.model} onChange={handleChange("model")} />
               {fieldErrors.model && (
                 <p role="alert" className="auth-form__error">{fieldErrors.model}</p>
               )}
             </div>
 
             <div className="form-field">
-              <label htmlFor="year">Year *</label>
-              <input id="year" placeholder="e.g. 2020" type="number" value={form.year} onChange={handleChange("year")} />
+              <label htmlFor="year">{t("Year *")}</label>
+              <input id="year" placeholder={t("e.g. 2020")} type="number" value={form.year} onChange={handleChange("year")} />
               {fieldErrors.year && (
                 <p role="alert" className="auth-form__error">{fieldErrors.year}</p>
               )}
             </div>
 
             <div className="form-field">
-              <label htmlFor="engine_type">Engine Type</label>
+              <label htmlFor="engine_type">{t("Engine Type")}</label>
               <input
                 id="engine_type"
-                placeholder="e.g. 2.5L Inline-4"
+                placeholder={t("e.g. 2.5L Inline-4")}
                 type="text" maxLength={LIMITS.ENGINE_TYPE}
                 value={form.engine_type}
                 onChange={handleChange("engine_type")}
@@ -668,16 +670,16 @@ function CarProfilePage() {
             </div>
 
             <div className="form-field">
-              <label htmlFor="fuel_type">Fuel Type *</label>
+              <label htmlFor="fuel_type">{t("Fuel Type *")}</label>
               <select
                 id="fuel_type"
                 value={form.fuel_type}
                 onChange={handleChange("fuel_type")}
               >
-                <option value="">Select a fuel type</option>
+                <option value="">{t("Select a fuel type")}</option>
                 {FUEL_TYPE_OPTIONS.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {t(option)}
                   </option>
                 ))}
               </select>
@@ -688,7 +690,7 @@ function CarProfilePage() {
 
             {gradeLabel(form.fuel_type) && (
               <div className="form-field">
-                <label htmlFor="preferred_fuel_grade">Gasoline Grade</label>
+                <label htmlFor="preferred_fuel_grade">{t("Gasoline Grade")}</label>
                 <select
                   id="preferred_fuel_grade"
                   aria-describedby="preferredFuelGradeHint"
@@ -700,16 +702,16 @@ function CarProfilePage() {
                   ))}
                 </select>
                 <p id="preferredFuelGradeHint" className="form-field__hint">
-                  The grade you usually buy. Fuel Log and Trip Planner use its weekly price.
+                  {t("The grade you usually buy. Fuel Log and Trip Planner use its weekly price.")}
                 </p>
               </div>
             )}
 
             <div className="form-field">
-              <label htmlFor="fuel_efficiency">Fuel Efficiency (km/L)</label>
+              <label htmlFor="fuel_efficiency">{t("Fuel Efficiency (km/L)")}</label>
               <input
                 id="fuel_efficiency"
-                placeholder="e.g. 11.5"
+                placeholder={t("e.g. 11.5")}
                 type="number" max={LIMITS.MAX_FUEL_EFFICIENCY}
                 step="0.1"
                 value={form.fuel_efficiency}
@@ -721,10 +723,10 @@ function CarProfilePage() {
             </div>
 
             <div className="form-field">
-              <label htmlFor="cylinders">Cylinders</label>
+              <label htmlFor="cylinders">{t("Cylinders")}</label>
               <input
                 id="cylinders"
-                placeholder="e.g. 4"
+                placeholder={t("e.g. 4")}
                 type="number" max={LIMITS.MAX_CYLINDERS}
                 value={form.cylinders}
                 onChange={handleChange("cylinders")}
@@ -735,10 +737,10 @@ function CarProfilePage() {
             </div>
 
             <div className="form-field">
-              <label htmlFor="fuel_tank_capacity_liters">Fuel Tank Capacity (L)</label>
+              <label htmlFor="fuel_tank_capacity_liters">{t("Fuel Tank Capacity (L)")}</label>
               <input
                 id="fuel_tank_capacity_liters"
-                placeholder="e.g. 50"
+                placeholder={t("e.g. 50")}
                 type="number"
                 min="1"
                 step="0.1"
@@ -753,10 +755,10 @@ function CarProfilePage() {
             </div>
 
             <div className="form-field">
-              <label htmlFor="drivetrain">Drivetrain</label>
+              <label htmlFor="drivetrain">{t("Drivetrain")}</label>
               <input
                 id="drivetrain"
-                placeholder="e.g. fwd, rwd, awd"
+                placeholder={t("e.g. fwd, rwd, awd")}
                 type="text" maxLength={LIMITS.DRIVETRAIN}
                 value={form.drivetrain}
                 onChange={handleChange("drivetrain")}
@@ -769,10 +771,10 @@ function CarProfilePage() {
             </div>
 
             <div className="form-field">
-              <label htmlFor="transmission">Transmission</label>
+              <label htmlFor="transmission">{t("Transmission")}</label>
               <input
                 id="transmission"
-                placeholder="e.g. Automatic"
+                placeholder={t("e.g. Automatic")}
                 type="text" maxLength={LIMITS.TRANSMISSION}
                 value={form.transmission}
                 onChange={handleChange("transmission")}
@@ -785,10 +787,10 @@ function CarProfilePage() {
             </div>
 
             <div className="form-field">
-              <label htmlFor="license_plate">License Plate</label>
+              <label htmlFor="license_plate">{t("License Plate")}</label>
               <input
                 id="license_plate"
-                placeholder="e.g. 7XYZ890"
+                placeholder={t("e.g. 7XYZ890")}
                 type="text" maxLength={LIMITS.LICENSE_PLATE}
                 value={form.license_plate}
                 onChange={handleChange("license_plate")}
@@ -801,8 +803,8 @@ function CarProfilePage() {
             </div>
 
             <div className="form-field">
-              <label htmlFor="vin">VIN</label>
-              <input id="vin" placeholder="e.g. 4S4BSANC8M3801249" type="text" value={form.vin} onChange={handleChange("vin")} />
+              <label htmlFor="vin">{t("VIN")}</label>
+              <input id="vin" placeholder={t("e.g. 4S4BSANC8M3801249")} type="text" value={form.vin} onChange={handleChange("vin")} />
               {fieldErrors.vin && (
                 <p role="alert" className="auth-form__error">
                   {fieldErrors.vin}
@@ -817,10 +819,10 @@ function CarProfilePage() {
 
           <div className="car-profile__actions">
             <button className="btn-primary" type="submit" disabled={saving}>
-              Save
+              {t("Save")}
             </button>
             <button className="btn-secondary" type="button" onClick={cancelEditing} disabled={saving}>
-              Cancel
+              {t("Cancel")}
             </button>
           </div>
         </form>
@@ -828,7 +830,7 @@ function CarProfilePage() {
     );
   }
 
-  const headerMeta = [car.year, car.fuel_type].filter(Boolean).join(" · ");
+  const headerMeta = [car.year, car.fuel_type && t(car.fuel_type)].filter(Boolean).join(" · ");
   const isDefault = defaultCarId === car.id;
 
   return (
@@ -852,10 +854,10 @@ function CarProfilePage() {
           <label
             className="overlay-icon-btn overlay-icon-btn--sm overlay-icon-btn--change"
             htmlFor="carPhotoFile"
-            title={photoUrl ? "Change photo" : "Add photo"}
+            title={photoUrl ? t("Change photo") : t("Add photo")}
           >
             {/* Visually hidden text, not aria-label: aria-label is not allowed on a <label>. */}
-            <span className="sr-only">{photoUrl ? "Change photo" : "Add photo"}</span>
+            <span className="sr-only">{photoUrl ? t("Change photo") : t("Add photo")}</span>
             <CameraIcon size={11} />
           </label>
           <input
@@ -873,8 +875,8 @@ function CarProfilePage() {
               className="overlay-icon-btn overlay-icon-btn--sm overlay-icon-btn--remove"
               onClick={handleRemovePhoto}
               disabled={photoLoading}
-              aria-label="Remove photo"
-              title="Remove photo"
+              aria-label={t("Remove photo")}
+              title={t("Remove photo")}
             >
               <TrashIcon size={11} />
             </button>
@@ -883,7 +885,7 @@ function CarProfilePage() {
         <div className="profile-header__info">
           {/* The real vehicle heading, under the hero's h1 (Blueprint remodel). */}
           <h2 className="profile-header__title">
-            {car.make} {car.model}
+            {keepOrder(`${car.make} ${car.model}`)}
           </h2>
           {headerMeta && <p className="profile-header__meta">{headerMeta}</p>}
         </div>
@@ -891,7 +893,7 @@ function CarProfilePage() {
           <div className="car-profile__default">
             {isDefault ? (
               <span className="car-profile__default-badge">
-                <Check size={16} /> Default car
+                <Check size={16} /> {t("Default car")}
               </span>
             ) : (
               <button
@@ -900,7 +902,7 @@ function CarProfilePage() {
                 onClick={handleSetDefault}
                 disabled={settingDefault}
               >
-                {settingDefault ? "Saving..." : "Set as Default"}
+                {settingDefault ? t("Saving...") : t("Set as Default")}
               </button>
             )}
             {defaultError && (
@@ -911,18 +913,18 @@ function CarProfilePage() {
           </div>
         )}
         <button className="btn-primary" type="button" onClick={startEditing}>
-          Edit
+          {t("Edit")}
         </button>
       </div>
 
       {allCars.length > 1 && (
         <div className="form-field car-profile__switcher">
-          <label htmlFor="carProfileSwitcher">Car</label>
+          <label htmlFor="carProfileSwitcher">{t("Car")}</label>
           <select id="carProfileSwitcher" value={car.id} onChange={handleSwitchCar}>
             {allCars.map((option) => (
               <option key={option.id} value={option.id}>
-                {[option.year, option.make, option.model].filter(Boolean).join(" ")}
-                {option.id === defaultCarId ? " (Default)" : ""}
+                {keepOrder([option.year, option.make, option.model].filter(Boolean).join(" "))}
+                {option.id === defaultCarId ? t(" (Default)") : ""}
               </option>
             ))}
           </select>
@@ -930,7 +932,7 @@ function CarProfilePage() {
       )}
 
       <div className="profile-specs-card">
-        <h2 className="profile-specs-card__title">Vehicle Specifications</h2>
+        <h2 className="profile-specs-card__title">{t("Vehicle Specifications")}</h2>
         {SPEC_GROUPS.map((group) => {
           // The grade row only applies to a gasoline-type car; for Diesel or Electric it would read "Not set" for
           // something that cannot be set, so it is left out.
@@ -953,7 +955,7 @@ function CarProfilePage() {
                         </span>
                         {FIELD_LABELS[field]}
                       </dt>
-                      <dd className={text === null ? "car-profile__blank" : undefined}>{text ?? "Not set"}</dd>
+                      <dd className={text === null ? "car-profile__blank" : undefined}>{text ?? t("Not set")}</dd>
                     </div>
                   );
                 })}
@@ -964,13 +966,11 @@ function CarProfilePage() {
       </div>
 
       <section className="profile-danger" aria-labelledby="profileDangerTitle">
-        <h2 id="profileDangerTitle" className="profile-danger__title">Danger zone</h2>
+        <h2 id="profileDangerTitle" className="profile-danger__title">{t("Danger zone")}</h2>
         {confirmingDelete ? (
           <div className="profile-delete-confirm">
             <p role="alert">
-              Delete this car? This also permanently deletes its trips, fuel log
-              entries, maintenance items and their history, expenses, and photos.
-              Your AI Advisor conversations are not deleted, but you can no longer open them in the app. This can't be undone.
+              {t("Delete this car? This also permanently deletes its trips, fuel log entries, maintenance items and their history, expenses, and photos. Your AI Advisor conversations are not deleted, but you can no longer open them in the app. This can't be undone.")}
             </p>
             {deleteError && (
               <p role="alert" className="auth-form__error">
@@ -992,7 +992,7 @@ function CarProfilePage() {
                 }}
                 disabled={deleting}
               >
-                Cancel
+                {t("Cancel")}
               </button>
               {/* A mouse click that is the 2nd or later of a quick run (detail > 1) is the tail of a double click on
                   Delete Car, whatever is under the pointer. Keyboard activation has detail 0. */}
@@ -1005,7 +1005,7 @@ function CarProfilePage() {
                 }}
                 disabled={deleting}
               >
-                {deleting ? "Deleting..." : "Yes, Delete"}
+                {deleting ? t("Deleting...") : t("Yes, Delete")}
               </button>
             </div>
           </div>
@@ -1014,15 +1014,14 @@ function CarProfilePage() {
             {/* What a car delete really removes: the cascades in docs/db_migrations (trips, fuel logs, maintenance items
                 and their records and photos, expenses and receipts) and the car's own photo; Advisor chats are kept (SET NULL). */}
             <p className="profile-danger__text">
-              Deleting this car permanently removes its trips, fuel log entries, maintenance items and history, expenses
-              and photos. Your AI Advisor conversations are not deleted, but you can no longer open them in the app.
+              {t("Deleting this car permanently removes its trips, fuel log entries, maintenance items and history, expenses and photos. Your AI Advisor conversations are not deleted, but you can no longer open them in the app.")}
             </p>
             <button
               className="profile-delete-trigger"
               type="button"
               onClick={() => setConfirmingDelete(true)}
             >
-              Delete Car
+              {t("Delete Car")}
             </button>
           </>
         )}

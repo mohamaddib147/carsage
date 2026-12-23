@@ -2,6 +2,7 @@
 // form): ScanButton.jsx with the odometer reader (POST /fuel-log/scan-odometer) and its wording.
 
 import ScanButton from "./ScanButton.jsx";
+import { t } from "../i18n/index.js";
 
 /**
  * @param {{ id: string, label?: string, onReading: (km: string) => void }} props
@@ -15,9 +16,9 @@ function OdometerScanButton({ id, label, onReading }) {
       id={id}
       label={label}
       path="/fuel-log/scan-odometer"
-      text="Scan odometer"
-      busyText="Reading odometer photo..."
-      unreadable="Couldn't read that as an odometer display. Try a clearer photo, or enter it manually."
+      text={t("Scan odometer")}
+      busyText={t("Reading odometer photo...")}
+      unreadable={t("Couldn't read that as an odometer display. Try a clearer photo, or enter it manually.")}
       onResult={(result) => {
         if (result.odometer_km == null) return false;
         onReading(String(result.odometer_km));

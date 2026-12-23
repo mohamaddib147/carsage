@@ -19,6 +19,7 @@ import RedirectIfSignedIn from "./components/RedirectIfSignedIn.jsx";
 import { lazyScreen } from "./lib/screenLoading.js";
 import { useSlowScreenLoad } from "./lib/useSlowScreenLoad.js";
 import LandingPage from "./pages/LandingPage.jsx";
+import { t } from "./i18n/index.js";
 
 const AuthPage = lazyScreen(() => import("./pages/AuthPage.jsx"));
 
@@ -39,12 +40,12 @@ const NotFoundPage = lazyScreen(() => import("./pages/NotFoundPage.jsx"));
 
 // Per-screen browser titles ("Fuel Log · CarSage"). Names match the nav and the page headings. Landing (null) keeps
 // the title index.html ships, captured once here before any screen changes it.
-const DEFAULT_TITLE = document.title;
+const DEFAULT_TITLE = t(document.title);
 const SCREEN_NAMES = {
-  "/": null, "/login": "Log In", "/signup": "Sign Up", "/reset-password": "Reset Password",
-  "/terms": "Terms of Service", "/privacy": "Privacy Policy", "/dashboard": "Dashboard", "/cars/new": "Add a car",
-  "/cars/mine": "Car Profile", "/trip-planner": "Trip Planner", "/advisor": "AI Advisor", "/fuel-log": "Fuel Log",
-  "/maintenance": "Maintenance", "/expenses": "Expenses",
+  "/": null, "/login": t("Log In"), "/signup": t("Sign Up"), "/reset-password": t("Reset Password"),
+  "/terms": t("Terms of Service"), "/privacy": t("Privacy Policy"), "/dashboard": t("Dashboard"), "/cars/new": t("Add a car"),
+  "/cars/mine": t("Car Profile"), "/trip-planner": t("Trip Planner"), "/advisor": t("AI Advisor"), "/fuel-log": t("Fuel Log"),
+  "/maintenance": t("Maintenance"), "/expenses": t("Expenses"),
 };
 
 /**
@@ -55,8 +56,8 @@ const SCREEN_NAMES = {
 function titleFor(pathname) {
   const path = pathname.toLowerCase().replace(/\/+$/, "") || "/";
   // /cars/<id> is the same Car Profile screen as /cars/mine.
-  const name = path in SCREEN_NAMES ? SCREEN_NAMES[path] : /^\/cars\/[^/]+$/.test(path) ? "Car Profile" : "Page Not Found";
-  return name ? `${name} · CarSage` : DEFAULT_TITLE;
+  const name = path in SCREEN_NAMES ? SCREEN_NAMES[path] : /^\/cars\/[^/]+$/.test(path) ? t("Car Profile") : t("Page Not Found");
+  return name ? t`${name} · CarSage` : DEFAULT_TITLE;
 }
 
 /**
@@ -114,7 +115,7 @@ function App() {
 
   return (
     <div className="carsage-blueprint">
-      <a className="skip-link" href="#main" onClick={skipToContent}>Skip to content</a>
+      <a className="skip-link" href="#main" onClick={skipToContent}>{t("Skip to content")}</a>
       <ScreenLoadingBar active={slowScreenLoad} />
       <SiteNav />
       <ColdStartBanner />

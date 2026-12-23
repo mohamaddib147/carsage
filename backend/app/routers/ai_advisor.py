@@ -32,12 +32,13 @@
 # just that one column on the caller's own diy replies.
 
 import logging
+from typing import Literal
 
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
 from app.auth import get_current_user_id
-from app.services.llm_client import LLMError, classify_issue
+from app.services.llm_client import DEFAULT_GUIDANCE_AR, LLMError, classify_issue
 from app.services.nhtsa_safety import check_safety_data
 from app.services.photo_findings import must_see_a_mechanic, parse_photo_flag
 from app.services.usage_limiter import UsageCheckFailed, UsageLimitExceeded, enforce_usage
@@ -84,6 +85,8 @@ class ClassifyIssueRequest(BaseModel):
     # loosely on purpose: only EXACT values count (parse_photo_flag), anything else is
     # simply no flag, never a 422. It can only make the Advisor MORE cautious.
     photo: object | None = None
+    # The app's language: "ar" gets the guidance in Arabic.
+    language: Literal["en", "ar"] = "en"
 
 
 class ClassifyIssueResponse(BaseModel):
@@ -96,6 +99,42 @@ class ClassifyIssueResponse(BaseModel):
     guidance: str
     video_title: str | None = None
     video_url: str | None = None
+
+
+def _safety_result(safety: dict, language: str) -> dict | None:
+    """The 'see a mechanic' reply forced by an NHTSA recall or complaint pattern, or None when neither matched.
+    NHTSA's own summary stays in English, as published."""
+    if safety["status"] == "recall_match":
+        if language == "ar":
+            guidance = (
+                "لدى الهيئة الأميركية لسلامة المرور (NHTSA) استدعاء رسمي مفتوح لسيارتك يتعلق بالنظام نفسه الذي "
+                f"تصفه. نص الاستدعاء بالإنجليزية: {safety['summary']} بسبب هذا الاستدعاء، يُرجى أن يفحص ميكانيكي "
+                "محترف السيارة بدلًا من محاولة إصلاحها بنفسك."
+            )
+        else:
+            guidance = (
+                "NHTSA has an open recall on your vehicle involving the "
+                f"same system as this issue ({safety.get('system', 'affected')}): "
+                f"{safety['summary']} Given this official recall, please have "
+                "a professional mechanic inspect this rather than attempting "
+                "a DIY fix."
+            )
+    elif safety["status"] == "complaint_pattern":
+        if language == "ar":
+            guidance = (
+                "تلقّت الهيئة الأميركية لسلامة المرور (NHTSA) شكاوى مشابهة من مالكي السيارة نفسها حول هذه المشكلة "
+                f"تحديدًا (العدد: {safety['count']}). لذلك يُرجى أن يفحصها ميكانيكي محترف بدلًا من محاولة إصلاحها بنفسك."
+            )
+        else:
+            guidance = (
+                f"NHTSA has received {safety['count']} similar owner "
+                "complaints about this exact issue on this vehicle. Given "
+                "this pattern, please have a professional mechanic inspect "
+                "this rather than attempting a DIY fix."
+            )
+    else:
+        return None
+    return {"recommendation": "mechanic", "guidance": guidance}
 
 
 def _get_or_create_conversation(
@@ -210,28 +249,11 @@ def post_classify_issue(
         description,
     )
 
-    if safety["status"] == "recall_match":
-        result = {
-            "recommendation": "mechanic",
-            "guidance": (
-                "NHTSA has an open recall on your vehicle involving the "
-                f"same system as this issue ({safety.get('system', 'affected')}): "
-                f"{safety['summary']} Given this official recall, please have "
-                "a professional mechanic inspect this rather than attempting "
-                "a DIY fix."
-            ),
-        }
-    elif safety["status"] == "complaint_pattern":
-        result = {
-            "recommendation": "mechanic",
-            "guidance": (
-                f"NHTSA has received {safety['count']} similar owner "
-                "complaints about this exact issue on this vehicle. Given "
-                "this pattern, please have a professional mechanic inspect "
-                "this rather than attempting a DIY fix."
-            ),
-        }
-    else:
+    arabic = payload.language == "ar"
+    # What the recall check and the video search read: they only know English words.
+    english_description = description
+    result = _safety_result(safety, payload.language)
+    if result is None:
         # The recall check above ran first and keeps priority. For text that came from a
         # photo guess: free text ("other") or low confidence is never answered DIY, and any
         # other photo text tells the classifier to prefer a mechanic unless clearly low-risk.
@@ -240,22 +262,46 @@ def post_classify_issue(
             result = {
                 "recommendation": "mechanic",
                 "guidance": (
-                    "This started from a photo, and reading a photo is only a guess that may be "
+                    "بدأ هذا الوصف من صورة، وقراءة الصور مجرد تخمين قد يخطئ، لذا يُرجى عرض السيارة على "
+                    "ميكانيكي احتياطًا."
+                    if arabic
+                    else "This started from a photo, and reading a photo is only a guess that may be "
                     "wrong, so please have a mechanic take a look to be safe."
                 ),
             }
         else:
+            options = {}
+            if photo_flag:
+                options["from_photo"] = True
+            if arabic:
+                options["language"] = "ar"
             try:
-                if photo_flag:
-                    result = classify_issue(description, car_data, from_photo=True)
-                else:
-                    result = classify_issue(description, car_data)
+                result = classify_issue(description, car_data, **options)
             except LLMError as error:
                 raise HTTPException(status_code=503, detail=str(error)) from error
 
+            if result.get("issue_en"):
+                # An Arabic description could not match a recall above, so check again in English.
+                english_description = result["issue_en"]
+                if safety["status"] == "no_match":
+                    safety = check_safety_data(
+                        car_data.get("make", ""),
+                        car_data.get("model", ""),
+                        car_data.get("year"),
+                        english_description,
+                    )
+                    result = _safety_result(safety, payload.language) or result
+            elif arabic and safety["status"] == "no_match" and result["recommendation"] == "diy":
+                # No English description came back, so recalls were never really checked: never answer DIY then.
+                logger.warning("Arabic advisor reply without issue_en: recall check not possible, sent to a mechanic")
+                result = {"recommendation": "mechanic", "guidance": DEFAULT_GUIDANCE_AR}
+
         if safety["status"] == "not_found":
             result["guidance"] += (
-                " (Note: NHTSA safety data isn't available for this vehicle "
+                " (ملاحظة: لا تتوفر بيانات السلامة من NHTSA لهذه السيارة، فقد لا تكون مباعة في السوق الأميركية "
+                "أو غير موجودة في قاعدة بياناتها.)"
+                if arabic
+                else " (Note: NHTSA safety data isn't available for this vehicle "
                 "— it may not be sold in the US market, or isn't in NHTSA's "
                 "database.)"
             )
@@ -279,7 +325,7 @@ def post_classify_issue(
     video = None
     if result["recommendation"] == "diy":
         try:
-            video = search_diy_video(car_data, description)
+            video = search_diy_video(car_data, english_description)
         except Exception:  # noqa: BLE001 - see comment above
             logger.exception("YouTube video lookup failed unexpectedly")
         if video:

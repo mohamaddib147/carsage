@@ -889,3 +889,73 @@ class TestPhotoFlag:
 
 
 _MISSING = object()
+
+
+class TestArabic:
+    """language "ar": the guidance and the fixed notes are in Arabic, and the recall check and the video search,
+    which only know English words, use the English description the model returns with its answer."""
+
+    DIY = {"recommendation": "diy", "guidance": "نظّف الفرامل.", "issue_en": "Brakes squeak"}
+
+    def setup_method(self):
+        app.dependency_overrides[get_current_user_id] = lambda: "user-123"
+
+    def teardown_method(self):
+        app.dependency_overrides.pop(get_current_user_id, None)
+
+    def _post(self, safety, answer=None, **extra):
+        mock_supabase, saved, _ = _build_mock_supabase({"make": "Honda", "model": "Civic", "year": 2019})
+        with patch("app.routers.ai_advisor.supabase", mock_supabase), patch(
+            "app.routers.ai_advisor.check_safety_data", side_effect=safety
+        ) as check, patch(
+            "app.routers.ai_advisor.classify_issue", return_value=dict(answer or self.DIY)
+        ) as classify, patch("app.routers.ai_advisor.search_diy_video", return_value=None) as video:
+            response = client.post(
+                "/ai-advisor/classify",
+                json={
+                    "car_id": "00000000-0000-4000-8000-000000000001",
+                    "description": "الفرامل تصدر صريرًا",
+                    "language": "ar",
+                    **extra,
+                },
+            )
+        return response, saved, check, classify, video
+
+    def test_the_answer_is_arabic_and_the_checks_read_english(self):
+        response, saved, check, classify, video = self._post([{"status": "no_match"}, {"status": "no_match"}])
+
+        assert response.status_code == 200
+        assert response.json()["guidance"] == "نظّف الفرامل."
+        assert "issue_en" not in response.json()
+        assert saved[0]["message_text"] == "الفرامل تصدر صريرًا"  # the user's own words are what is stored
+        assert classify.call_args.kwargs == {"language": "ar"}
+        assert check.call_args_list[1].args[3] == "Brakes squeak"
+        assert video.call_args.args[1] == "Brakes squeak"
+
+    def test_a_recall_found_through_the_english_description_overrides_diy(self):
+        recall = {"status": "recall_match", "summary": "Brakes may fail.", "system": "brakes"}
+        response, _, _, _, video = self._post([{"status": "no_match"}, recall])
+
+        assert response.json()["recommendation"] == "mechanic"
+        assert "Brakes may fail." in response.json()["guidance"]
+        assert "استدعاء" in response.json()["guidance"]
+        video.assert_not_called()
+
+    def test_without_an_english_description_diy_becomes_mechanic(self):
+        response, saved, check, _, video = self._post([{"status": "no_match"}], {**self.DIY, "issue_en": None})
+
+        assert response.json()["recommendation"] == "mechanic"  # recalls could not be checked
+        assert "ميكانيكي" in response.json()["guidance"]
+        assert saved[1]["recommendation"] == "mechanic"
+        check.assert_called_once()
+        video.assert_not_called()
+
+    def test_a_car_nhtsa_does_not_know_gets_the_note_in_arabic_and_no_second_lookup(self):
+        response, _, check, _, _ = self._post([{"status": "not_found"}])
+
+        assert "ملاحظة" in response.json()["guidance"]
+        check.assert_called_once()
+
+    def test_an_unknown_language_is_rejected(self):
+        response, *_ = self._post([{"status": "no_match"}], language="fr")
+        assert response.status_code == 422

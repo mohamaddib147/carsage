@@ -5,6 +5,8 @@
 // CHECK constraints (docs/db_migrations/). Change all three together.
 // Also home of the plain-language error messages (CAR-25) — see below.
 
+import { t } from "../i18n/index.js";
+
 export const LIMITS = {
   // cars text columns
   MAKE_MODEL: 60,
@@ -53,7 +55,7 @@ export const LIMITS = {
  */
 export function getLengthError(value, max, label) {
   return (value ?? "").trim().length > max
-    ? `${label} must be ${max} characters or fewer.`
+    ? t`${label} must be ${max} characters or fewer.`
     : "";
 }
 
@@ -67,7 +69,7 @@ export function getFuelEfficiencyError(value) {
   const number = Number(value);
   return Number.isFinite(number) && number > 0 && number <= LIMITS.MAX_FUEL_EFFICIENCY
     ? ""
-    : `Fuel efficiency must be between 0 and ${LIMITS.MAX_FUEL_EFFICIENCY} km/L.`;
+    : t`Fuel efficiency must be between 0 and ${LIMITS.MAX_FUEL_EFFICIENCY} km/L.`;
 }
 
 /**
@@ -82,7 +84,7 @@ export function getCylindersError(value) {
     number >= LIMITS.MIN_CYLINDERS &&
     number <= LIMITS.MAX_CYLINDERS
     ? ""
-    : `Cylinders must be a whole number between ${LIMITS.MIN_CYLINDERS} and ${LIMITS.MAX_CYLINDERS}.`;
+    : t`Cylinders must be a whole number between ${LIMITS.MIN_CYLINDERS} and ${LIMITS.MAX_CYLINDERS}.`;
 }
 
 /**
@@ -96,7 +98,7 @@ export function getFuelPriceError(value) {
   const number = Number(value);
   return Number.isFinite(number) && number >= 1 && number <= LIMITS.MAX_FUEL_PRICE_LBP
     ? ""
-    : `Fuel price must be between 1 and ${LIMITS.MAX_FUEL_PRICE_LBP.toLocaleString()} LBP per liter.`;
+    : t`Fuel price must be between 1 and ${LIMITS.MAX_FUEL_PRICE_LBP.toLocaleString()} LBP per liter.`;
 }
 
 /** A VIN: exactly 17 letters and digits, never I, O or Q (they are left out of real VINs so they cannot be mistaken for 1 and 0). */
@@ -115,7 +117,7 @@ export const VIN_LENGTH = 17;
 export function getVinError(value) {
   const vin = (value ?? "").trim();
   if (vin === "" || VIN_PATTERN.test(vin)) return "";
-  return "VIN must be 17 letters and digits, with no I, O or Q, or left empty.";
+  return t("VIN must be 17 letters and digits, with no I, O or Q, or left empty.");
 }
 
 /**
@@ -159,12 +161,12 @@ export function cleanVinInput(input, previous) {
 export function getCarFieldErrors(values) {
   const errors = {};
   const lengthChecks = [
-    ["make", LIMITS.MAKE_MODEL, "Make"],
-    ["model", LIMITS.MAKE_MODEL, "Model"],
-    ["engineType", LIMITS.ENGINE_TYPE, "Engine type"],
-    ["drivetrain", LIMITS.DRIVETRAIN, "Drivetrain"],
-    ["transmission", LIMITS.TRANSMISSION, "Transmission"],
-    ["licensePlate", LIMITS.LICENSE_PLATE, "License plate"],
+    ["make", LIMITS.MAKE_MODEL, t("Make")],
+    ["model", LIMITS.MAKE_MODEL, t("Model")],
+    ["engineType", LIMITS.ENGINE_TYPE, t("Engine type")],
+    ["drivetrain", LIMITS.DRIVETRAIN, t("Drivetrain")],
+    ["transmission", LIMITS.TRANSMISSION, t("Transmission")],
+    ["licensePlate", LIMITS.LICENSE_PLATE, t("License plate")],
     ["vin", LIMITS.VIN, "VIN"],
   ];
   for (const [field, max, label] of lengthChecks) {
@@ -193,11 +195,11 @@ export function getCarFieldErrors(values) {
 // gets a generic one — the raw text is never displayed.
 // ---------------------------------------------------------------------------
 
-export const NETWORK_ERROR_MESSAGE = "Could not reach the server. Check your connection and try again.";
-export const SESSION_EXPIRED_MESSAGE = "Your session has expired. Please log in again.";
-export const PERMISSION_ERROR_MESSAGE = "You don't have permission to do that.";
-export const GENERIC_SAVE_ERROR = "Could not save. Please try again.";
-export const GENERIC_ERROR_MESSAGE = "Something went wrong. Please try again.";
+export const NETWORK_ERROR_MESSAGE = t("Could not reach the server. Check your connection and try again.");
+export const SESSION_EXPIRED_MESSAGE = t("Your session has expired. Please log in again.");
+export const PERMISSION_ERROR_MESSAGE = t("You don't have permission to do that.");
+export const GENERIC_SAVE_ERROR = t("Could not save. Please try again.");
+export const GENERIC_ERROR_MESSAGE = t("Something went wrong. Please try again.");
 
 /**
  * A user-facing message for a failed apiFetch call (CAR-57). apiFetch's own
@@ -258,28 +260,28 @@ export function describeActionError(error, fallback = GENERIC_SAVE_ERROR) {
 export function describeSaveError(error) {
   const code = String(error?.code ?? "");
   if (code === "23514") {
-    return "Some values are outside the allowed range or length. Please check the form and try again.";
+    return t("Some values are outside the allowed range or length. Please check the form and try again.");
   }
   if (code.startsWith("23")) {
-    return "Some required information is missing or invalid. Please check the form and try again.";
+    return t("Some required information is missing or invalid. Please check the form and try again.");
   }
   return describeActionError(error, GENERIC_SAVE_ERROR);
 }
 
-const RATE_LIMIT_MESSAGE = "Too many attempts. Please wait a moment and try again.";
+const RATE_LIMIT_MESSAGE = t("Too many attempts. Please wait a moment and try again.");
 
 // Supabase Auth error codes (supabase-js exposes `error.code`) -> plain wording.
 // The two most common keep GoTrue's own familiar phrasing.
 const AUTH_MESSAGES_BY_CODE = {
-  invalid_credentials: "Invalid login credentials",
-  user_already_exists: "User already registered",
-  email_exists: "User already registered",
-  email_not_confirmed: "Email not confirmed. Check your inbox for the confirmation link.",
-  weak_password: "That password is too weak or too easy to guess. Please choose a stronger one.",
+  invalid_credentials: t("Invalid login credentials"),
+  user_already_exists: t("User already registered"),
+  email_exists: t("User already registered"),
+  email_not_confirmed: t("Email not confirmed. Check your inbox for the confirmation link."),
+  weak_password: t("That password is too weak or too easy to guess. Please choose a stronger one."),
   over_email_send_rate_limit: RATE_LIMIT_MESSAGE,
   over_request_rate_limit: RATE_LIMIT_MESSAGE,
-  email_address_invalid: "Please enter a valid email address.",
-  validation_failed: "Please check your email and password and try again.",
+  email_address_invalid: t("Please enter a valid email address."),
+  validation_failed: t("Please check your email and password and try again."),
 };
 
 // Older responses carry no code, only a message. These exact GoTrue messages

@@ -12,6 +12,7 @@
 
 import { Component } from "react";
 import { isChunkLoadError } from "../lib/chunkReload.js";
+import { t } from "../i18n/index.js";
 
 export default class ScreenErrorBoundary extends Component {
   state = { error: null, resetKey: this.props.resetKey };
@@ -39,14 +40,14 @@ export default class ScreenErrorBoundary extends Component {
     const downloadFailed = isChunkLoadError(error);
     return (
       <section className="page-shell screen-error" role="alert">
-        <h1>{downloadFailed ? "This page could not load" : "Something went wrong"}</h1>
+        <h1>{downloadFailed ? t("This page could not load") : t("Something went wrong")}</h1>
         <p className="page-shell__description">
           {downloadFailed
-            ? "CarSage may have just been updated, or your connection dropped. Reload to get the latest version."
-            : "This page hit a problem. Reloading usually fixes it."}
+            ? t("CarSage may have just been updated, or your connection dropped. Reload to get the latest version.")
+            : t("This page hit a problem. Reloading usually fixes it.")}
         </p>
         <button type="button" className="btn-primary" onClick={reload}>
-          Reload
+          {t("Reload")}
         </button>
       </section>
     );

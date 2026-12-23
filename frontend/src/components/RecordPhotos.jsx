@@ -16,6 +16,7 @@ import {
   PHOTO_ERRORS,
 } from "../lib/recordPhotos.js";
 import { getPhotoFileError } from "../lib/photoReencode.js";
+import { t } from "../i18n/index.js";
 
 /**
  * A toggle that opens the photos of one record, where they can be viewed, added (up to 3) and removed.
@@ -27,7 +28,7 @@ import { getPhotoFileError } from "../lib/photoReencode.js";
 function RecordPhotos({ kind, parentId, userId, label }) {
   const isReceipt = kind === "receipt";
   const max = MAX_MAINTENANCE_PHOTOS;
-  const noun = isReceipt ? "Receipts" : "Photos";
+  const noun = isReceipt ? t("Receipts") : t("Photos");
 
   const [open, setOpen] = useState(false);
   // null = not loaded yet.
@@ -47,7 +48,7 @@ function RecordPhotos({ kind, parentId, userId, label }) {
       })
       .catch(() => {
         // `photos` stays null: a failed load is not an empty record, and reopening loads again.
-        if (!cancelled) setError(`Could not load the ${kind === "receipt" ? "receipts" : "photos"}. Close and reopen to try again.`);
+        if (!cancelled) setError(t`Could not load the ${kind === "receipt" ? "receipts" : "photos"}. Close and reopen to try again.`);
       });
     return () => {
       cancelled = true;
@@ -98,60 +99,60 @@ function RecordPhotos({ kind, parentId, userId, label }) {
       await deletePhoto(kind, photo);
       setPhotos((previous) => previous.filter((row) => row.id !== photo.id));
     } catch {
-      setError("Could not remove the photo. Please try again.");
+      setError(t("Could not remove the photo. Please try again."));
     } finally {
       setBusy(false);
     }
   }
 
   const count = photos?.length ?? 0;
-  const attachReceipt = count === 0 ? "Attach a receipt" : "Attach another receipt";
+  const attachReceipt = count === 0 ? t("Attach a receipt") : t("Attach another receipt");
   return (
     <div className="attached-photos">
       <button
         type="button"
         className="maintenance-link-btn"
         aria-expanded={open}
-        aria-label={`${open ? "Hide" : "Show"} ${noun.toLowerCase()} for ${label}`}
+        aria-label={t`${open ? t("Hide") : t("Show")} ${noun.toLowerCase()} for ${label}`}
         onClick={() => {
           if (photos === null) setError("");
           setOpen((previous) => !previous);
         }}
       >
-        {open ? `Hide ${noun.toLowerCase()}` : noun}
+        {open ? t`Hide ${noun.toLowerCase()}` : noun}
       </button>
       {open && (
         <div className="attached-photos__panel">
           {photos === null ? (
-            !error && <p className="form-hint">Loading...</p>
+            !error && <p className="form-hint">{t("Loading...")}</p>
           ) : (
             <>
-              {count === 0 && <p className="form-hint">{isReceipt ? "No receipt attached." : "No photos yet."}</p>}
+              {count === 0 && <p className="form-hint">{isReceipt ? t("No receipt attached.") : t("No photos yet.")}</p>}
               <ul className="attached-photos__list">
                 {photos.map((photo, index) => (
                   <li key={photo.id} className="attached-photos__item">
                     {photo.id in urls && urls[photo.id] === null ? (
-                      <span className="attached-photos__missing" role="img" aria-label="Photo missing">
-                        Photo missing
+                      <span className="attached-photos__missing" role="img" aria-label={t("Photo missing")}>
+                        {t("Photo missing")}
                       </span>
                     ) : urls[photo.id] ? (
                       <img
                         className="attached-photos__img"
                         src={urls[photo.id]}
-                        alt={isReceipt ? (count === 1 ? `Receipt for ${label}` : `Receipt ${index + 1} for ${label}`) : `Photo ${index + 1} for ${label}`}
+                        alt={isReceipt ? (count === 1 ? t`Receipt for ${label}` : t`Receipt ${index + 1} for ${label}`) : t`Photo ${index + 1} for ${label}`}
                         onError={() => setUrls((previous) => ({ ...previous, [photo.id]: null }))}
                       />
                     ) : (
-                      <span className="attached-photos__missing">Loading...</span>
+                      <span className="attached-photos__missing">{t("Loading...")}</span>
                     )}
                     <button
                       type="button"
                       className="maintenance-link-btn maintenance-link-btn--danger"
                       disabled={busy}
-                      aria-label={isReceipt ? (count === 1 ? `Remove the receipt for ${label}` : `Remove receipt ${index + 1} for ${label}`) : `Remove photo ${index + 1} for ${label}`}
+                      aria-label={isReceipt ? (count === 1 ? t`Remove the receipt for ${label}` : t`Remove receipt ${index + 1} for ${label}`) : t`Remove photo ${index + 1} for ${label}`}
                       onClick={() => handleRemove(photo)}
                     >
-                      Remove
+                      {t("Remove")}
                     </button>
                   </li>
                 ))}
@@ -159,7 +160,7 @@ function RecordPhotos({ kind, parentId, userId, label }) {
               {count < max && (
                 <>
                   <label className="maintenance-link-btn attached-photos__add" htmlFor={inputId}>
-                    {busy ? "Saving..." : isReceipt ? attachReceipt : "Add a photo"}
+                    {busy ? t("Saving...") : isReceipt ? attachReceipt : t("Add a photo")}
                   </label>
                   <input
                     id={inputId}
@@ -168,7 +169,7 @@ function RecordPhotos({ kind, parentId, userId, label }) {
                     type="file"
                     accept="image/*"
                     disabled={busy}
-                    aria-label={isReceipt ? `${attachReceipt} for ${label}` : `Add a photo for ${label}`}
+                    aria-label={isReceipt ? t`${attachReceipt} for ${label}` : t`Add a photo for ${label}`}
                     onChange={handleFile}
                   />
                 </>

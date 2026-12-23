@@ -3,6 +3,8 @@
 // tidies them for display: it never changes what is saved and never invents a value. An unrecognised value is shown
 // with its first letter capitalised; an empty value returns "".
 
+import { keepOrder, t } from "../i18n/index.js";
+
 /** Known drivetrain codes shown in capitals; anything else is capitalised as a word. */
 const DRIVETRAIN_CODES = new Map([
   ["fwd", "FWD"],
@@ -47,7 +49,7 @@ export function formatDrivetrain(drivetrain) {
 export function formatTransmission(transmission) {
   const trimmed = String(transmission ?? "").trim();
   if (!trimmed) return "";
-  return TRANSMISSION_WORDS.get(trimmed.toLowerCase()) ?? capitalise(trimmed);
+  return t(TRANSMISSION_WORDS.get(trimmed.toLowerCase()) ?? capitalise(trimmed));
 }
 
 /**
@@ -60,9 +62,9 @@ export function heroSpecParts(car) {
   return [
     formatDrivetrain(car.drivetrain),
     formatTransmission(car.transmission),
-    car.engine_type,
-    car.fuel_type,
-    car.license_plate,
-    car.fuel_tank_capacity_liters != null ? `${Number(car.fuel_tank_capacity_liters)} L tank` : "",
+    keepOrder(car.engine_type),
+    car.fuel_type && t(car.fuel_type),
+    keepOrder(car.license_plate),
+    car.fuel_tank_capacity_liters != null ? t`${Number(car.fuel_tank_capacity_liters)} L tank` : "",
   ].filter((part) => typeof part === "string" && part.trim() !== "");
 }

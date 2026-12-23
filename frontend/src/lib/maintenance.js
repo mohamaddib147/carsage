@@ -28,6 +28,7 @@ import { getAmountError } from "./costs.js";
 import { LIMITS } from "./limits.js";
 import { formatFillDate } from "./fuelLog.js";
 import { formatKm, latestOdometer } from "./odometer.js";
+import { t } from "../i18n/index.js";
 
 export const DUE_SOON_DAYS = 14;
 export const DUE_SOON_KM = 500;
@@ -41,10 +42,10 @@ export const STATUS = {
 };
 
 export const STATUS_LABELS = {
-  [STATUS.OVERDUE]: "Overdue",
-  [STATUS.DUE_SOON]: "Due soon",
-  [STATUS.NEEDS_READING]: "Add an odometer reading",
-  [STATUS.OK]: "OK",
+  [STATUS.OVERDUE]: t("Overdue"),
+  [STATUS.DUE_SOON]: t("Due soon"),
+  [STATUS.NEEDS_READING]: t("Add an odometer reading"),
+  [STATUS.OK]: t("OK"),
 };
 
 const STATUS_RANK = { overdue: 0, due_soon: 1, needs_reading: 2, ok: 3 };
@@ -253,9 +254,9 @@ export function sortByUrgency(rows) {
 export function describeDue({ dueDate, dueKm }) {
   const parts = [];
   if (dueDate) parts.push(formatFillDate(dueDate));
-  if (dueKm != null) parts.push(`at ${formatKm(dueKm)}`);
-  if (parts.length === 0) return "Next due: needs an odometer reading";
-  return `Next due: ${parts.join(" or ")}${parts.length === 2 ? ", whichever comes first" : ""}`;
+  if (dueKm != null) parts.push(t`at ${formatKm(dueKm)}`);
+  if (parts.length === 0) return t("Next due: needs an odometer reading");
+  return t`Next due: ${parts.join(t(" or "))}${parts.length === 2 ? t(", whichever comes first") : ""}`;
 }
 
 /**
@@ -266,15 +267,15 @@ export function describeDue({ dueDate, dueKm }) {
 export function describeRemaining({ daysLeft, kmLeft }) {
   const parts = [];
   if (daysLeft != null) {
-    if (daysLeft === 0) parts.push("due today");
-    else if (daysLeft > 0) parts.push(`${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`);
-    else parts.push(`${-daysLeft} ${daysLeft === -1 ? "day" : "days"} overdue`);
+    if (daysLeft === 0) parts.push(t("due today"));
+    else if (daysLeft > 0) parts.push(t`${daysLeft} ${daysLeft === 1 ? "day" : "days"} left`);
+    else parts.push(t`${-daysLeft} ${daysLeft === -1 ? "day" : "days"} overdue`);
   }
   if (kmLeft != null) {
-    if (kmLeft >= 0) parts.push(`${formatKm(kmLeft)} left`);
-    else parts.push(`${formatKm(-kmLeft)} overdue`);
+    if (kmLeft >= 0) parts.push(t`${formatKm(kmLeft)} left`);
+    else parts.push(t`${formatKm(-kmLeft)} overdue`);
   }
-  return parts.join(", ");
+  return parts.join(t(", "));
 }
 
 /** Whole number from form text (commas allowed), or NaN; "" -> null. */
@@ -286,18 +287,18 @@ function wholeNumber(text) {
 
 /** Shared date rules: required, real, not in the future (Beirut), not before 2000. */
 function dateError(value, today, what) {
-  if (!value) return `Choose the date ${what}.`;
-  if (!isRealDate(value)) return "That isn't a valid date.";
-  if (value > today) return "The date can't be in the future.";
-  if (value < LIMITS.MIN_MAINTENANCE_DATE) return "That date is too far in the past.";
+  if (!value) return t`Choose the date ${what}.`;
+  if (!isRealDate(value)) return t("That isn't a valid date.");
+  if (value > today) return t("The date can't be in the future.");
+  if (value < LIMITS.MIN_MAINTENANCE_DATE) return t("That date is too far in the past.");
   return undefined;
 }
 
 /** Shared odometer rule: whole km, 1 to 2,000,000. */
 function odometerError(value) {
-  if (Number.isNaN(value)) return "Enter the odometer as a whole number of km.";
-  if (value < 1) return "The odometer reading must be greater than 0.";
-  if (value > LIMITS.MAX_ODOMETER_KM) return "That reading is too large. Check for an extra digit.";
+  if (Number.isNaN(value)) return t("Enter the odometer as a whole number of km.");
+  if (value < 1) return t("The odometer reading must be greater than 0.");
+  if (value > LIMITS.MAX_ODOMETER_KM) return t("That reading is too large. Check for an extra digit.");
   return undefined;
 }
 
@@ -310,34 +311,34 @@ function odometerError(value) {
 export function getMaintenanceItemErrors(values, today) {
   const errors = {};
   const name = String(values.name ?? "").trim();
-  if (!name) errors.name = "Give the item a name.";
-  else if (name.length > LIMITS.MAINTENANCE_NAME) errors.name = `Keep the name to ${LIMITS.MAINTENANCE_NAME} characters.`;
+  if (!name) errors.name = t("Give the item a name.");
+  else if (name.length > LIMITS.MAINTENANCE_NAME) errors.name = t`Keep the name to ${LIMITS.MAINTENANCE_NAME} characters.`;
 
   const intervalKm = wholeNumber(values.intervalKm);
   const intervalMonths = wholeNumber(values.intervalMonths);
   if (intervalKm == null && intervalMonths == null) {
-    errors.interval = "Set how often it's due: every so many km, every so many months, or both.";
+    errors.interval = t("Set how often it's due: every so many km, every so many months, or both.");
   }
   if (intervalKm != null && (Number.isNaN(intervalKm) || intervalKm < LIMITS.MIN_INTERVAL_KM || intervalKm > LIMITS.MAX_INTERVAL_KM)) {
-    errors.intervalKm = `Enter a whole number of km from ${LIMITS.MIN_INTERVAL_KM} to ${LIMITS.MAX_INTERVAL_KM.toLocaleString("en-US")}.`;
+    errors.intervalKm = t`Enter a whole number of km from ${LIMITS.MIN_INTERVAL_KM} to ${LIMITS.MAX_INTERVAL_KM.toLocaleString("en-US")}.`;
   }
   if (intervalMonths != null && (Number.isNaN(intervalMonths) || intervalMonths < LIMITS.MIN_INTERVAL_MONTHS || intervalMonths > LIMITS.MAX_INTERVAL_MONTHS)) {
-    errors.intervalMonths = `Enter a whole number of months from ${LIMITS.MIN_INTERVAL_MONTHS} to ${LIMITS.MAX_INTERVAL_MONTHS}.`;
+    errors.intervalMonths = t`Enter a whole number of months from ${LIMITS.MIN_INTERVAL_MONTHS} to ${LIMITS.MAX_INTERVAL_MONTHS}.`;
   }
 
-  const baselineDateError = dateError(values.baselineDate, today, "it was last done");
+  const baselineDateError = dateError(values.baselineDate, today, t("it was last done"));
   if (baselineDateError) errors.baselineDate = baselineDateError;
 
   const baselineKm = wholeNumber(values.baselineKm);
   if (baselineKm == null) {
-    if (intervalKm != null) errors.baselineKm = "Enter the odometer when it was last done, so the km schedule can start.";
+    if (intervalKm != null) errors.baselineKm = t("Enter the odometer when it was last done, so the km schedule can start.");
   } else {
     const message = odometerError(baselineKm);
     if (message) errors.baselineKm = message;
   }
 
   if (String(values.notes ?? "").length > LIMITS.MAINTENANCE_NOTES) {
-    errors.notes = `Keep notes to ${LIMITS.MAINTENANCE_NOTES} characters.`;
+    errors.notes = t`Keep notes to ${LIMITS.MAINTENANCE_NOTES} characters.`;
   }
   return errors;
 }
@@ -352,12 +353,12 @@ export function getMaintenanceItemErrors(values, today) {
  */
 export function getCompletionErrors(values, today, kmBased) {
   const errors = {};
-  const doneOnError = dateError(values.doneOn, today, "it was done");
+  const doneOnError = dateError(values.doneOn, today, t("it was done"));
   if (doneOnError) errors.doneOn = doneOnError;
 
   const odometer = wholeNumber(values.odometer);
   if (odometer == null) {
-    if (kmBased) errors.odometer = "Enter the odometer reading, so the next due km can be worked out.";
+    if (kmBased) errors.odometer = t("Enter the odometer reading, so the next due km can be worked out.");
   } else {
     const message = odometerError(odometer);
     if (message) errors.odometer = message;
@@ -370,7 +371,7 @@ export function getCompletionErrors(values, today, kmBased) {
   }
 
   if (String(values.note ?? "").length > LIMITS.MAINTENANCE_NOTES) {
-    errors.note = `Keep the note to ${LIMITS.MAINTENANCE_NOTES} characters.`;
+    errors.note = t`Keep the note to ${LIMITS.MAINTENANCE_NOTES} characters.`;
   }
   return errors;
 }

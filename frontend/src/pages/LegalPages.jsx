@@ -9,7 +9,10 @@
 
 import { Link } from "react-router-dom";
 import PageShell from "../components/PageShell.jsx";
+import { language } from "../i18n/index.js";
 
+// The legal text itself is not translated: a translation needs a person to check it.
+const ENGLISH_ONLY = "هذه الصفحة متوفرة بالإنجليزية فقط.";
 const LAST_UPDATED = "September 2026";
 const PRIVACY_LAST_UPDATED = "23 December 2026";
 
@@ -22,8 +25,9 @@ export function TermsPage() {
     <PageShell
       art="14-terms"
       heroText={`Last updated: ${LAST_UPDATED}`}
+      description={language === "ar" ? ENGLISH_ONLY : undefined}
     >
-      <div className="legal-content">
+      <div className="legal-content" lang="en" dir="ltr">
         <p>
           CarSage is a student capstone project, built and run as a demonstration of a
           full-stack car ownership app. By creating an account or using the site, you
@@ -109,8 +113,9 @@ export function PrivacyPage() {
     <PageShell
       art="15-privacy"
       heroText={`Last updated: ${PRIVACY_LAST_UPDATED}`}
+      description={language === "ar" ? ENGLISH_ONLY : undefined}
     >
-      <div className="legal-content">
+      <div className="legal-content" lang="en" dir="ltr">
         <p>
           CarSage is a student capstone project. This page explains what data it
           collects, why, and how it&apos;s protected.

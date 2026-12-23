@@ -56,6 +56,7 @@ import BrandBadge from "../theme/BrandBadge.jsx";
 import { getBrandTheme } from "../theme/carBrandThemes.js";
 import { ArrowRight } from "../components/icons.jsx";
 import { CalendarDays, Car, CircleCheck, Cylinder, Fuel, Gauge, MessageCircle, ReceiptText, Route, Wrench } from "../components/iconsMore.jsx";
+import { keepOrder, rich, t } from "../i18n/index.js";
 
 // CAR-62: the Maintenance card reads every item (with its history); the per-car latest reading comes from the one
 // fuel_logs read (CAR-78). lib/maintenance.js has the thresholds.
@@ -68,10 +69,10 @@ const DASHBOARD_FUEL_COLUMNS = "id, car_id, filled_at, created_at, liters, full_
 
 // The quick actions under the hero (CAR-79). Each links to an existing screen; targets are 44 px tall (see CSS).
 const QUICK_ACTIONS = [
-  { to: "/trip-planner", label: "Plan a trip", Icon: Route },
-  { to: "/fuel-log", label: "Log a fill-up", Icon: Fuel },
-  { to: "/advisor", label: "Ask the advisor", Icon: MessageCircle },
-  { to: "/expenses", label: "Add expense", Icon: ReceiptText },
+  { to: "/trip-planner", label: t("Plan a trip"), Icon: Route },
+  { to: "/fuel-log", label: t("Log a fill-up"), Icon: Fuel },
+  { to: "/advisor", label: t("Ask the advisor"), Icon: MessageCircle },
+  { to: "/expenses", label: t("Add expense"), Icon: ReceiptText },
 ];
 
 /**
@@ -131,79 +132,79 @@ function HeroTiles({ fuelState, odometer, economy, lastFillUp, serviceState, nex
   const fuelOk = fuelState === "ok";
   return (
     <div className="dashboard-tiles">
-      {(fuelLoading || serviceState === "loading") && <p role="status" className="sr-only">Loading each car&apos;s details...</p>}
+      {(fuelLoading || serviceState === "loading") && <p role="status" className="sr-only">{t("Loading each car's details...")}</p>}
       {fuelState === "error" ? (
         <div className="dashboard-tiles__fuel-error" role="alert">
-          <p className="dashboard-tile__error-text">Couldn&apos;t load your fill-ups, so these figures are missing.</p>
+          <p className="dashboard-tile__error-text">{t("Couldn't load your fill-ups, so these figures are missing.")}</p>
           <button className="btn-secondary btn-secondary--sm" type="button" disabled={fuelRetrying} onClick={onRetryFuel}>
-            {fuelRetrying ? "Trying again..." : "Try again"}
+            {fuelRetrying ? t("Trying again...") : t("Try again")}
           </button>
         </div>
       ) : (
         <>
           <HeroTile
             Icon={Gauge}
-            label="Odometer"
+            label={t("Odometer")}
             state={fuelLoading ? "loading" : fuelOk && odometer ? "ok" : "empty"}
             value={odometer && formatKm(odometer.km)}
-            caption={odometer && `as of ${formatFillDate(odometer.filledAt)}`}
-            emptyText="No odometer reading yet. Add it when you log a fill-up."
+            caption={odometer && t`as of ${formatFillDate(odometer.filledAt)}`}
+            emptyText={t("No odometer reading yet. Add it when you log a fill-up.")}
             emptyTo="/fuel-log"
-            emptyLinkText="Fuel Log"
+            emptyLinkText={t("Fuel Log")}
           />
           <HeroTile
             Icon={Fuel}
-            label="Fuel economy"
+            label={t("Fuel economy")}
             state={fuelLoading ? "loading" : fuelOk && economy ? "ok" : "empty"}
-            value={economy && `${formatKmPerLiter(economy.kmPerLiter)} km/L`}
-            caption={economy && `${economy.intervalCount} ${economy.intervalCount === 1 ? "interval" : "intervals"}`}
-            emptyText="Log two full tanks with odometer readings to see this."
+            value={economy && t`${formatKmPerLiter(economy.kmPerLiter)} km/L`}
+            caption={economy && (economy.intervalCount === 1 ? t("1 interval") : t`${economy.intervalCount} intervals`)}
+            emptyText={t("Log two full tanks with odometer readings to see this.")}
             emptyTo="/fuel-log"
-            emptyLinkText="Fuel Log"
+            emptyLinkText={t("Fuel Log")}
           />
           <HeroTile
             Icon={CalendarDays}
-            label="Last fill-up"
+            label={t("Last fill-up")}
             state={fuelLoading ? "loading" : fuelOk && lastFillUp ? "ok" : "empty"}
             value={lastFillUp && formatFillDate(lastFillUp.filledAt)}
             caption={
               lastFillUp && (
                 <>
-                  {lastFillUp.liters != null && `${formatLiters(lastFillUp.liters)} L`}
-                  {lastFillUp.liters != null && lastFillUp.costAmount != null && lastFillUp.costCurrency && ", "}
+                  {lastFillUp.liters != null && t`${formatLiters(lastFillUp.liters)} L`}
+                  {lastFillUp.liters != null && lastFillUp.costAmount != null && lastFillUp.costCurrency && t(", ")}
                   {lastFillUp.costAmount != null && lastFillUp.costCurrency && (
                     <Price amount={lastFillUp.costAmount} currency={lastFillUp.costCurrency} />
                   )}
                 </>
               )
             }
-            emptyText="No fill-ups logged yet."
+            emptyText={t("No fill-ups logged yet.")}
             emptyTo="/fuel-log"
-            emptyLinkText="Log a fill-up"
+            emptyLinkText={t("Log a fill-up")}
           />
         </>
       )}
       {serviceState === "error" ? (
         <div className="dashboard-tiles__service-error" role="alert">
-          <p className="dashboard-tile__error-text">Couldn&apos;t load your maintenance.</p>
-          <Link className="dashboard-tile__error-link" to="/maintenance">Maintenance</Link>
+          <p className="dashboard-tile__error-text">{t("Couldn't load your maintenance.")}</p>
+          <Link className="dashboard-tile__error-link" to="/maintenance">{t("Maintenance")}</Link>
         </div>
       ) : (
         <HeroTile
           Icon={Wrench}
-          label="Next service"
+          label={t("Next service")}
           state={serviceState === "loading" ? "loading" : nextService ? "ok" : "empty"}
-          value={nextService && nextService.item.name}
+          value={nextService && t(nextService.item.name)}
           caption={nextService && (describeRemaining(nextService.status) || STATUS_LABELS[nextService.status.status])}
-          emptyText="No service reminders yet."
+          emptyText={t("No service reminders yet.")}
           emptyTo="/maintenance"
-          emptyLinkText="Set up reminders"
+          emptyLinkText={t("Set up reminders")}
           emptyButton
         />
       )}
       <HeroTile
         Icon={Route}
-        label="Cost per km"
+        label={t("Cost per km")}
         state={costs.loading || fuelLoading || fullCost === undefined ? "loading" : fullCost || costs.perKm ? "ok" : "empty"}
         value={
           fullCost ? <Price amount={fullCost.lbp} currency="LBP" suffix="/km" />
@@ -212,34 +213,33 @@ function HeroTiles({ fuelState, odometer, economy, lastFillUp, serviceState, nex
         caption={
           fullCost ? (
             <>
-              All costs, {formatFillDate(fullCost.from)} to {formatFillDate(fullCost.to)} ({formatKm(fullCost.distanceKm)})
-              {costs.perKm && <><br />Fuel only: <Price amount={costs.perKm.lbp} currency="LBP" suffix="/km" /></>}
+              {rich("All costs, {0} to {1} ({2}){3}", formatFillDate(fullCost.from), formatFillDate(fullCost.to), formatKm(fullCost.distanceKm), costs.perKm && <><br />{t("Fuel only:")} <Price amount={costs.perKm.lbp} currency="LBP" suffix="/km" /></>)}
             </>
-          ) : costs.perKm && `Fuel only · ${costs.gradeLabel} · ${costs.perKm.source === ECONOMY_SOURCE.REAL ? "real average" : "rated km/L"}`
+          ) : costs.perKm && t`Fuel only · ${costs.gradeLabel} · ${costs.perKm.source === ECONOMY_SOURCE.REAL ? t("real average") : t("rated km/L")}`
         }
         emptyText={
-          !costs.grade ? "No fuel price for an electric car."
-            : !costs.lbpPerLiter ? "Fuel price unavailable right now."
-            : costs.stale ? "Waiting for this week's fuel price."
-            : "Add a rated km/L or log full tanks in the"
+          !costs.grade ? t("No fuel price for an electric car.")
+            : !costs.lbpPerLiter ? t("Fuel price unavailable right now.")
+            : costs.stale ? t("Waiting for this week's fuel price.")
+            : t("Add a rated km/L or log full tanks in the")
         }
         emptyTo={costs.grade && costs.lbpPerLiter && !costs.stale ? "/fuel-log" : undefined}
-        emptyLinkText="Fuel Log"
+        emptyLinkText={t("Fuel Log")}
       />
       <HeroTile
         Icon={Cylinder}
-        label="Full tank today"
+        label={t("Full tank today")}
         state={costs.loading ? "loading" : costs.fullTank ? "ok" : "empty"}
         value={costs.fullTank && <Price amount={costs.fullTank.lbp} currency="LBP" />}
         caption={costs.fullTank &&
-          `${formatLiters(costs.fullTank.liters)} L · ${costs.gradeLabel}${costs.stale ? " · outdated price" : ""}`}
+          t`${formatLiters(costs.fullTank.liters)} L · ${costs.gradeLabel}${costs.stale ? t(" · outdated price") : ""}`}
         emptyText={
-          !costs.grade ? "No fuel price for an electric car."
-            : !costs.lbpPerLiter ? "Fuel price unavailable right now."
-            : "Add the tank size in"
+          !costs.grade ? t("No fuel price for an electric car.")
+            : !costs.lbpPerLiter ? t("Fuel price unavailable right now.")
+            : t("Add the tank size in")
         }
         emptyTo={costs.grade && costs.lbpPerLiter ? `/cars/${carId}` : undefined}
-        emptyLinkText="Car Profile"
+        emptyLinkText={t("Car Profile")}
       />
     </div>
   );
@@ -265,11 +265,11 @@ function CarHero({ car, isDefault, tiles }) {
         <div className="dashboard-hero__title-block">
           <h2 className="dashboard-hero__title">
             <Link to={`/cars/${car.id}`} className="dashboard-hero__name">
-              {car.year} {car.make} {car.model}
+              {keepOrder(`${car.year} ${car.make} ${car.model}`)}
             </Link>
             {isDefault && (
               <span className="dashboard-hero__default">
-                <CircleCheck size={14} /> Default car
+                <CircleCheck size={14} /> {t("Default car")}
               </span>
             )}
           </h2>
@@ -299,7 +299,7 @@ function CarHero({ car, isDefault, tiles }) {
 function CarSwitcher({ cars, activeCarId, onSelect }) {
   if (cars.length < 2) return null;
   return (
-    <nav className="dashboard-switcher" aria-label="Your cars">
+    <nav className="dashboard-switcher" aria-label={t("Your cars")}>
       <ul className="dashboard-switcher__list">
         {cars.map((car) => {
           const active = car.id === activeCarId;
@@ -313,14 +313,13 @@ function CarSwitcher({ cars, activeCarId, onSelect }) {
               >
                 <BrandBadge make={car.make} size={18} />
                 <span className="dashboard-chip__dot" aria-hidden="true" style={{ "--chip-dot": getBrandTheme(car.make)["--color-accent"] }} />
-                <span className="dashboard-chip__name">{car.make} {car.model}</span>
+                <span className="dashboard-chip__name">{keepOrder(`${car.make} ${car.model}`)}</span>
               </button>
             </li>
           );
         })}
       </ul>
-      <Link className="dashboard-add-car" to="/cars/new">
-        <span aria-hidden="true">+</span> Add another car
+      <Link className="dashboard-add-car" to="/cars/new">{rich("{0} Add another car", <span aria-hidden="true">+</span>)}
       </Link>
     </nav>
   );
@@ -498,7 +497,7 @@ function DashboardPage() {
         loading: false,
         fixRate,
         counts,
-        latestFix: { issue: issueRow?.message_text || "A DIY suggestion", timeAgo: timeAgo(latest.created_at) },
+        latestFix: { issue: issueRow?.message_text || t("A DIY suggestion"), timeAgo: timeAgo(latest.created_at) },
       });
     }
     loadDiyStats();
@@ -566,10 +565,10 @@ function DashboardPage() {
 
   return (
     <PageShell art="02-dashboard">
-      <section className="dashboard-hero-section" aria-label="Your active car">
+      <section className="dashboard-hero-section" aria-label={t("Your active car")}>
         {loading ? (
           <>
-            <p role="status" className="sr-only">Loading your cars...</p>
+            <p role="status" className="sr-only">{t("Loading your cars...")}</p>
             {/* Matches the loaded hero's shape (head, six tiles, four actions) so the layout does not move when the
                 cars arrive. */}
             <div className="dashboard-hero dashboard-hero--skeleton" aria-hidden="true">
@@ -597,15 +596,15 @@ function DashboardPage() {
           </>
         ) : carsFailed ? (
           <div className="dashboard-hero dashboard-hero--message">
-            <p role="alert" className="dashboard-error">Couldn&apos;t load your cars. Check your connection and try again.</p>
-            <button className="btn-primary" type="button" onClick={() => setCarsAttempt((count) => count + 1)}>Try again</button>
+            <p role="alert" className="dashboard-error">{t("Couldn't load your cars. Check your connection and try again.")}</p>
+            <button className="btn-primary" type="button" onClick={() => setCarsAttempt((count) => count + 1)}>{t("Try again")}</button>
           </div>
         ) : cars.length === 0 ? (
           <div className="dashboard-hero dashboard-hero--message">
             <span className="dashboard-hero__empty-icon" aria-hidden="true"><Car size={32} /></span>
-            <h2 className="dashboard-hero__empty-title">Add your first car</h2>
-            <p>Add a car to see its odometer, fuel economy and upcoming service here.</p>
-            <Link className="btn-primary" to="/cars/new">Add your car</Link>
+            <h2 className="dashboard-hero__empty-title">{t("Add your first car")}</h2>
+            <p>{t("Add a car to see its odometer, fuel economy and upcoming service here.")}</p>
+            <Link className="btn-primary" to="/cars/new">{t("Add your car")}</Link>
           </div>
         ) : (
           activeCar && (
@@ -618,14 +617,13 @@ function DashboardPage() {
       </section>
 
       <div className="dashboard-lower">
-        <section className="dashboard-section dashboard-lower__card" aria-label="All cars, this month" style={{ "--i": 0 }}>
+        <section className="dashboard-section dashboard-lower__card" aria-label={t("All cars, this month")} style={{ "--i": 0 }}>
           <h2>
-            This month, all cars
-            {monthCosts?.month && <span className="dashboard-costs__month"> ({formatMonth(monthCosts.month)})</span>}
+            {rich("This month, all cars{0}", monthCosts?.month && <span className="dashboard-costs__month"> ({formatMonth(monthCosts.month)})</span>)}
           </h2>
           {monthCosts === null ? (
             <>
-              <p role="status" className="sr-only">Loading this month&apos;s costs...</p>
+              <p role="status" className="sr-only">{t("Loading this month's costs...")}</p>
               <div className="dashboard-stat-tile dashboard-stat-tile--skeleton dashboard-stat-tile--skeleton-tall" aria-hidden="true">
                 <div className="skeleton-bar skeleton-bar--stat-value" />
                 <div className="skeleton-bar skeleton-bar--stat-label" />
@@ -634,54 +632,52 @@ function DashboardPage() {
               </div>
             </>
           ) : monthCosts.fuelFailed ? (
-            <p className="dashboard-diy-empty">Shown once your fill-ups load. See <Link to="/expenses">Expenses</Link>.</p>
+            <p className="dashboard-diy-empty">{rich("Shown once your fill-ups load. See <0>Expenses</0>.", <Link to="/expenses" />)}</p>
           ) : monthCosts.failed ? (
-            <p className="dashboard-diy-empty">Couldn&apos;t load this month&apos;s costs right now. See <Link to="/expenses">Expenses</Link>.</p>
+            <p className="dashboard-diy-empty">{rich("Couldn't load this month's costs right now. See <0>Expenses</0>.", <Link to="/expenses" />)}</p>
           ) : monthCosts.summary.total == null ? (
             <p className="dashboard-diy-empty">
-              Nothing logged for {formatMonth(monthCosts.month)} yet. Log fill-ups in the{" "}
-              <Link to="/fuel-log">Fuel Log</Link> and other costs in <Link to="/expenses">Expenses</Link>.
+              {rich("Nothing logged for {0} yet. Log fill-ups in the <1>Fuel Log</1> and other costs in <2>Expenses</2>.", formatMonth(monthCosts.month), <Link to="/fuel-log" />, <Link to="/expenses" />)}
             </p>
           ) : (
             <div className="dashboard-stat-tile dashboard-costs">
               <p className="dashboard-stat-tile__value"><Price amount={monthCosts.summary.total} currency="LBP" /></p>
-              <p className="dashboard-stat-tile__label">spent on all your cars this month</p>
+              <p className="dashboard-stat-tile__label">{t("spent on all your cars this month")}</p>
               <dl className="dashboard-costs__split">
                 <div>
-                  <dt>Fuel</dt>
-                  <dd>{monthCosts.summary.fuel == null ? "none logged" : <Price amount={monthCosts.summary.fuel} currency="LBP" />}</dd>
+                  <dt>{t("Fuel")}</dt>
+                  <dd>{monthCosts.summary.fuel == null ? t("none logged") : <Price amount={monthCosts.summary.fuel} currency="LBP" />}</dd>
                 </div>
                 <div>
-                  <dt>Other costs</dt>
-                  <dd>{monthCosts.summary.other == null ? "none logged" : <Price amount={monthCosts.summary.other} currency="LBP" />}</dd>
+                  <dt>{t("Other costs")}</dt>
+                  <dd>{monthCosts.summary.other == null ? t("none logged") : <Price amount={monthCosts.summary.other} currency="LBP" />}</dd>
                 </div>
               </dl>
-              <Link className="dashboard-maintenance__all" to="/expenses">See expenses <ArrowRight size={16} /></Link>
+              <Link className="dashboard-maintenance__all" to="/expenses">{t("See expenses")} <ArrowRight size={16} /></Link>
             </div>
           )}
         </section>
 
-        <section className="dashboard-section dashboard-lower__card" aria-label="Maintenance due" style={{ "--i": 1 }}>
-          <h2>Maintenance</h2>
+        <section className="dashboard-section dashboard-lower__card" aria-label={t("Maintenance due")} style={{ "--i": 1 }}>
+          <h2>{t("Maintenance")}</h2>
           {maintenance === null ? (
             <>
-              <p role="status" className="sr-only">Loading maintenance...</p>
+              <p role="status" className="sr-only">{t("Loading maintenance...")}</p>
               <div className="dashboard-stat-tile dashboard-stat-tile--skeleton" aria-hidden="true">
                 <div className="skeleton-bar skeleton-bar--stat-label" />
                 <div className="skeleton-bar skeleton-bar--stat-label" />
               </div>
             </>
           ) : maintenance.failed ? (
-            <p className="dashboard-diy-empty">Couldn&apos;t load your maintenance right now. See <Link to="/maintenance">Maintenance</Link>.</p>
+            <p className="dashboard-diy-empty">{rich("Couldn't load your maintenance right now. See <0>Maintenance</0>.", <Link to="/maintenance" />)}</p>
           ) : maintenance.total === 0 ? (
             <p className="dashboard-diy-empty">
-              No service reminders yet. Set up reminders for oil changes, the yearly vehicle inspection and more in{" "}
-              <Link to="/maintenance">Maintenance</Link>.
+              {rich("No service reminders yet. Set up reminders for oil changes, the yearly vehicle inspection and more in <0>Maintenance</0>.", <Link to="/maintenance" />)}
             </p>
           ) : (
             <div className="dashboard-maintenance">
               {maintenance.due.length === 0 ? (
-                <p className="dashboard-maintenance__clear">All caught up: nothing is overdue or due soon.</p>
+                <p className="dashboard-maintenance__clear">{t("All caught up: nothing is overdue or due soon.")}</p>
               ) : (
                 <ul className="dashboard-maintenance__list">
                   {maintenance.due.slice(0, MAX_DUE_SHOWN).map(({ item, status }) => {
@@ -693,8 +689,8 @@ function DashboardPage() {
                           to={`/maintenance?car=${encodeURIComponent(item.car_id)}#${itemAnchorId(item.id)}`}
                         >
                           <StatusBadge status={status.status} />
-                          <span className="dashboard-maintenance__name">{item.name}</span>
-                          {car && <span className="dashboard-maintenance__car">{[car.year, car.make, car.model].filter(Boolean).join(" ")}</span>}
+                          <span className="dashboard-maintenance__name">{t(item.name)}</span>
+                          {car && <span className="dashboard-maintenance__car">{keepOrder([car.year, car.make, car.model].filter(Boolean).join(" "))}</span>}
                           <span className="dashboard-maintenance__when">{describeRemaining(status)}</span>
                         </Link>
                       </li>
@@ -703,23 +699,22 @@ function DashboardPage() {
                 </ul>
               )}
               {maintenance.due.length > MAX_DUE_SHOWN && (
-                <p className="dashboard-maintenance__more">And {maintenance.due.length - MAX_DUE_SHOWN} more in <Link to="/maintenance">Maintenance</Link>.</p>
+                <p className="dashboard-maintenance__more">{rich("And {0} more in <1>Maintenance</1>.", maintenance.due.length - MAX_DUE_SHOWN, <Link to="/maintenance" />)}</p>
               )}
               {maintenance.needsReading > 0 && (
-                <p className="dashboard-maintenance__more">
-                  {maintenance.needsReading} {maintenance.needsReading === 1 ? "item needs" : "items need"} an odometer reading (add one with your next fill-up in the <Link to="/fuel-log">Fuel Log</Link>).
+                <p className="dashboard-maintenance__more">{rich("{0} {1} an odometer reading (add one with your next fill-up in the <2>Fuel Log</2>).", maintenance.needsReading, maintenance.needsReading === 1 ? t("item needs") : t("items need"), <Link to="/fuel-log" />)}
                 </p>
               )}
-              <Link className="dashboard-maintenance__all" to="/maintenance">See all maintenance <ArrowRight size={16} /></Link>
+              <Link className="dashboard-maintenance__all" to="/maintenance">{t("See all maintenance")} <ArrowRight size={16} /></Link>
             </div>
           )}
         </section>
 
-        <section className="dashboard-section dashboard-lower__card" aria-label="DIY suggestion success rate" style={{ "--i": 2 }}>
-          <h2>DIY Success</h2>
+        <section className="dashboard-section dashboard-lower__card" aria-label={t("DIY suggestion success rate")} style={{ "--i": 2 }}>
+          <h2>{t("DIY Success")}</h2>
           {diyStats.loading ? (
             <>
-              <p role="status" className="sr-only">Loading...</p>
+              <p role="status" className="sr-only">{t("Loading...")}</p>
               <div className="dashboard-stat-tile dashboard-stat-tile--skeleton" aria-hidden="true">
                 <div className="skeleton-bar skeleton-bar--stat-value" />
                 <div className="skeleton-bar skeleton-bar--stat-label" />
@@ -727,17 +722,17 @@ function DashboardPage() {
             </>
           ) : diyStats.fixRate === null ? (
             <p className="dashboard-diy-empty">
-              No feedback yet. After trying a DIY suggestion in the <Link to="/advisor">AI Advisor</Link>, say whether it fixed the issue to start tracking your fix rate here.
+              {rich("No feedback yet. After trying a DIY suggestion in the <0>AI Advisor</0>, say whether it fixed the issue to start tracking your fix rate here.", <Link to="/advisor" />)}
             </p>
           ) : (
             <div className="dashboard-diy-stats">
               <div className="dashboard-stat-tile">
                 <p className="dashboard-stat-tile__value">{diyStats.fixRate}%</p>
-                <p className="dashboard-stat-tile__label">({diyStats.counts.fixed} of {diyStats.counts.answered}) of your DIY suggestions with feedback fixed the issue</p>
+                <p className="dashboard-stat-tile__label">{rich("({0} of {1}) of your DIY suggestions with feedback fixed the issue", diyStats.counts.fixed, diyStats.counts.answered)}</p>
               </div>
               {diyStats.latestFix && (
                 <div className="dashboard-latest-fix">
-                  <p className="dashboard-latest-fix__label">Latest fix</p>
+                  <p className="dashboard-latest-fix__label">{t("Latest fix")}</p>
                   <p className="dashboard-latest-fix__issue">{diyStats.latestFix.issue}</p>
                   <p className="dashboard-latest-fix__time">{diyStats.latestFix.timeAgo}</p>
                 </div>

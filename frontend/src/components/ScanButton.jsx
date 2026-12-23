@@ -10,6 +10,7 @@ import { describeApiFetchError } from "../lib/limits.js";
 import { GEMINI_PRIVACY_NOTICE } from "../lib/geminiPrivacyNotice.js";
 import { getPhotoFileError } from "../lib/photoReencode.js";
 import { scanPhoto } from "../lib/scanPhoto.js";
+import { t } from "../i18n/index.js";
 
 /**
  * The scan button, its status and error lines, and the Google notice. The file input's accessible name starts with
@@ -62,7 +63,7 @@ function ScanButton({ id, path, text, label = "", busyText, unreadable, onResult
   return (
     <div className="odometer-scan">
       <label className="maintenance-link-btn odometer-scan__btn" htmlFor={id}>
-        {loading ? "Reading..." : text}
+        {loading ? t("Reading...") : text}
       </label>
       <input
         id={id}
@@ -72,7 +73,7 @@ function ScanButton({ id, path, text, label = "", busyText, unreadable, onResult
         accept="image/*"
         capture="environment"
         disabled={loading}
-        aria-label={`${text}${label ? ` for ${label}` : ""}`}
+        aria-label={label ? t`${text} for ${label}` : text}
         aria-describedby={`${id}-notice`}
         onChange={handleFile}
       />

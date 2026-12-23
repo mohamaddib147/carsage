@@ -5,10 +5,12 @@
 // enforces the same range with a CHECK constraint, and the autofill
 // lookup in the backend drops out-of-range values (keep all three in sync).
 
+import { t } from "../i18n/index.js";
+
 export const MIN_TANK_LITERS = 5;
 export const MAX_TANK_LITERS = 200;
 
-export const TANK_RANGE_MESSAGE = `Tank capacity must be between ${MIN_TANK_LITERS} and ${MAX_TANK_LITERS} liters.`;
+export const TANK_RANGE_MESSAGE = t`Tank capacity must be between ${MIN_TANK_LITERS} and ${MAX_TANK_LITERS} liters.`;
 
 /**
  * Validates a tank capacity typed into a form field.

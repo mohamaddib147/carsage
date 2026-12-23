@@ -16,6 +16,7 @@
 import { RASTER_LOGOS } from "./brandAssets.js";
 import { getBrandTheme, DEFAULT_THEME } from "./carBrandThemes.js";
 import { getBrandIcon } from "./carBrandIcons.js";
+import { t } from "../i18n/index.js";
 
 function BrandBadge({ make, size = 20 }) {
   if (!make) return null;
@@ -28,8 +29,8 @@ function BrandBadge({ make, size = 20 }) {
     return (
       <img
         src={rasterLogo}
-        alt={`${make} logo`}
-        aria-label={`${make} brand badge`}
+        alt={t`${make} logo`}
+        aria-label={t`${make} brand badge`}
         width={size}
         height={size}
         className="brand-badge brand-badge--logo"
@@ -42,7 +43,7 @@ function BrandBadge({ make, size = 20 }) {
     return (
       <svg
         role="img"
-        aria-label={`${make} brand badge`}
+        aria-label={t`${make} brand badge`}
         viewBox="0 0 24 24"
         width={size}
         height={size}
@@ -58,7 +59,7 @@ function BrandBadge({ make, size = 20 }) {
       className="brand-badge"
       style={{ backgroundColor: theme["--color-primary"], width: size, height: size }}
       title={make}
-      aria-label={`${make} brand badge`}
+      aria-label={t`${make} brand badge`}
     >
       {make.trim().charAt(0).toUpperCase()}
     </span>

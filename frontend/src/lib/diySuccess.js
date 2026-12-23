@@ -8,6 +8,8 @@
 // to would make the number meaningless (and a lot of unanswered replies would
 // drag it toward 0% for no real reason).
 
+import { t } from "../i18n/index.js";
+
 /**
  * The two counts behind the fix rate, from the same rows and the same rule: how many suggestions have feedback
  * (`answered`) and how many of those were marked fixed (`fixed`). The Dashboard shows them next to the percentage.
@@ -67,7 +69,7 @@ export function timeAgo(isoTimestamp, now = new Date()) {
   const seconds = Math.max(0, Math.floor((now - new Date(isoTimestamp)) / 1000));
   for (const [name, secondsPerUnit] of UNITS) {
     const value = Math.floor(seconds / secondsPerUnit);
-    if (value >= 1) return `${value} ${name}${value > 1 ? "s" : ""} ago`;
+    if (value >= 1) return t`${value} ${name}${value > 1 ? "s" : ""} ago`;
   }
-  return "just now";
+  return t("just now");
 }

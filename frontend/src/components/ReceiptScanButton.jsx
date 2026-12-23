@@ -3,6 +3,7 @@
 // receipts are never sent to Google (components/PendingPhotos.jsx), so the two stay separate actions.
 
 import ScanButton from "./ScanButton.jsx";
+import { t } from "../i18n/index.js";
 
 /**
  * @param {{ id: string, onReceipt: (fields: { amount: string | null, currency: "USD" | "LBP" | null,
@@ -14,9 +15,9 @@ function ReceiptScanButton({ id, onReceipt }) {
     <ScanButton
       id={id}
       path="/expenses/scan-receipt"
-      text="Scan a receipt"
-      busyText="Reading receipt photo..."
-      unreadable="Couldn't read an amount or a date in that photo. Try a clearer photo, or enter them manually."
+      text={t("Scan a receipt")}
+      busyText={t("Reading receipt photo...")}
+      unreadable={t("Couldn't read an amount or a date in that photo. Try a clearer photo, or enter them manually.")}
       onResult={({ amount, currency, date }) => {
         if (amount == null && !date) return false;
         onReceipt({ amount: amount == null ? null : String(amount), currency: amount == null ? null : currency, date });

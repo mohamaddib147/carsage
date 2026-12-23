@@ -33,6 +33,7 @@ It was built as a capstone project (React + FastAPI + Supabase). Fuel prices are
 | **Fuel Log** | Log each time you fill your tank (date, liters, cost, and optionally the odometer reading and whether the tank was full). Each car has its own log, newest first, with the price you paid per liter and per 20 liters (the canister size Lebanese pump prices are quoted in) for every fill-up. Between full tanks CarSage works out your real km/L, and you can delete a fill-up you entered by mistake. |
 | **Maintenance** | Keep a list of recurring service items for each car, such as an oil change, tires or the yearly inspection. Set how often each is due (by kilometers, by months, or both) and see which are Overdue, Due soon or OK (or asked for an odometer reading, when a distance-based item has none to count from). Mark an item as done when you have had it serviced. |
 | **Expenses** | Record the costs that are not fuel (repairs, insurance, parking, car washes and more) and see what your car costs you each month, fuel included. |
+| **Arabic** | The button in the header switches the app to Arabic, laid out right to left. Privacy and Terms stay in English. For developers: new texts go through `t()` or `rich()` and need an entry in `frontend/src/i18n/ar.js`. |
 
 Supporting screens: Landing page, Sign Up / Log In, and a Dashboard. For your active car it shows the odometer, real fuel economy, last fill-up, next service, fuel cost per km and the price of a full tank today. Below that are this month's costs and the maintenance due across all your cars, and how often DIY suggestions worked.
 
@@ -253,7 +254,7 @@ The FastAPI service is used by the frontend; it is not meant to be called by han
 | `POST /trip-planner/estimate` | The full trip estimate for one of your cars; saves the trip. |
 | `GET /trip-planner/fuel-prices` | Current fuel prices per fuel type (LBP and USD). Add `?history=true` for daily observations by grade in Beirut time. |
 | `GET /cars/spec-suggestions` | Best-effort spec autofill for a make, model and year. |
-| `POST /ai-advisor/classify` | Sends a described problem to the AI Advisor and saves the conversation. |
+| `POST /ai-advisor/classify` | Sends a described problem to the AI Advisor and saves the conversation. `"language": "ar"` gets the answer in Arabic. |
 | `POST /fuel-log/scan-pump` | Reads a photographed fuel pump display and extracts liters, total price and currency. |
 | `POST /fuel-log/scan-odometer` | Reads a photographed odometer display and extracts the reading. |
 | `POST /expenses/scan-receipt` | Reads a photographed receipt and extracts the total, its currency and the date. |

@@ -16,6 +16,7 @@ import { Link, useLocation } from "react-router-dom";
 import BlueprintHero from "../components/BlueprintHero.jsx";
 import { useAuthStatus } from "../auth/useAuth.js";
 import { ArrowRight } from "../components/icons.jsx";
+import { rich, t } from "../i18n/index.js";
 
 // Everything below the hero is its own chunk (see LandingSections.jsx).
 const LandingSections = lazy(() => import("./LandingSections.jsx"));
@@ -46,15 +47,15 @@ function LandingPage() {
 
   // `label` is the hero button, `closingLabel` the banner at the bottom (LandingSections).
   const primaryCta = {
-    signedIn: { to: "/dashboard", label: "Go to Dashboard", closingLabel: "Go to Dashboard" },
-    signedOut: { to: "/signup", label: "Add your car", closingLabel: "Create your free account" },
+    signedIn: { to: "/dashboard", label: t("Go to Dashboard"), closingLabel: t("Go to Dashboard") },
+    signedOut: { to: "/signup", label: t("Add your car"), closingLabel: t("Create your free account") },
     loading: null,
   }[status];
 
   return (
     <div className="landing-page">
       {/* Blueprint remodel: the wide landing hero (the cutaway sedan). Its headline is the page's only h1. */}
-      <BlueprintHero art="01-landing" heading={<>Know your costs. <em>Stay ahead of repairs.</em></>}>
+      <BlueprintHero art="01-landing" heading={<>{rich("Know your costs. <0>Stay ahead of repairs.</0>", <em />)}</>}>
         <div className="bp-hero__actions landing-hero">
           {primaryCta && (
             <Link className="bp-button" to={primaryCta.to}>
@@ -62,7 +63,7 @@ function LandingPage() {
             </Link>
           )}
           <Link className="bp-hero__link" to={{ hash: "#how-it-works" }}>
-            See how it works
+            {t("See how it works")}
           </Link>
         </div>
       </BlueprintHero>

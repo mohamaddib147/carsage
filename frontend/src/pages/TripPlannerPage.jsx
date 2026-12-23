@@ -104,15 +104,14 @@ import {
 import { useActiveCar } from "../theme/useActiveCar.js";
 import { ArrowRight } from "../components/icons.jsx";
 import { Droplets, Fuel, MapPin, Route, Timer, TrafficCone } from "../components/iconsMore.jsx";
+import { dateLocale, keepOrder, rich, t } from "../i18n/index.js";
 
 function PriceStatus({ info }) {
   if (!info) return null;
   return (
-    <p className={info.stale ? "auth-form__error" : "form-field__hint"}>
-      {info.stale && "Using a saved price. The latest bulletin is unavailable. "}
-      {info.source} · Updated <time dateTime={info.updated_at}>
-        {new Date(info.updated_at).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Beirut" })}
-      </time> (Beirut)
+    <p className={info.stale ? "auth-form__error" : "form-field__hint"}>{rich("{0}{1} · Updated {2} (Beirut)", info.stale && t("Using a saved price. The latest bulletin is unavailable. "), info.source, <time dateTime={info.updated_at}>
+        {new Date(info.updated_at).toLocaleString(dateLocale("en-GB"), { dateStyle: "medium", timeStyle: "short", timeZone: "Asia/Beirut" })}
+      </time>)}
     </p>
   );
 }
@@ -132,26 +131,21 @@ function EfficiencyBasis({ result }) {
   if (result.efficiency_source === "real") {
     return (
       <p className="trip-result__basis">
-        Based on your real average of <strong>{formatKmPerLiter(kmPerLiter)} km/L</strong>,
-        from {intervals} measured intervals in your <Link to="/fuel-log">Fuel Log</Link>.
+        {rich("Based on your real average of {0}, from {1} measured intervals in your <2>Fuel Log</2>.", <strong>{rich("{0} km/L", formatKmPerLiter(kmPerLiter))}</strong>, intervals, <Link to="/fuel-log" />)}
       </p>
     );
   }
   return (
     <p className="trip-result__basis">
-      Based on the car&apos;s rated <strong>{formatKmPerLiter(kmPerLiter)} km/L</strong>.{" "}
-      {intervals > 0 ? (
+      {rich("Based on the car's rated {0}. {1}", <strong>{rich("{0} km/L", formatKmPerLiter(kmPerLiter))}</strong>, intervals > 0 ? (
         <>
-          Your <Link to="/fuel-log">Fuel Log</Link> has {intervals} measured{" "}
-          {intervals === 1 ? "interval" : "intervals"}; estimates switch to your real average once
-          there are {MIN_INTERVALS_FOR_TRIP_PLANNER} over {MIN_DISTANCE_FOR_TRIP_PLANNER} km.
+          {rich("Your <0>Fuel Log</0> has {1} measured {2}; estimates switch to your real average once there are {3} over {4} km.", <Link to="/fuel-log" />, intervals, intervals === 1 ? "interval" : "intervals", MIN_INTERVALS_FOR_TRIP_PLANNER, MIN_DISTANCE_FOR_TRIP_PLANNER)}
         </>
       ) : (
         <>
-          Mark full tanks and record their odometer readings in the <Link to="/fuel-log">Fuel Log</Link> to
-          use your real-world figure instead.
+          {rich("Mark full tanks and record their odometer readings in the <0>Fuel Log</0> to use your real-world figure instead.", <Link to="/fuel-log" />)}
         </>
-      )}
+      ))}
     </p>
   );
 }
@@ -159,7 +153,7 @@ function EfficiencyBasis({ result }) {
 // PLAN-06: what the Recent trips list reads, and how many rows it shows.
 const TRIP_COLUMNS = "id, origin, destination, distance_km, estimated_cost, created_at";
 const RECENT_TRIP_COUNT = 5;
-const DELETE_FAILED = "Could not delete this trip. Please try again.";
+const DELETE_FAILED = t("Could not delete this trip. Please try again.");
 
 /**
  * PLAN-06: a saved trip's created_at as "20 Nov 2026, 12:05" in the browser's own time zone. The time keeps two
@@ -175,7 +169,7 @@ function formatTripTime(timestamp) {
 }
 
 // How each price bucket is named on screen.
-const FUEL_GRADE_LABELS = { "95_octane": "95 octane", "98_octane": "98 octane", diesel: "diesel" };
+const FUEL_GRADE_LABELS = { "95_octane": t("95 octane"), "98_octane": t("98 octane"), diesel: t("diesel") };
 
 /**
  * The Tank Size field's text for a car: its stored capacity, or "" if it
@@ -321,7 +315,7 @@ function TripPlannerPage() {
       setRecent({
         carId: selectedCarId,
         trips: error ? [] : (data ?? []),
-        error: error ? describeActionError(error, "Could not load your recent trips. Please try again.") : "",
+        error: error ? describeActionError(error, t("Could not load your recent trips. Please try again.")) : "",
       });
     }
 
@@ -407,7 +401,7 @@ function TripPlannerPage() {
             : previous,
         );
         setConfirmDeleteId(null);
-        setDeleteNotice(`Trip to ${trip.destination} deleted.`);
+        setDeleteNotice(t`Trip to ${trip.destination} deleted.`);
       });
       deleteNoticeRef.current?.focus();
     } finally {
@@ -445,7 +439,7 @@ function TripPlannerPage() {
       setResult(null);
 
       if (!destination.trim()) {
-        setDestinationError("Destination is required.");
+        setDestinationError(t("Destination is required."));
         scrollToAlert(event.currentTarget);
         return;
       }
@@ -455,7 +449,7 @@ function TripPlannerPage() {
       // profile yet, so it can't calculate a route without an explicit
       // origin — validate that here instead of letting the request 400.
       if (!origin.trim()) {
-        setOriginError("Starting location is required.");
+        setOriginError(t("Starting location is required."));
         scrollToAlert(event.currentTarget);
         return;
       }
@@ -518,7 +512,7 @@ function TripPlannerPage() {
   if (loadingCar) {
     return (
       <PageShell art="05-trip-planner">
-        <p role="status" className="sr-only">Loading your car...</p>
+        <p role="status" className="sr-only">{t("Loading your car...")}</p>
         <div className="skeleton-stack" aria-hidden="true">
           <div className="skeleton-bar skeleton-bar--w-40 skeleton-bar--h-md" />
           <div className="skeleton-bar skeleton-bar--card" />
@@ -529,9 +523,9 @@ function TripPlannerPage() {
 
   if (cars.length === 0) {
     return (
-      <PageShell art="05-trip-planner" description="Add a car before planning a trip. Fuel cost is calculated from its fuel efficiency.">
+      <PageShell art="05-trip-planner" description={t("Add a car before planning a trip. Fuel cost is calculated from its fuel efficiency.")}>
         <Link className="btn-primary" to="/cars/new">
-          Add Your Car
+          {t("Add Your Car")}
         </Link>
       </PageShell>
     );
@@ -555,12 +549,12 @@ function TripPlannerPage() {
     <PageShell art="05-trip-planner">
       <div className="trip-planner">
       <div className="route-params-card">
-        <p className="form-section-label">Route Parameters</p>
+        <p className="form-section-label">{t("Route Parameters")}</p>
 
         <form onSubmit={handleSubmit} noValidate className="car-form">
           {cars.length > 1 && (
             <div className="form-field">
-              <label htmlFor="carId">Car</label>
+              <label htmlFor="carId">{t("Car")}</label>
               <select
                 id="carId"
                 value={selectedCarId}
@@ -568,9 +562,7 @@ function TripPlannerPage() {
               >
                 {cars.map((carOption) => (
                   <option key={carOption.id} value={carOption.id}>
-                    {[carOption.year, carOption.make, carOption.model]
-                      .filter(Boolean)
-                      .join(" ")}
+                    {keepOrder([carOption.year, carOption.make, carOption.model].filter(Boolean).join(" "))}
                   </option>
                 ))}
               </select>
@@ -578,7 +570,7 @@ function TripPlannerPage() {
           )}
 
           <div className="form-field">
-            <label htmlFor="origin">Starting Location *</label>
+            <label htmlFor="origin">{t("Starting Location *")}</label>
             <div className="route-input-row">
               <span
                 className="route-input-row__marker route-input-row__marker--origin"
@@ -587,7 +579,7 @@ function TripPlannerPage() {
               <PlaceAutocompleteInput
                 id="origin"
                 maxLength={LIMITS.PLACE}
-                placeholder="e.g. Beirut, Lebanon"
+                placeholder={t("e.g. Beirut, Lebanon")}
                 value={origin}
                 onChange={setOrigin}
               />
@@ -600,7 +592,7 @@ function TripPlannerPage() {
           </div>
 
           <div className="form-field">
-            <label htmlFor="destination">Destination *</label>
+            <label htmlFor="destination">{t("Destination *")}</label>
             <div className="route-input-row">
               <span
                 className="route-input-row__marker route-input-row__marker--destination"
@@ -609,7 +601,7 @@ function TripPlannerPage() {
               <PlaceAutocompleteInput
                 id="destination"
                 maxLength={LIMITS.PLACE}
-                placeholder="e.g. Byblos, Lebanon"
+                placeholder={t("e.g. Byblos, Lebanon")}
                 value={destination}
                 onChange={setDestination}
               />
@@ -623,7 +615,7 @@ function TripPlannerPage() {
 
           {priceInfo?.stale && <PriceStatus info={priceInfo} />}
           {fuelPrices && pumpBucket && !pumpPriceLbp && (
-            <p className="form-field__hint">No saved price for this grade. Enter a price in Advanced options.</p>
+            <p className="form-field__hint">{t("No saved price for this grade. Enter a price in Advanced options.")}</p>
           )}
           <details
             className="advanced-options"
@@ -631,13 +623,12 @@ function TripPlannerPage() {
             onToggle={(event) => setAdvancedOpen(event.currentTarget.open)}
           >
             <summary className="advanced-options__toggle">
-              Advanced options
-              <span className="form-field__hint">Fuel price &amp; tank size</span>
+              {rich("Advanced options<0>Fuel price & tank size</0>", <span className="form-field__hint" />)}
             </summary>
 
             {pumpPriceLbp > 0 && (
               <p className="trip-pump-price">
-                {priceInfo?.stale ? "Saved pump price" : "Current pump price"} ({FUEL_GRADE_LABELS[pumpBucket]}):{" "}
+                {priceInfo?.stale ? t("Saved pump price") : t("Current pump price")} ({FUEL_GRADE_LABELS[pumpBucket]}):{" "}
                 <Price amount={pumpPriceLbp} currency="LBP" suffix="/L" />
               </p>
             )}
@@ -646,11 +637,11 @@ function TripPlannerPage() {
             <div className="form-grid advanced-options__fields">
               <div className="form-field">
                 <label htmlFor="fuelPricePerLiter">
-                  Fuel Price (LBP/L) <span className="form-field__hint">Editable</span>
+                  {rich("Fuel Price (LBP/L) <0>Editable</0>", <span className="form-field__hint" />)}
                 </label>
                 <FormattedNumberInput
                   id="fuelPricePerLiter"
-                  placeholder="e.g. 140,500 (current price used if blank)"
+                  placeholder={t("e.g. 140,500 (current price used if blank)")}
                   value={fuelPriceInput}
                   onChange={(raw) => {
                     setPriceOverride(raw);
@@ -667,13 +658,13 @@ function TripPlannerPage() {
 
               <div className="form-field">
                 <label htmlFor="tankSize">
-                  Tank Size (L) <span className="form-field__hint">Editable</span>
+                  {rich("Tank Size (L) <0>Editable</0>", <span className="form-field__hint" />)}
                 </label>
                 <FormattedNumberInput
                   key={selectedCarId}
                   id="tankSize"
                   allowDecimal
-                  placeholder="e.g. 60 (not set for this car)"
+                  placeholder={t("e.g. 60 (not set for this car)")}
                   value={tankSizeInput}
                   aria-invalid={tankSizeError ? "true" : undefined}
                   onChange={(raw) => {
@@ -703,7 +694,7 @@ function TripPlannerPage() {
             disabled={submitting}
             aria-busy={submitting || undefined}
           >
-            {submitting ? "Planning..." : "Plan Trip"}
+            {submitting ? t("Planning...") : t("Plan Trip")}
             {!submitting && <ArrowRight size={18} />}
           </button>
         </form>
@@ -725,7 +716,7 @@ function TripPlannerPage() {
           ) : (
             <>
               <Route size={40} aria-hidden="true" />
-              <p>Enter a route and your estimated fuel cost, travel time and distance will appear here.</p>
+              <p>{t("Enter a route and your estimated fuel cost, travel time and distance will appear here.")}</p>
             </>
           )}
         </div>
@@ -745,7 +736,7 @@ function TripPlannerPage() {
             {submittedRoute?.origin ? (
               <>
                 {submittedRoute.origin}
-                <span className="sr-only"> to </span>
+                <span className="sr-only"> {t("to")} </span>
                 <ArrowRight size={16} className="icon--route" />
                 {submittedRoute.destination}
               </>
@@ -757,47 +748,40 @@ function TripPlannerPage() {
 
           <dl className="trip-result">
             <div className="trip-result__field">
-              <dt>
-                <span className="trip-result__icon" aria-hidden="true"><Fuel size={20} /></span>
-                Fuel Cost{hasTrafficComparison ? " (Light Traffic)" : ""}
-                <InfoTip label="About this fuel cost estimate">
+              <dt>{rich("{0}Fuel Cost{1}{2}", <span className="trip-result__icon" aria-hidden="true"><Fuel size={20} /></span>, hasTrafficComparison ? t(" (Light Traffic)") : "", <InfoTip label={t("About this fuel cost estimate")}>
                   {result.efficiency_source === "real" ? (
                     <>
-                      This estimate uses your real average from your Fuel Log,
-                      which already reflects how you usually drive. It can still
-                      be higher in heavy traffic.
+                      {t("This estimate uses your real average from your Fuel Log, which already reflects how you usually drive. It can still be higher in heavy traffic.")}
                     </>
                   ) : (
                     <>
-                      This estimate uses your car&apos;s rated fuel efficiency under
-                      ideal conditions. Actual consumption may be higher in heavy
-                      traffic.
+                      {t("This estimate uses your car's rated fuel efficiency under ideal conditions. Actual consumption may be higher in heavy traffic.")}
                     </>
                   )}
-                </InfoTip>
+                </InfoTip>)}
               </dt>
               <dd>
                 <Price amount={result.estimated_cost_lbp} currency="LBP" />
               </dd>
               <dd className="trip-result__caption">
-                Based on{" "}
+                {t("Based on")}{" "}
                 <Price amount={result.fuel_price_used_lbp} currency="LBP" suffix="/L" />
               </dd>
             </div>
             {hasTrafficComparison && (
               <div className="trip-result__field">
-                <dt><span className="trip-result__icon" aria-hidden="true"><TrafficCone size={20} /></span>Fuel Cost (Current Traffic)</dt>
+                <dt>{rich("{0}Fuel Cost (Current Traffic)", <span className="trip-result__icon" aria-hidden="true"><TrafficCone size={20} /></span>)}</dt>
                 <dd>
                   <Price amount={result.estimated_cost_current_traffic_lbp} currency="LBP" />
                 </dd>
                 <dd className="trip-result__caption">
-                  Adjusted for current congestion
+                  {t("Adjusted for current congestion")}
                 </dd>
               </div>
             )}
             <div className="trip-result__field">
-              <dt><span className="trip-result__icon" aria-hidden="true"><Timer size={20} /></span>Duration</dt>
-              <dd>{result.duration_in_traffic_min} min</dd>
+              <dt>{rich("{0}Duration", <span className="trip-result__icon" aria-hidden="true"><Timer size={20} /></span>)}</dt>
+              <dd>{rich("{0} min", result.duration_in_traffic_min)}</dd>
               {trafficLevel && (
                 <dd className="trip-result__badge">
                   <span
@@ -808,37 +792,35 @@ function TripPlannerPage() {
                 </span>
                 </dd>
               )}
-              <dd className="trip-result__caption">Traffic-adjusted estimate</dd>
+              <dd className="trip-result__caption">{t("Traffic-adjusted estimate")}</dd>
             </div>
             <div className="trip-result__field">
-              <dt><span className="trip-result__icon" aria-hidden="true"><MapPin size={20} /></span>Distance</dt>
-              <dd>{result.distance_km} km</dd>
+              <dt>{rich("{0}Distance", <span className="trip-result__icon" aria-hidden="true"><MapPin size={20} /></span>)}</dt>
+              <dd>{rich("{0} km", result.distance_km)}</dd>
             </div>
             <div className="trip-result__field">
-              <dt><span className="trip-result__icon" aria-hidden="true"><Droplets size={20} /></span>Full Tank Cost</dt>
+              <dt>{rich("{0}Full Tank Cost", <span className="trip-result__icon" aria-hidden="true"><Droplets size={20} /></span>)}</dt>
               {tankCostLbp != null ? (
                 <>
                   <dd>
                     <Price amount={tankCostLbp} currency="LBP" />
                   </dd>
-                  <dd className="trip-result__caption">
-                    {tankSizeLiters}L at{" "}
+                  <dd className="trip-result__caption">{rich("{0}L at", tankSizeLiters)}{" "}
                     <Price amount={result.fuel_price_used_lbp} currency="LBP" suffix="/L" />
                   </dd>
                 </>
               ) : tankSizeError ? (
                 <>
-                  <dd>Tank size out of range</dd>
+                  <dd>{t("Tank size out of range")}</dd>
                   <dd className="trip-result__caption">
-                    Enter a tank size between 5 and 200 L to see this figure.
+                    {t("Enter a tank size between 5 and 200 L to see this figure.")}
                   </dd>
                 </>
               ) : (
                 <>
-                  <dd>Tank size not set</dd>
+                  <dd>{t("Tank size not set")}</dd>
                   <dd className="trip-result__caption">
-                    Enter a tank size under Advanced options, or add it on{" "}
-                    <Link to={`/cars/${selectedCarId}`}>this car&apos;s profile</Link>.
+                    {rich("Enter a tank size under Advanced options, or add it on <0>this car's profile</0>.", <Link to={`/cars/${selectedCarId}`} />)}
                   </dd>
                 </>
               )}
@@ -846,13 +828,9 @@ function TripPlannerPage() {
           </dl>
           {hasTrafficComparison && (
             <p className="trip-result__explainer">
-              Light traffic assumes free-flowing driving close to{" "}
-              {result.efficiency_source === "real"
-                ? "your real average"
-                : <>your car&apos;s rated fuel efficiency</>}. Heavy traffic means more
-              stop-and-go driving, idling, and lower average speeds, all of
-              which burn noticeably more fuel per km, so the current-traffic
-              estimate is usually higher.
+              {rich("Light traffic assumes free-flowing driving close to {0}. Heavy traffic means more stop-and-go driving, idling, and lower average speeds, all of which burn noticeably more fuel per km, so the current-traffic estimate is usually higher.", result.efficiency_source === "real"
+                ? t("your real average")
+                : <>{t("your car's rated fuel efficiency")}</>)}
             </p>
           )}
         </div>
@@ -861,19 +839,19 @@ function TripPlannerPage() {
 
       {/* PLAN-06: under the form it refills (left column from 960 px), so its rows loading in never move the results. */}
       <section className="dashboard-section trip-recent" aria-labelledby="trip-recent-heading" ref={recentRef}>
-        <h2 id="trip-recent-heading">Recent trips</h2>
+        <h2 id="trip-recent-heading">{t("Recent trips")}</h2>
         {deleteError && <p role="alert" className="auth-form__error">{deleteError}</p>}
         {deleteNotice && <p role="status" className="fuel-log-saved" tabIndex={-1} ref={deleteNoticeRef}>{deleteNotice}</p>}
 
         {recentTrips === null ? (
-          <p>Loading recent trips...</p>
+          <p>{t("Loading recent trips...")}</p>
         ) : recentError ? (
           <p role="alert" className="auth-form__error">{recentError}</p>
         ) : recentTrips.length === 0 ? (
-          <p>No trips planned yet for this car.</p>
+          <p>{t("No trips planned yet for this car.")}</p>
         ) : (
           <>
-            <p className="form-field__hint" id="trip-recent-hint">Choose a trip to fill in its route again.</p>
+            <p className="form-field__hint" id="trip-recent-hint">{t("Choose a trip to fill in its route again.")}</p>
             <ul className="trip-recent__list">
               {recentTrips.map((trip) => {
                 const when = formatTripTime(trip.created_at);
@@ -886,10 +864,10 @@ function TripPlannerPage() {
                       onClick={() => chooseTrip(trip)}
                     >
                       <span className="trip-recent__route">
-                        {trip.origin ? `${trip.origin} to ${trip.destination}` : trip.destination}
+                        {trip.origin ? t`${trip.origin} to ${trip.destination}` : trip.destination}
                       </span>
                       <span className="trip-recent__meta">
-                        {trip.distance_km != null && `${trip.distance_km} km · `}
+                        {trip.distance_km != null && t`${trip.distance_km} km · `}
                         {trip.estimated_cost != null && (
                           <>
                             <Price amount={Number(trip.estimated_cost)} currency="LBP" />
@@ -902,12 +880,7 @@ function TripPlannerPage() {
                     <div className="trip-recent__actions">
                       {confirmDeleteId === trip.id ? (
                         <span role="alert" className="costs-confirm">
-                          Delete this trip?{" "}
-                          <button type="button" className="maintenance-danger-btn" disabled={deleting} onClick={() => handleDeleteTrip(trip)}>
-                            Delete
-                          </button>{" "}
-                          {/* Focus starts on the safe choice; "Keep it" hands it back to this row's Delete button. */}
-                          <button
+                          {rich("Delete this trip? <0>Delete</0> <1>Keep it</1>", <button type="button" className="maintenance-danger-btn" disabled={deleting} onClick={() => handleDeleteTrip(trip)} />, <button
                             type="button"
                             className="maintenance-link-btn"
                             autoFocus
@@ -915,19 +888,16 @@ function TripPlannerPage() {
                               const actions = event.currentTarget.closest(".trip-recent__actions");
                               flushSync(() => setConfirmDeleteId(null));
                               actions.querySelector("button")?.focus();
-                            }}
-                          >
-                            Keep it
-                          </button>
+                            }} />)}
                         </span>
                       ) : (
                         <button
                           type="button"
                           className="maintenance-link-btn maintenance-link-btn--danger"
-                          aria-label={`Delete the trip to ${trip.destination} on ${when}`}
+                          aria-label={t`Delete the trip to ${trip.destination} on ${when}`}
                           onClick={() => setConfirmDeleteId(trip.id)}
                         >
-                          Delete
+                          {t("Delete")}
                         </button>
                       )}
                     </div>

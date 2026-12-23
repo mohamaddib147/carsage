@@ -52,7 +52,7 @@ describe("Car Profile spec rows (CAR-72)", () => {
     const icon = rule(".car-profile__field-icon");
     expect(icon).toMatch(/position: absolute/);
     expect(icon).toMatch(/top: 0/);
-    expect(icon).toMatch(/right: calc\(100% \+ var\(--spacing-unit\) \* 2\)/);
+    expect(icon).toMatch(/inset-inline-end: calc\(100% \+ var\(--spacing-unit\) \* 2\)/);
     expect(rule(".car-profile__field dt")).toMatch(/position: relative/);
     expect(rule(".car-profile__field")).toMatch(/display: grid/);
     expect(css).not.toContain("content: attr(data-icon)");

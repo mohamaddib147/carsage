@@ -10,7 +10,9 @@
 // may read it; Paid Services are explicitly excluded from that. This
 // notice exists so that is disclosed at the point a photo is actually
 // taken, not just in the Privacy Policy.
+
+import { t } from "../i18n/index.js";
 export const GEMINI_PRIVACY_NOTICE =
-  "This photo is sent to Google's Gemini API to read it, then discarded; it's never saved by CarSage. " +
-  "On Google's free tier (which this app uses), Google may use submitted content to improve its services " +
-  "and human reviewers may read it.";
+  t("This photo is sent to Google's Gemini API to read it, then discarded; it's never saved by CarSage. ") +
+  t("On Google's free tier (which this app uses), Google may use submitted content to improve its services ") +
+  t("and human reviewers may read it.");

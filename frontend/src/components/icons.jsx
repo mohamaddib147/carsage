@@ -55,6 +55,8 @@
 //   OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 //   SOFTWARE.
 
+import { language } from "../i18n/index.js";
+
 /**
  * The shared <svg> wrapper for every icon in icons.jsx and iconsMore.jsx.
  * @param {{ size?: number, title?: string, className?: string, children: import('react').ReactNode }} props
@@ -86,7 +88,8 @@ export function Icon({ size = 20, title, className = "", children, ...rest }) {
 export const ArrowRight = (props) => (
   <Icon {...props}>
     <path d="M5 12h14" />
-    <path d="m12 5 7 7-7 7" />
+    {/* "Forward" points left on the Arabic page. */}
+    <path d={language === "ar" ? "m12 5-7 7 7 7" : "m12 5 7 7-7 7"} />
   </Icon>
 );
 

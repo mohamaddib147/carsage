@@ -4,6 +4,7 @@
 
 import { useCurrency } from "../currency/useCurrency.js";
 import { CURRENCIES } from "../lib/currency.js";
+import { t } from "../i18n/index.js";
 
 /**
  * @returns {JSX.Element}
@@ -12,7 +13,7 @@ function CurrencyToggle() {
   const { currency, setCurrency } = useCurrency();
 
   return (
-    <div role="group" aria-label="Show prices in" className="currency-toggle">
+    <div role="group" aria-label={t("Show prices in")} className="currency-toggle">
       {CURRENCIES.map((code) => (
         <button
           key={code}

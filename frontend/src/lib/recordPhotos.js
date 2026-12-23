@@ -16,6 +16,7 @@
 
 import { PHOTO_FILE_ERRORS, reencodeToJpeg } from "./photoReencode.js";
 import { supabase } from "./supabaseClient.js";
+import { t } from "../i18n/index.js";
 
 export const SIGNED_URL_TTL_SECONDS = 300;
 export const MAX_MAINTENANCE_PHOTOS = 3;
@@ -36,8 +37,8 @@ function bucket() {
 
 export const PHOTO_ERRORS = {
   ...PHOTO_FILE_ERRORS,
-  limit: "You've reached the limit of 100 photos. Remove one to add another.",
-  failed: "Could not save the photo. Please try again.",
+  limit: t("You've reached the limit of 100 photos. Remove one to add another."),
+  failed: t("Could not save the photo. Please try again."),
 };
 
 /** The one path the database accepts for a photo row (lower-case uuids, .jpg). */

@@ -4,6 +4,8 @@
 // aria-busy while it is shown. Under prefers-reduced-motion the bar is still
 // shown but doesn't slide (see index.css).
 
+import { t } from "../i18n/index.js";
+
 /**
  * @param {{ active: boolean }} props whether a slow screen load is in progress
  * @returns {JSX.Element | null}
@@ -15,7 +17,7 @@ function ScreenLoadingBar({ active }) {
       <div className="screen-loading-bar" aria-hidden="true">
         <div className="screen-loading-bar__fill" />
       </div>
-      <p role="status" className="sr-only">Loading page...</p>
+      <p role="status" className="sr-only">{t("Loading page...")}</p>
     </>
   );
 }
