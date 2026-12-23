@@ -930,7 +930,7 @@ function FuelLogPage() {
                     setTankWarning("");
                   }}
                 >
-                  {rich("Fill in {0}", suggestion.field)}
+                  {rich("Fill in {0}", suggestion.field === "cost" ? t("cost") : t("liters"))}
                 </button>)}
               </p>
             )}
