@@ -111,7 +111,7 @@ const STEPS = [
 const PILLARS = [
   {
     icon: ReceiptText,
-    title: "Transparent Estimates",
+    title: "Transparent estimates",
     description:
       "Every fuel cost estimate uses live Google Maps routing and Lebanese fuel prices checked twice a week.",
   },
@@ -123,7 +123,7 @@ const PILLARS = [
   },
   {
     icon: Lock,
-    title: "Privacy First",
+    title: "Privacy first",
     description:
       "Your cars, trips and costs are visible only to you.",
   },

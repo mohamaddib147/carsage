@@ -185,6 +185,15 @@ describe("LandingPage sections and anchors", () => {
     expect(readFileSync("src/index.css", "utf8")).toMatch(/\.landing-pillars__grid--pairs \{\s*grid-template-columns: repeat\(auto-fit, minmax\(min\(100%, 340px\), 1fr\)\);/);
   });
 
+  it("writes the three trust headings in sentence case, like every other heading on the page", async () => {
+    renderPage();
+
+    for (const name of ["Transparent estimates", "Plain answers", "Privacy first"]) {
+      expect(await screen.findByRole("heading", { level: 4, name })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole("heading", { name: /Transparent Estimates|Privacy First/ })).not.toBeInTheDocument();
+  });
+
   it("the photo scan card says what the Privacy page says: Google's Gemini reads it, CarSage does not keep it, and it is optional", async () => {
     renderPage();
 
