@@ -2,7 +2,7 @@
 
 ## Overview
 
-**CarSage is a web companion app for everyday car owners.** Save your car once, then plan trips by their real fuel cost and ask an AI advisor whether a car problem is something you can fix yourself or a job for a mechanic.
+**CarSage is a web companion app for everyday car owners.** Save your car once, then plan trips by their real fuel cost, log fill-ups, keep track of service and expenses, and ask an AI advisor whether a car problem is something you can fix yourself or a job for a mechanic.
 
 It was built as a capstone project (React + FastAPI + Supabase). Fuel prices are tuned for Lebanon; everything else works anywhere Google Maps does.
 
@@ -27,12 +27,14 @@ It was built as a capstone project (React + FastAPI + Supabase). Fuel prices are
 | Feature | What it does |
 |---|---|
 | **Car Onboarding** | Add your car with a short form. Type the make, model and year and CarSage fills in engine type, fuel efficiency, cylinders, drivetrain, transmission and fuel tank size for you. You can change any of it. |
-| **Car Profile** | See every saved spec for your car, edit any of them, or delete the car. |
-| **Trip Planner** | Enter where you start and where you are going. You get the distance, the driving time with live traffic, the fuel cost, and the cost of a full tank, plus a map of the route. It compares light traffic with current traffic. |
+| **Car Profile** | See every saved spec for your car, edit any of them (including whether it fills up with Gasoline 95 or 98), or delete the car. |
+| **Trip Planner** | Enter where you start and where you are going. You get the distance, the driving time with live traffic, the fuel cost, and the cost of a full tank, plus a map of the route. It compares light traffic with current traffic. Your five most recent trips for the car are listed underneath, and you can delete any of them. Once your Fuel Log has enough full-tank fill-ups, the estimate uses your car's real fuel economy instead of the rated one. |
 | **AI Advisor** | Describe a car problem in plain words. You get a clear "DIY Fixable" or "See a Mechanic" verdict with short guidance, and a tutorial video for DIY fixes. Answers are checked against official US recall and complaint data first. Your conversation is saved. |
-| **Fuel Log** | Log each time you fill your tank (date, liters and cost). Each car has its own log, newest first, with the price you paid per liter and per 20 liters (the canister size Lebanese pump prices are quoted in) for every fill-up. |
+| **Fuel Log** | Log each time you fill your tank (date, liters, cost, and optionally the odometer reading and whether the tank was full). Each car has its own log, newest first, with the price you paid per liter and per 20 liters (the canister size Lebanese pump prices are quoted in) for every fill-up. Between full tanks CarSage works out your real km/L, and you can delete a fill-up you entered by mistake. |
+| **Maintenance** | Keep a list of recurring service items for each car, such as an oil change, tires or the yearly inspection. Set how often each is due (by kilometers, by months, or both) and see which are Overdue, Due soon or OK (or asked for an odometer reading, when a distance-based item has none to count from). Mark an item as done when you have had it serviced. |
+| **Expenses** | Record the costs that are not fuel (repairs, insurance, parking, car washes and more) and see what your car costs you each month, fuel included. |
 
-Supporting screens: Landing page, Sign Up / Log In, and a Dashboard that lists your cars and links to the tools.
+Supporting screens: Landing page, Sign Up / Log In, and a Dashboard. For your active car it shows the odometer, real fuel economy, last fill-up, next service, fuel cost per km and the price of a full tank today. Below that are this month's costs and the maintenance due across all your cars, and how often DIY suggestions worked.
 
 ## Technologies used
 
@@ -211,7 +213,7 @@ The `fuel_prices` table starts empty; the backend checks it at startup and on de
    - Fill in **Make**, **Model**, **Year** and **Fuel Type**. These four are required.
    - Use the make's official spelling, for example `Mercedes-Benz` rather than `Mercedes Benz`. Once make, model and year are filled in, the remaining specs (engine, fuel efficiency, cylinders, drivetrain, transmission, tank size) fill themselves in when the sources know your car. A short note under the tank size says where that figure came from; please check it. Anything you type yourself is never overwritten.
    - Choose **Add Car**. You are taken to the car's profile.
-3. **View or edit your car** (Car Profile). The profile lists every spec. Choose **Edit** to change any field and **Save** (or **Cancel** to discard). **Delete Car** asks you to confirm and also removes that car's trip history.
+3. **View or edit your car** (Car Profile). The profile lists every spec. Choose **Edit** to change any field and **Save** (or **Cancel** to discard). **Delete Car** asks you to confirm and permanently deletes that car's trips, fill-ups, maintenance items and history, expenses and photos. Your AI Advisor conversations are kept.
 4. **Plan a trip** (Trip Planner).
    - Pick the car (a selector appears when you have more than one).
    - Enter the **Starting Location** and the **Destination**. Address suggestions appear as you type. Both are needed to plan a route.
@@ -222,9 +224,9 @@ The `fuel_prices` table starts empty; the backend checks it at startup and on de
    - Describe the problem, or tap an example such as "Squeaking brakes at low speed", and choose **Send**. Use real words: at least three letters and up to 1,000 characters.
    - You get a **DIY Fixable** badge with numbered steps (and a "Watch on YouTube" video when one is found) or a **See a Mechanic** badge with guidance. If the problem matches an open recall or a pattern of owner complaints for your car, the advisor points you to a mechanic. Your conversation is saved and reloads next time.
    - The advice is a starting point, not a professional diagnosis.
-6. **Choose your currency.** The **USD | LBP** switch in the header (shown on the Trip Planner and the Fuel Log, the screens that display prices) picks which currency every price shows first, in bold, with the other in parentheses. It applies everywhere at once (the Trip Planner's pump price, fuel and tank costs, and the Fuel Log) and your choice is remembered in this browser. Prices default to 89,700 LBP per USD. Set both rate variables together when changing that value.
+6. **Choose your currency.** The **USD | LBP** switch in the header (shown on the Dashboard, Trip Planner, Fuel Log and Expenses, the screens that display prices) picks which currency every price shows first, in bold, with the other in parentheses. It applies everywhere at once (the Dashboard, the Trip Planner's pump price, fuel and tank costs, the Fuel Log and Expenses) and your choice is remembered in this browser. Prices default to 89,700 LBP per USD. Set both rate variables together when changing that value.
 7. **Log your fuel fill-ups** (Fuel Log). Open **Fuel Log** from the Dashboard or the header.
-   - Pick the car (if you have several); every car keeps its own log.
+   - Pick the car (if you have several); every car keeps its own log. The form starts closed: choose **Log a fill-up** to open it.
    - **Weekly fuel prices** shows Lebanon’s Tuesday and Friday prices per 20 L. Switch USD and LBP in the header. Expand **Price history** to view saved prices by grade over one, three, six or twelve months.
    - The estimates use Diesel for diesel cars and Gasoline 95 as the petrol default. The last fill comparison uses the recorded volume and the most recent price on or before the fill date, up to the next scheduled update. A price drop shows potential savings on a full tank.
    - Enter the **Date** (today by default), the **Liters** and the **Cost**, choose whether the cost is in USD or LBP (it starts on the currency you picked in the header), and choose **Add Fill-Up**. All three are required and must be greater than 0; the date can't be in the future.
@@ -233,7 +235,13 @@ The `fuel_prices` table starts empty; the backend checks it at startup and on de
    - **History month** starts on the current local month. The chart and table show only that month. Monthly average price is total spend divided by total volume. Measurements can span months. A car with no fill-ups yet shows an **Add your first fill-up** prompt.
    - Choose **Edit** to correct a record, including an older full tank. Confirm only tanks you know were full and provide the odometer reading. Use **Save changes** to recalculate totals.
    - Spending compares the selected month with the entire previous calendar month. Consumption compares the latest complete interval ending that month against the distance-weighted L/100 km of the three preceding intervals. An increase of 20% or more prompts a check for missing fuel or incorrect readings.
-8. **Log out** from the header when you are done.
+8. **Track service** (Maintenance). Open **Maintenance** from the **Manage car** menu.
+   - Under **Add an item**, pick a preset such as an oil change, or choose a custom one, then set how often it is due in km, months or both, and save.
+   - Each item shows Overdue, Due soon or OK. When you have had it serviced, choose **Mark as done**; the history keeps every completion, and you can undo one.
+9. **Record other costs** (Expenses). Open **Expenses** from the **Manage car** menu.
+   - Enter the **Date**, **Category** and **Amount** (a note is optional), choose the currency, and choose **Add Expense**.
+   - The month summary and chart add your fill-ups to these costs, so you see what the car costs you each month.
+10. **Log out** from the header when you are done.
 
 ## API reference
 
@@ -276,7 +284,7 @@ cd backend       # on macOS / Linux use .venv/bin/python instead of .venv\Script
 
 ## Deployment
 
-Run migrations 30 and 31 in order before deploying the updated app. The backend checks Lebanon's fuel prices on Tuesday and Friday at 10:15 UTC and catches up on startup. It accepts complete, dated bulletins for 95, 98 and diesel, dividing each 20 L price by 20. If IPT is unavailable or outdated, the backend checks LBCI's Arabic fuel bulletins and then L'Orient Today. If all three fail, CarSage leaves cached prices in place and triggers hourly retries while the server is awake.
+Run migrations 30, 31 and 32 in order before deploying the updated app. The backend checks Lebanon's fuel prices on Tuesday and Friday at 10:15 UTC and catches up on startup. It accepts complete, dated bulletins for 95, 98 and diesel, dividing each 20 L price by 20. If IPT is unavailable or outdated, the backend checks LBCI's Arabic fuel bulletins and then L'Orient Today. If all three fail, CarSage leaves cached prices in place and triggers hourly retries while the server is awake.
 
 The GitHub Actions workflow in `.github/workflows/fuel-prices.yml` wakes the Render service on both days at 10:23 and 14:23 UTC. The second wake covers late releases. Scheduled workflows require Actions enabled on the default branch. The workflow checks `/health?fuel=true` for connectivity and fresh prices for every grade. A stale or incomplete snapshot fails the wake job after four attempts. API requests read stored prices directly while the worker refreshes them. With no price for a grade, drivers can enter a manual override. Verify a publication by checking the three latest fuel price rows and their source dates in Supabase. Change the health URL if the host changes.
 
