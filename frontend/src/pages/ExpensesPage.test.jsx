@@ -492,6 +492,32 @@ describe("ExpensesPage — delete", () => {
     await waitFor(() => expect(calls.deletes).toEqual([["id", "e1"]]));
     expect(await screen.findByRole("status")).toHaveTextContent("Parking expense of 5 Oct 2026 deleted.");
   });
+
+  it("ignores the 2nd or later click of a quick run on the confirming Delete (a double click on the row's Delete), and accepts one click", async () => {
+    const user = userEvent.setup();
+    const calls = mockDatabase({ expensesByCar: { "car-1": [expense("e1", "2026-10-05", "parking", 5)] } });
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Delete the Parking expense of 5 Oct 2026" }));
+    const confirmDelete = screen.getByRole("button", { name: "Delete" });
+    fireEvent.click(confirmDelete, { detail: 2 });
+    fireEvent.click(confirmDelete, { detail: 3 });
+    expect(calls.deletes).toEqual([]);
+
+    fireEvent.click(confirmDelete, { detail: 1 });
+    await waitFor(() => expect(calls.deletes).toEqual([["id", "e1"]]));
+  });
+
+  it.each([["{Enter}"], [" "]])("still deletes once when the confirming Delete is activated from the keyboard (%j)", async (key) => {
+    const user = userEvent.setup();
+    const calls = mockDatabase({ expensesByCar: { "car-1": [expense("e1", "2026-10-05", "parking", 5)] } });
+    renderPage();
+
+    await user.click(await screen.findByRole("button", { name: "Delete the Parking expense of 5 Oct 2026" }));
+    screen.getByRole("button", { name: "Delete" }).focus();
+    await user.keyboard(key);
+    await waitFor(() => expect(calls.deletes).toEqual([["id", "e1"]]));
+  });
 });
 
 describe("ExpensesPage — receipts (Step 3)", () => {
