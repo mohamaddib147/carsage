@@ -78,7 +78,7 @@ const FIELD_LABELS = {
   drivetrain: t("Drivetrain"),
   transmission: t("Transmission"),
   license_plate: t("License Plate"),
-  vin: "VIN",
+  vin: t("VIN"),
 };
 
 // Purely decorative row icons for the specifications list — aria-hidden,
