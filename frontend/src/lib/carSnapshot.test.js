@@ -225,6 +225,10 @@ describe("fullCostPerKm", () => {
     ["most fill-ups not logged (90 km/L)", [fill("a", "2026-06-01", 10000, 100, { full_tank: false }), fill("b", "2026-10-01", 19000, 100, { full_tank: false })]],
     ["first reading typed far too low", [{ ...LOGS[0], odometer_km: 1000 }, ...LOGS.slice(1)]],
     ["first reading typed a little too low", [{ ...LOGS[0], odometer_km: 7000 }, ...LOGS.slice(1)]],
+    ["first reading typed low enough to pass every single step", [{ ...LOGS[0], odometer_km: 5000 }, ...LOGS.slice(1)]],
+    ["first reading 2,000 km too low", [{ ...LOGS[0], odometer_km: 8000 }, ...LOGS.slice(1)]],
+    ["last reading 2,000 km too high", [...LOGS.slice(0, 4), { ...LOGS[4], odometer_km: 16000 }]],
+    ["only two readings", [LOGS[0], ...LOGS.slice(1, 4).map((row) => ({ ...row, odometer_km: null })), LOGS[4]]],
     ["last reading typed too high on a partial fill", [...LOGS.slice(0, 4), { ...LOGS[4], odometer_km: 24000, full_tank: false }]],
     ["a partial fill's reading below the one before", [...LOGS, fill("z", "2026-10-05", 13500, 20, { full_tank: false })]],
   ])("is null, never a misleading figure: %s", (_case, logs) => {
@@ -237,6 +241,14 @@ describe("fullCostPerKm", () => {
   });
 
   it("starts at exactly 90 days and 500 km", () => {
-    expect(fullCostPerKm([fill("a", "2026-06-01", 10000, 50), fill("b", "2026-08-30", 10500, 50)], [], TODAY).distanceKm).toBe(500);
+    const short = [["a", "2026-06-01", 10000], ["b", "2026-07-01", 10200], ["c", "2026-08-01", 10400], ["d", "2026-08-30", 10500]]
+      .map(([id, date, km], index) => fill(id, date, km, index === 3 ? 10 : 20));
+    expect(fullCostPerKm(short, [], TODAY).distanceKm).toBe(500);
+  });
+
+  it("accepts honest logs: mixed city and highway, and one fill-up that was never logged", () => {
+    const at = (kms) => LOGS.map((row, index) => ({ ...row, odometer_km: kms[index] }));
+    expect(fullCostPerKm(at([10000, 10700, 12100, 12800, 14200]), [], TODAY).distanceKm).toBe(4200); // 7 and 14 km/L
+    expect(fullCostPerKm(at([10000, 11000, 12000, 14000, 15000]), [], TODAY).distanceKm).toBe(5000); // 20 km/L once
   });
 });
