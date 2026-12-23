@@ -19,7 +19,7 @@ export function useAuthStatus() {
 
 /**
  * Reads the current auth context. Must be used within an <AuthProvider>.
- * @returns {{ session: object|null, user: object|null, loading: boolean, logoutUnconfirmed: boolean, signUp: Function, signIn: Function, signInWithGoogle: Function, signOut: Function, resetPasswordForEmail: Function, updatePassword: Function }}
+ * @returns {{ session: object|null, user: object|null, loading: boolean, logoutUnconfirmed: boolean, loggedOut: boolean, signUp: Function, signIn: Function, signInWithGoogle: Function, signOut: Function, resetPasswordForEmail: Function, updatePassword: Function }}
  */
 export function useAuth() {
   const context = useContext(AuthContext);

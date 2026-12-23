@@ -269,7 +269,8 @@ function SiteNav() {
     setLoggingOut(true);
     try {
       await signOut();
-      navigate("/login");
+      // replace: on a protected page <ProtectedRoute> has opened /login too, and a push would add it to history twice.
+      navigate("/login", { replace: true });
     } finally {
       setLoggingOut(false);
     }

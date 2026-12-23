@@ -31,6 +31,7 @@ vi.mock("./lib/supabaseClient.js", () => ({
 // The destination screens' own data loading is not under test here.
 vi.mock("./pages/DashboardPage.jsx", () => ({ default: () => <h1>Dashboard</h1> }));
 vi.mock("./pages/FuelLogPage.jsx", () => ({ default: () => <h1>Fuel Log</h1> }));
+vi.mock("./pages/MaintenancePage.jsx", () => ({ default: () => <h1>Maintenance</h1> }));
 
 const SIGNED_IN = { user: { id: "user-1", email: "driver@example.com" }, access_token: "token-1" };
 
@@ -60,6 +61,7 @@ function LocationProbe() {
     <>
       <output data-testid="path">{location.pathname + location.search + location.hash}</output>
       <output data-testid="navigation-type">{navigationType}</output>
+      <output data-testid="from">{location.state?.from?.pathname ?? "none"}</output>
       <button type="button" onClick={() => navigate(-1)}>Probe back</button>
     </>
   );
@@ -77,6 +79,18 @@ function renderApp(entries, initialIndex = entries.length - 1) {
 }
 
 const path = () => screen.getByTestId("path").textContent;
+
+/** Fills in and submits the Log In form; the fake server accepts it and signs the user in. */
+async function logIn(user) {
+  supabase.auth.signInWithPassword.mockImplementation(async () => {
+    fireAuthEvent("SIGNED_IN", SIGNED_IN);
+    return { data: { session: SIGNED_IN }, error: null };
+  });
+  await screen.findByRole("heading", { name: "Log In" });
+  await user.type(screen.getByLabelText(/email/i), "driver@example.com");
+  await user.type(screen.getByLabelText(/^password$/i), "correct-horse");
+  await user.click(screen.getByRole("button", { name: "Log In" }));
+}
 
 describe("CAR-71: signed-out visitors see the forms", () => {
   it.each([
@@ -130,17 +144,10 @@ describe("CAR-71: signed-in visitors skip Log In and Sign Up", () => {
 
   it("a log-in on the form lands on the Dashboard once, with no loop between the two redirects", async () => {
     supabase.auth.getSession.mockResolvedValue({ data: { session: null } });
-    supabase.auth.signInWithPassword.mockImplementation(async () => {
-      fireAuthEvent("SIGNED_IN", SIGNED_IN);
-      return { data: { session: SIGNED_IN }, error: null };
-    });
     const user = userEvent.setup();
     renderApp(["/", "/login"]);
 
-    await screen.findByRole("heading", { name: "Log In" });
-    await user.type(screen.getByLabelText(/email/i), "driver@example.com");
-    await user.type(screen.getByLabelText(/^password$/i), "correct-horse");
-    await user.click(screen.getByRole("button", { name: "Log In" }));
+    await logIn(user);
 
     expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
     expect(path()).toBe("/dashboard");
@@ -250,6 +257,109 @@ describe("CAR-71: after Log Out", () => {
   });
 });
 
+describe("where the next log-in goes", () => {
+  const DEEP_LINK = "/maintenance?car=car-2#item-7";
+
+  /** Makes Log Out end the session like supabase-js: "early" lets the screen redirect before signOut() resolves. */
+  function answerLogOut(order) {
+    supabase.auth.signOut.mockImplementation(async () => {
+      fireAuthEvent("SIGNED_OUT", null);
+      if (order === "early") await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+      return { error: null };
+    });
+  }
+
+  it("a signed-out visitor who opens a deep link gets the query and hash back after logging in", async () => {
+    const user = userEvent.setup();
+    renderApp([DEEP_LINK]);
+
+    await logIn(user);
+
+    expect(await screen.findByRole("heading", { name: "Maintenance" })).toBeInTheDocument();
+    expect(path()).toBe(DEEP_LINK);
+  });
+
+  it("an expired session returns to the page the user was on", async () => {
+    supabase.auth.getSession.mockResolvedValue({ data: { session: SIGNED_IN } });
+    const user = userEvent.setup();
+    renderApp([DEEP_LINK]);
+    await screen.findByRole("heading", { name: "Maintenance" });
+
+    fireAuthEvent("SIGNED_OUT", null);
+    await logIn(user);
+
+    await waitFor(() => expect(path()).toBe(DEEP_LINK));
+  });
+
+  it.each(["late", "early"])("after Log Out it is the Dashboard, with one /login entry (redirect %s)", async (order) => {
+    supabase.auth.getSession.mockResolvedValue({ data: { session: SIGNED_IN } });
+    answerLogOut(order);
+    const user = userEvent.setup();
+    renderApp(["/terms", "/fuel-log"]);
+    await screen.findByRole("heading", { name: "Fuel Log" });
+
+    await user.click(screen.getByRole("button", { name: "Log Out" }));
+    await screen.findByRole("heading", { name: "Log In" });
+    expect(screen.getByTestId("from").textContent).toBe("none");
+
+    // One step back is the page before the one that was logged out of, not a second /login.
+    await user.click(screen.getByRole("button", { name: "Probe back" }));
+    await waitFor(() => expect(path()).toBe("/terms"));
+
+    await user.click(screen.getByRole("link", { name: "Sign Up / Log In" }));
+    await logIn(user);
+    await waitFor(() => expect(path()).toBe("/dashboard"));
+  });
+
+  it("after Log Out it is the Dashboard even from an older protected page reached with Back", async () => {
+    supabase.auth.getSession.mockResolvedValue({ data: { session: SIGNED_IN } });
+    answerLogOut("late");
+    const user = userEvent.setup();
+    renderApp(["/maintenance", "/fuel-log"]);
+    await screen.findByRole("heading", { name: "Fuel Log" });
+    await user.click(screen.getByRole("button", { name: "Log Out" }));
+    await screen.findByRole("heading", { name: "Log In" });
+
+    await user.click(screen.getByRole("button", { name: "Probe back" }));
+    await logIn(user);
+
+    expect(await screen.findByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
+    expect(path()).toBe("/dashboard");
+  });
+
+  it("after Log Out it is the Dashboard even if the session was refreshed while waiting for the server", async () => {
+    supabase.auth.getSession.mockResolvedValue({ data: { session: SIGNED_IN } });
+    answerLogOut("late");
+    const user = userEvent.setup();
+    renderApp(["/fuel-log"]);
+    await screen.findByRole("heading", { name: "Fuel Log" });
+    supabase.auth.getSession.mockImplementation(async () => {
+      fireAuthEvent("TOKEN_REFRESHED", SIGNED_IN);
+      return { data: { session: SIGNED_IN } };
+    });
+
+    await user.click(screen.getByRole("button", { name: "Log Out" }));
+
+    await screen.findByRole("heading", { name: "Log In" });
+    expect(screen.getByTestId("from").textContent).toBe("none");
+  });
+
+  it("a session that expires after a logout and a new log-in still returns to its page", async () => {
+    supabase.auth.getSession.mockResolvedValue({ data: { session: SIGNED_IN } });
+    answerLogOut("late");
+    const user = userEvent.setup();
+    renderApp(["/fuel-log"]);
+    await user.click(await screen.findByRole("button", { name: "Log Out" }));
+    await logIn(user);
+    await screen.findByRole("heading", { name: "Dashboard" });
+
+    fireAuthEvent("SIGNED_OUT", null);
+
+    await screen.findByRole("heading", { name: "Log In" });
+    expect(screen.getByTestId("from").textContent).toBe("/dashboard");
+  });
+});
+
 describe("CAR-71: the return path after logging in can only be a path inside this app", () => {
   it.each([
     ["/fuel-log", "/fuel-log"],
@@ -268,6 +378,8 @@ describe("CAR-71: the return path after logging in can only be a path inside thi
     ["/login", "/dashboard"],
     ["/signup/", "/dashboard"],
     ["/LOGIN", "/dashboard"],
+    ["/login?x=1", "/dashboard"],
+    ["/signup#x", "/dashboard"],
   ])("%j -> %s", (input, expected) => {
     expect(safeReturnPath(input)).toBe(expected);
   });
@@ -277,5 +389,29 @@ describe("CAR-71: the return path after logging in can only be a path inside thi
     expect(loginDestination({ state: null })).toBe("/dashboard");
     expect(loginDestination({ search: "?next=/expenses" })).toBe("/dashboard");
     expect(loginDestination(undefined)).toBe("/dashboard");
+  });
+
+  it.each([
+    [{ pathname: "/maintenance", search: "?car=c-1", hash: "#item-7" }, "/maintenance?car=c-1#item-7"],
+    [{ pathname: "/maintenance", search: "?car=c-1", hash: "" }, "/maintenance?car=c-1"],
+    [{ pathname: "/maintenance", search: "", hash: "#item-7" }, "/maintenance#item-7"],
+    // Open-redirect attempts through the query and the hash.
+    [{ pathname: "/", search: "/evil.example" }, "/dashboard"],
+    [{ pathname: "/", hash: "/evil.example" }, "/dashboard"],
+    [{ pathname: "/", search: "\\evil.example" }, "/dashboard"],
+    [{ pathname: "", search: "//evil.example" }, "/dashboard"],
+    [{ pathname: "", hash: "https://evil.example" }, "/dashboard"],
+    [{ search: "/evil.example" }, "/dashboard"],
+    [{ pathname: "/fuel-log", search: "?next=//evil.example" }, "/dashboard"],
+    [{ pathname: "/fuel-log", hash: "#https://evil.example" }, "/dashboard"],
+    [{ pathname: "/fuel-log", search: "?a=\\evil.example" }, "/dashboard"],
+    [{ pathname: "/fuel-log", hash: "#a\nb" }, "/dashboard"],
+    [{ pathname: "/login", search: "?x=1" }, "/dashboard"],
+    // A Supabase sign-in reply (a cancelled Google log-in, say) must not go back into the address bar.
+    [{ pathname: "/dashboard", search: "?error=access_denied", hash: "#error=access_denied" }, "/dashboard"],
+    [{ pathname: "/fuel-log", hash: "#access_token=a.b.c&refresh_token=d" }, "/dashboard"],
+    [{ pathname: "/fuel-log", hash: "#x=1&%61ccess_token=a.b.c" }, "/dashboard"],
+  ])("from %j -> %s", (from, expected) => {
+    expect(loginDestination({ state: { from } })).toBe(expected);
   });
 });
