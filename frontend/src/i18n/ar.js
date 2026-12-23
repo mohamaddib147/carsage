@@ -107,9 +107,9 @@ export default {
   Delete: "حذف",
   "Deleting...": "جارٍ الحذف...",
   "Yes, Delete": "نعم، احذف",
-  "Keep it": "لا، تراجعت",
+  "Keep it": "لا",
   Undo: "تراجع",
-  Remove: "إزالة",
+  Remove: "حذف",
   Change: "تغيير",
   Yes: "نعم",
   No: "لا",
@@ -364,10 +364,10 @@ export default {
     "وصلت إلى الحد الأقصى، وهو 100 صورة. احذف صورة لتضيف غيرها.",
   "Could not save the photo. Please try again.": "تعذّر حفظ الصورة. يُرجى المحاولة مجددًا.",
   "This photo is sent to Google's Gemini API to read it, then discarded; it's never saved by CarSage. ":
-    "نرسل هذه الصورة إلى خدمة Gemini من Google لقراءتها ثم تُحذف، ولا يحفظها CarSage أبدًا. ",
+    "نرسل هذه الصورة إلى خدمة Gemini من Google لقراءتها ثم نتخلص منها، ولا يحفظها CarSage أبدًا. ",
   "On Google's free tier (which this app uses), Google may use submitted content to improve its services ":
     "يستخدم التطبيق خطة Google المجانية، وفيها قد تستعمل Google ما يُرسل إليها لتحسين خدماتها ",
-  "and human reviewers may read it.": "وقد يطّلع عليه أشخاص يعملون على مراجعته.",
+  "and human reviewers may read it.": "وقد يقرأه مراجعون بشر.",
   "Couldn't read that as an odometer display. Try a clearer photo, or enter it manually.":
     "لم نتمكن من قراءة العداد في الصورة. جرّب صورة أوضح أو اكتب الرقم بنفسك.",
   "Couldn't read that as an odometer display. Try a clearer photo, or enter it manually below.":
@@ -379,7 +379,7 @@ export default {
   "Reading receipt photo...": "نقرأ صورة الإيصال...",
   "Couldn't read an amount or a date in that photo. Try a clearer photo, or enter them manually.":
     "لم نجد مبلغًا أو تاريخًا واضحًا في الصورة. جرّب صورة أوضح أو اكتبهما بنفسك.",
-  "Filled in the {0} from your receipt. Check before you save{1}.": "أخذنا {0} من الإيصال. تأكد قبل الحفظ{1}.",
+  "Filled in the {0} from your receipt. Check before you save{1}.": "قرأنا {0} من الإيصال. تأكد قبل الحفظ{1}.",
   ": {0} couldn't be read": "، فلم نتمكن من قراءة {0}",
   amount: "المبلغ",
   date: "التاريخ",
@@ -399,7 +399,7 @@ export default {
   "Photos or receipt": "صور أو إيصال",
   "{0} (optional, up to {1})": "{0} (اختياري، حتى {1})",
   "{0} {1} to attach to {2}": "{0} {1}، تُضاف إلى {2}",
-  "Remove {0} {1} for {2}": (kind, n, label) => `إزالة ${noun(kind)} ${n}: ${label}`,
+  "Remove {0} {1} for {2}": (kind, n, label) => `حذف ${noun(kind)} ${n}: ${label}`,
   "Add a photo": "إضافة صورة",
   "Kept in your private storage with this {0}. Never sent to Google.": (kind) =>
     kind === "expense"
@@ -426,9 +426,9 @@ export default {
   "Receipt for {0}": "إيصال: {0}",
   "Receipt {0} for {1}": "إيصال {0}: {1}",
   "Photo {0} for {1}": "صورة {0}: {1}",
-  "Remove the receipt for {0}": "إزالة إيصال: {0}",
-  "Remove receipt {0} for {1}": "إزالة إيصال {0}: {1}",
-  "Remove photo {0} for {1}": "إزالة صورة {0}: {1}",
+  "Remove the receipt for {0}": "حذف إيصال: {0}",
+  "Remove receipt {0} for {1}": "حذف إيصال {0}: {1}",
+  "Remove photo {0} for {1}": "حذف صورة {0}: {1}",
   "Add a photo for {0}": "إضافة صورة: {0}",
 
   // Car details and adding a car
@@ -717,14 +717,16 @@ export default {
   "Liters *": "عدد الليترات *",
   "Cost *": "المبلغ المدفوع *",
   "Currency of the cost": "عملة المبلغ",
-  "Fill in {0}": "استخدم {0}",
-  "At the published {0} price for {1}: {2}. {3}": "بحسب سعر {0} المنشور في {1}: {2}. {3}",
+  "Fill in {0}": "اكتب {0} تلقائيًا",
+  cost: "المبلغ",
+  liters: "عدد الليترات",
+  "At the published {0} price for {1}: {2}. {3}": "بحسب السعر الرسمي لـ {0} في {1}: {2}. {3}",
   "Scan the Pump": "صوّر شاشة المضخة",
   "Fills in Liters and Cost from a photo of the pump's display.": "نقرأ الليترات والمبلغ من الصورة ونكتبهما عنك.",
   "Scan Pump": "صوّر المضخة",
   "Filled to full": "ملأت الخزان كاملًا",
   "Mark only a full tank. Log every top-up between full tanks for accurate km/L.":
-    "اختر هذا فقط إذا امتلأ الخزان. وسجّل أيضًا كل تعبئة صغيرة بين المرّتين ليكون حساب الاستهلاك صحيحًا.",
+    "اختر هذا فقط إذا امتلأ الخزان. وسجّل أيضًا كل تعبئة صغيرة بين تعبئتين كاملتين ليكون حساب الاستهلاك صحيحًا.",
   "Odometer (km)": "عداد المسافة (كم)",
   "Odometer (km){0}": "عداد المسافة (كم){0}",
   "e.g. 84,250 (optional)": "مثال: 84,250 (اختياري)",
@@ -825,7 +827,7 @@ export default {
   OK: "لم يحن موعدها",
   "Add an odometer reading": "أضف رقم العداد",
   "at {0}": "عند {0}",
-  " at {0}": " على {0}",
+  " at {0}": "، والعداد على {0}",
   "Next due: needs an odometer reading": "الموعد المقبل: أضف رقم العداد لنحسبه",
   " or ": " أو ",
   ", whichever comes first": "، أيهما يأتي أولًا",
@@ -900,10 +902,10 @@ export default {
   "Delete {0} and its history ({1} {2})? This can't be undone.":
     "حذف {0} مع السجل (عدد المرات: {1})؟ لا يمكن التراجع عن الحذف.",
   "No completions yet. Use Mark as done after the next service.":
-    "لا شيء في السجل بعد. اضغط «تمّت الصيانة» بعد المرة المقبلة.",
+    "لا شيء في السجل بعد. اضغط «تمّت الصيانة» بعد الصيانة المقبلة.",
   "{0} history": "سجل {0}",
   "Undo this completion? The schedule goes back to the one before. A cost you added stays in Expenses. <0>Undo</0> <1>Keep it</1>":
-    "هل تتراجع عن هذا التسجيل؟ يعود الموعد كما كان قبله، ويبقى المبلغ الذي أضفته في المصاريف. <0>نعم، تراجع</0> <1>لا</1>",
+    "هل تريد إلغاء هذا التسجيل؟ يعود الموعد كما كان قبله، ويبقى المبلغ الذي أضفته في المصاريف. <0>نعم، ألغِه</0> <1>لا</1>",
   "Undo the completion on {0}": "التراجع عن تسجيل {0}",
   "the {0} completion on {1}": "{0}، {1}",
 
@@ -979,7 +981,7 @@ export default {
   "Delete the trip to {0} on {1}": "حذف الرحلة إلى {0} بتاريخ {1}",
 
   // AI Advisor
-  "Squeaking brakes at low speed": "الفرامل تصرّ على السرعة المنخفضة",
+  "Squeaking brakes at low speed": "صرير في الفرامل عند السير ببطء",
   "Check engine light is on": "ضوء المحرك مضاء",
   "AC is blowing warm air": "المكيّف لا يبرّد",
   "Steering wheel vibrates at highway speed": "المقود يرجّ على الأوتوستراد",

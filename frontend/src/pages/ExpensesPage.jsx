@@ -141,7 +141,7 @@ async function fetchCarCosts(carId) {
  * @param {object} props - from Recharts: x, y, payload, index, width (of the axis) and visibleTicksCount
  */
 function ArabicMonthTick({ x, y, payload, index, width, visibleTicksCount }) {
-  if (width / visibleTicksCount < 28 && (visibleTicksCount - index) % 2 === 0) return null;
+  if (width / visibleTicksCount < 32 && (visibleTicksCount - index) % 2 === 0) return null;
   return (
     <Text x={x} y={y} width={40} lineHeight="1.35em" textAnchor="middle" verticalAnchor="start" fontSize={11} fill="var(--color-text-muted)">
       {payload.value}
@@ -573,7 +573,7 @@ function ExpensesPage() {
                   {...(language === "ar" && { interval: 0, height: 64 })}
                   tick={language === "ar" ? <ArabicMonthTick /> : { fontSize: 12, fill: "var(--color-text-muted)" }}
                 />
-                <YAxis width={76} tickFormatter={(value) => formatAxisMoney(value, primaryCurrency)} tick={{ fontSize: 12, fill: "var(--color-text-muted)" }} />
+                <YAxis width={language === "ar" && primaryCurrency === "USD" ? 64 : 76} tickFormatter={(value) => formatAxisMoney(value, primaryCurrency)} tick={{ fontSize: 12, fill: "var(--color-text-muted)" }} />
                 <Tooltip content={(tooltipProps) => <MonthTooltip {...tooltipProps} currency={primaryCurrency} />} cursor={{ fill: "var(--color-border)", opacity: 0.4 }} />
                 <Legend formatter={legendLabel} />
                 <Bar dataKey="fuel" name={t("Fuel")} stackId="cost" fill="var(--color-primary)" />
