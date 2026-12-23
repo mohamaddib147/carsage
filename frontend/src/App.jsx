@@ -6,7 +6,7 @@
 // screen fails to download or render. See lib/screenLoading.js and
 // lib/chunkReload.js (the one-time reload after a new deploy).
 
-import { Suspense, useLayoutEffect, useRef } from "react";
+import { Suspense, useEffect, useLayoutEffect, useRef } from "react";
 import { Route, Routes, useLocation } from "react-router-dom";
 import ColdStartBanner from "./components/ColdStartBanner.jsx";
 import RouteLoading from "./components/RouteLoading.jsx";
@@ -37,6 +37,28 @@ const PrivacyPage = lazyScreen(() => import("./pages/LegalPages.jsx").then((m) =
 const TermsPage = lazyScreen(() => import("./pages/LegalPages.jsx").then((m) => m && { default: m.TermsPage }));
 const NotFoundPage = lazyScreen(() => import("./pages/NotFoundPage.jsx"));
 
+// Per-screen browser titles ("Fuel Log · CarSage"). Names match the nav and the page headings. Landing (null) keeps
+// the title index.html ships, captured once here before any screen changes it.
+const DEFAULT_TITLE = document.title;
+const SCREEN_NAMES = {
+  "/": null, "/login": "Log In", "/signup": "Sign Up", "/reset-password": "Reset Password",
+  "/terms": "Terms of Service", "/privacy": "Privacy Policy", "/dashboard": "Dashboard", "/cars/new": "Add a car",
+  "/cars/mine": "Car Profile", "/trip-planner": "Trip Planner", "/advisor": "AI Advisor", "/fuel-log": "Fuel Log",
+  "/maintenance": "Maintenance", "/expenses": "Expenses",
+};
+
+/**
+ * The browser title for a path. Matches the way the router does: case-insensitive, trailing slash ignored.
+ * @param {string} pathname current location path
+ * @returns {string} the full title; unknown paths get the 404 title
+ */
+function titleFor(pathname) {
+  const path = pathname.toLowerCase().replace(/\/+$/, "") || "/";
+  // /cars/<id> is the same Car Profile screen as /cars/mine.
+  const name = path in SCREEN_NAMES ? SCREEN_NAMES[path] : /^\/cars\/[^/]+$/.test(path) ? "Car Profile" : "Page Not Found";
+  return name ? `${name} · CarSage` : DEFAULT_TITLE;
+}
+
 /**
  * Application root: renders the nav and the route table.
  * @returns {JSX.Element}
@@ -52,6 +74,10 @@ function App() {
   const firstPathname = useRef(pathname);
   useLayoutEffect(() => {
     if (pathname !== firstPathname.current) document.documentElement.dataset.routed = "true";
+  }, [pathname]);
+
+  useEffect(() => {
+    document.title = titleFor(pathname);
   }, [pathname]);
 
   return (
