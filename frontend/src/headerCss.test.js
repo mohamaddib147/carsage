@@ -27,7 +27,7 @@ function inMedia(block, selector) {
   return new RegExp(`\\n  ${escaped} \\{([^}]*)\\}`).exec(block)?.[1] ?? "";
 }
 
-const narrow = media("(max-width: 860px)");
+const narrow = media("(max-width: 58em)");
 
 describe("wide screens: the desktop bar is untouched (CAR-74)", () => {
   it("never shows the Menu button, and the panel is display: contents (its links stay grid items of the bar)", () => {
@@ -42,7 +42,13 @@ describe("wide screens: the desktop bar is untouched (CAR-74)", () => {
   });
 });
 
-describe("860 px and below: one fixed row with a Menu button (CAR-74)", () => {
+describe("58em and below: one fixed row with a Menu button (CAR-74)", () => {
+  it("the Menu takes over before the wide bar runs out of room, and sooner at a larger browser text size (em, not px)", () => {
+    // Measured with the USD | LBP switch and a scrollbar: the wide bar fits from 916 px. Measure again if it gains an item.
+    const [, em] = /@media \(max-width: ([\d.]+)em\) \{[^@]*\.site-nav__toggle \{/.exec(css) ?? [];
+    expect(Number(em) * 16).toBeGreaterThanOrEqual(916);
+  });
+
   it("the bar is a 62 px flex row (Blueprint) that cannot wrap", () => {
     const bar = inMedia(narrow, ".site-nav");
     expect(bar).toMatch(/display: flex/);
@@ -68,7 +74,7 @@ describe("860 px and below: one fixed row with a Menu button (CAR-74)", () => {
 
   it("opens and closes with a transform on the base motion token (180 ms, CAR-75), and instantly under reduced motion", () => {
     expect(inMedia(narrow, ".site-nav__panel")).toMatch(/transition: transform var\(--motion-base\) var\(--ease-out\)/);
-    expect(media("(max-width: 860px) and (prefers-reduced-motion: reduce)")).toMatch(/\.site-nav__panel \{\s*transition: none;/);
+    expect(media("(max-width: 58em) and (prefers-reduced-motion: reduce)")).toMatch(/\.site-nav__panel \{\s*transition: none;/);
   });
 
   it("every row in the panel is at least 44 px tall", () => {

@@ -8,14 +8,14 @@
 // signed out, "Log Out" when signed in, never both (and neither while the
 // session is still being restored, so nothing flashes the wrong state).
 //
-// CAR-74: at 860 px and below the bar is one fixed 64 px row: the logo and a
+// CAR-74: at 58em (928 px at the default text size) and below the bar is one fixed 62 px row: the logo and a
 // "Menu" button (a same-sized placeholder while the session is restored, so
 // nothing jumps). The links and the auth control sit in one panel element: on
 // wide screens it is `display: contents`, so the desktop bar is unchanged; on
 // narrow ones it drops down under the bar when the button opens it. Escape,
 // a click outside, Tab-ing out of it and any navigation close it.
 //
-// CAR-77: the bar is sticky at every width (72 px on desktop, the 64 px row below 861 px) and casts a shadow once the
+// CAR-77: the bar is sticky at every width (76 px on desktop, the 62 px row on narrow screens) and casts a shadow once the
 // page scrolls past 8 px. The screen you are on is marked by a 2 px white bar (a left-edge bar in the mobile panel);
 // `scroll-padding-top` on <html> keeps anchors and anything that takes focus clear of the sticky bar. There is still
 // no account menu: Log Out stays a plain button and the email is never shown.

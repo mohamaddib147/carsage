@@ -372,7 +372,9 @@ button {
 
 /* CAR-74: the Menu button and the panel only exist as boxes on narrow screens.
    Wide screens never show the button, and the panel is `display: contents`, so
-   the links and actions stay grid items of .site-nav exactly as before. */
+   the links and actions stay grid items of .site-nav exactly as before.
+   58em is 928 px at the default text size: with the USD | LBP switch the wide bar only fits from 916 px. In em, so
+   the Menu also takes over sooner when the browser's text size is larger. */
 .site-nav__toggle {
   display: none;
 }
@@ -381,7 +383,7 @@ button {
   display: contents;
 }
 
-@media (max-width: 860px) {
+@media (max-width: 58em) {
   /* One fixed 64 px row from the first paint, whatever the session state. Sticky here too (CAR-77); the panel below
      is absolute and still anchors to this bar, because a sticky box is a positioned box. */
   .site-nav {
@@ -570,7 +572,7 @@ button {
   }
 }
 
-@media (max-width: 860px) and (prefers-reduced-motion: reduce) {
+@media (max-width: 58em) and (prefers-reduced-motion: reduce) {
   .site-nav__panel {
     transition: none;
   }
@@ -4180,7 +4182,7 @@ textarea[aria-invalid="true"] {
   box-shadow: 0 6px 18px rgba(43, 43, 43, 0.1);
 }
 
-/* Menus: the My Car dropdown fades in. (The mobile panel's own transition is in the 860 px block.) */
+/* Menus: the My Car dropdown fades in. (The mobile panel's own transition is in the 58em block.) */
 .site-nav__menu-list {
   animation: menu-in var(--motion-base) var(--ease-out);
 }
