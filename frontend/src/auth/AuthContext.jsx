@@ -30,6 +30,8 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   // True after a logout the server never confirmed, until the next log in: the Log In screen says so.
   const [logoutUnconfirmed, setLogoutUnconfirmed] = useState(false);
+  // True after Log Out in this tab, until the next log in or a reload: whoever logs in next must not be sent to the last user's page.
+  const [loggedOut, setLoggedOut] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -40,7 +42,10 @@ export function AuthProvider({ children }) {
     const { data: subscription } = supabase.auth.onAuthStateChange(
       (_event, newSession) => {
         setSession(newSession);
-        if (newSession) setLogoutUnconfirmed(false);
+        if (newSession) {
+          setLogoutUnconfirmed(false);
+          setLoggedOut(false);
+        }
       },
     );
 
@@ -101,6 +106,8 @@ export function AuthProvider({ children }) {
     });
     const error = await Promise.race([endServerSession().catch((failure) => failure), timeout]);
     setLogoutUnconfirmed(Boolean(error) && !SESSION_ALREADY_OVER.includes(error.status));
+    // Set here, not earlier: a token refresh while waiting for the server would clear it again.
+    setLoggedOut(true);
     await supabase.auth.storage.removeItem(supabase.auth.storageKey);
     // Nothing is stored now, so this makes no request: it only finishes the local cleanup and tells every tab.
     await supabase.auth.signOut();
@@ -135,6 +142,7 @@ export function AuthProvider({ children }) {
     user: session?.user ?? null,
     loading,
     logoutUnconfirmed,
+    loggedOut,
     signUp,
     signIn,
     signInWithGoogle,

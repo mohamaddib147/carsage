@@ -57,6 +57,9 @@ function AuthPage() {
   const { logoutUnconfirmed, signUp, signIn, signInWithGoogle, resetPasswordForEmail } = useAuth();
 
   const isSignUp = location.pathname === "/signup";
+  // For the links between Sign Up and Log In: both lead to the same return page, and neither leaves an old entry
+  // naming it in the history. Only `from`: the "forgot" mode in the state must not follow.
+  const switchForm = { replace: true, state: { from: location.state?.from } };
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -173,6 +176,7 @@ function AuthPage() {
         <div className="auth-tabs">
           <Link
             to="/signup"
+            {...switchForm}
             className={`auth-tabs__tab${isSignUp ? " active" : ""}`}
             onClick={() => {
               setMode("auth");
@@ -184,6 +188,7 @@ function AuthPage() {
           </Link>
           <Link
             to="/login"
+            {...switchForm}
             className={`auth-tabs__tab${!isSignUp ? " active" : ""}`}
             onClick={() => {
               setMode("auth");
@@ -352,11 +357,11 @@ function AuthPage() {
             <p className="auth-card__switch">
               {isSignUp ? (
                 <>
-                  Already have an account? <Link to="/login">Log In</Link>
+                  Already have an account? <Link to="/login" {...switchForm}>Log In</Link>
                 </>
               ) : (
                 <>
-                  Need an account? <Link to="/signup">Sign Up</Link>
+                  Need an account? <Link to="/signup" {...switchForm}>Sign Up</Link>
                 </>
               )}
             </p>

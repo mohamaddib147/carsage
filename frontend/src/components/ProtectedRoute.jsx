@@ -1,5 +1,6 @@
 // Guards a route: redirects logged-out users to /login, preserving where
-// they were headed so login can send them back. While the initial session
+// they were headed so login can send them back (not after Log Out: the next
+// person to log in starts on the Dashboard). While the initial session
 // check is still in flight it shows the page-shaped loading skeleton (CAR-74;
 // it used to render nothing, so the footer painted at the top of an empty page
 // and then jumped), never the protected page and never a redirect. The skeleton
@@ -17,7 +18,7 @@ import RouteLoading from "./RouteLoading.jsx";
  * @returns {JSX.Element}
  */
 function ProtectedRoute({ children }) {
-  const { user, loading } = useAuth();
+  const { user, loading, loggedOut } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -28,7 +29,7 @@ function ProtectedRoute({ children }) {
     return (
       <>
         <RouteLoading />
-        <Navigate to="/login" state={{ from: location }} replace />
+        <Navigate to="/login" state={loggedOut ? null : { from: location }} replace />
       </>
     );
   }
