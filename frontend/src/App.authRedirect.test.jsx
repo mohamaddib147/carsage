@@ -279,6 +279,27 @@ describe("where the next log-in goes", () => {
     expect(path()).toBe(DEEP_LINK);
   });
 
+  it.each([
+    ["the tabs", 0],
+    ["the links under the form", -1],
+  ])("switching to Sign Up and back with %s keeps the deep link and leaves no old /login behind", async (_label, index) => {
+    answerLogOut("late");
+    const user = userEvent.setup();
+    renderApp(["/terms", DEEP_LINK]);
+    await screen.findByRole("heading", { name: "Log In" });
+
+    await user.click(screen.getAllByRole("link", { name: "Sign Up" }).at(index));
+    await screen.findByRole("heading", { name: "Sign Up" });
+    await user.click(screen.getAllByRole("link", { name: "Log In" }).at(index));
+    await logIn(user);
+    await waitFor(() => expect(path()).toBe(DEEP_LINK));
+
+    await user.click(await screen.findByRole("button", { name: "Log Out" }));
+    await screen.findByRole("heading", { name: "Log In" });
+    await user.click(screen.getByRole("button", { name: "Probe back" }));
+    await waitFor(() => expect(path()).toBe("/terms"));
+  });
+
   it("an expired session returns to the page the user was on", async () => {
     supabase.auth.getSession.mockResolvedValue({ data: { session: SIGNED_IN } });
     const user = userEvent.setup();
