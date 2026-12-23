@@ -2780,6 +2780,7 @@ textarea:focus {
   color: var(--color-primary);
 }
 
+.site-nav__logout[aria-disabled="true"],
 .advisor-fix-feedback__btn:disabled,
 .fuel-log-order-warning__btn:disabled {
   opacity: 0.6;

@@ -260,9 +260,19 @@ function SiteNav() {
     if (panelOpen && !navRef.current?.contains(event.relatedTarget)) setPanelOpenOn(null);
   }
 
+  // aria-disabled, not disabled: the browser drops keyboard focus from a disabled button.
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  /** Logs out, then opens Log In. Ignores further presses until it is done. */
   async function handleLogOut() {
-    await signOut();
-    navigate("/login");
+    if (loggingOut) return;
+    setLoggingOut(true);
+    try {
+      await signOut();
+      navigate("/login");
+    } finally {
+      setLoggingOut(false);
+    }
   }
 
   return (
@@ -329,6 +339,8 @@ function SiteNav() {
               <button
                 type="button"
                 className="site-nav__logout"
+                aria-disabled={loggingOut}
+                aria-busy={loggingOut}
                 onClick={handleLogOut}
               >
                 Log Out

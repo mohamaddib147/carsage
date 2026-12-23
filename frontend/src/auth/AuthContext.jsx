@@ -13,6 +13,12 @@ import { supabase } from "../lib/supabaseClient.js";
 
 import { AuthContext } from "./useAuth.js";
 
+/** How long Log Out waits for the server before ending the session on this device anyway. */
+const SIGN_OUT_TIMEOUT_MS = 5000;
+
+/** Replies that mean the server no longer knows this session, so there is nothing left to log out. */
+const SESSION_ALREADY_OVER = [400, 401, 403, 404];
+
 /**
  * Provides auth state (session, user, loading) and auth actions
  * (signUp, signIn, signOut) to the component tree below it.
@@ -22,6 +28,8 @@ import { AuthContext } from "./useAuth.js";
 export function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
+  // True after a logout the server never confirmed, until the next log in: the Log In screen says so.
+  const [logoutUnconfirmed, setLogoutUnconfirmed] = useState(false);
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data }) => {
@@ -32,6 +40,7 @@ export function AuthProvider({ children }) {
     const { data: subscription } = supabase.auth.onAuthStateChange(
       (_event, newSession) => {
         setSession(newSession);
+        if (newSession) setLogoutUnconfirmed(false);
       },
     );
 
@@ -71,8 +80,30 @@ export function AuthProvider({ children }) {
     });
   }
 
+  /**
+   * Asks the server to end the session, on every device. Does not touch the session stored here: supabase-js's own
+   * signOut() clears it whenever its request ends, so a reply after the timeout would wipe the NEXT person's login.
+   * @returns {Promise<Error | null>} what went wrong, if anything
+   */
+  async function endServerSession() {
+    const { data, error } = await supabase.auth.getSession();
+    if (!data.session) return error;
+    return (await supabase.auth.admin.signOut(data.session.access_token)).error;
+  }
+
+  /**
+   * Logs out: tells the server, then always ends the session on this device, even if the server fails or is too slow.
+   * @returns {Promise<void>} resolves once this device is logged out
+   */
   async function signOut() {
-    return supabase.auth.signOut();
+    const timeout = new Promise((resolve) => {
+      setTimeout(resolve, SIGN_OUT_TIMEOUT_MS, new Error("Logout timed out"));
+    });
+    const error = await Promise.race([endServerSession().catch((failure) => failure), timeout]);
+    setLogoutUnconfirmed(Boolean(error) && !SESSION_ALREADY_OVER.includes(error.status));
+    await supabase.auth.storage.removeItem(supabase.auth.storageKey);
+    // Nothing is stored now, so this makes no request: it only finishes the local cleanup and tells every tab.
+    await supabase.auth.signOut();
   }
 
   /**
@@ -103,6 +134,7 @@ export function AuthProvider({ children }) {
     session,
     user: session?.user ?? null,
     loading,
+    logoutUnconfirmed,
     signUp,
     signIn,
     signInWithGoogle,

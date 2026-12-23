@@ -14,4 +14,16 @@ if (!supabaseUrl || !supabaseAnonKey) {
   );
 }
 
-export const supabase = createClient(supabaseUrl, supabaseAnonKey);
+/**
+ * fetch, except that a logout request is cancelled after 5 seconds. Log Out stops waiting then, and one that reached
+ * the server later would end every session of the user, including a new login.
+ * @param {RequestInfo | URL} input
+ * @param {RequestInit} [init]
+ * @returns {Promise<Response>}
+ */
+function fetchWithLogoutTimeout(input, init) {
+  const isLogout = String(input).includes("/auth/v1/logout");
+  return fetch(input, isLogout ? { ...init, signal: AbortSignal.timeout(5000) } : init);
+}
+
+export const supabase = createClient(supabaseUrl, supabaseAnonKey, { global: { fetch: fetchWithLogoutTimeout } });

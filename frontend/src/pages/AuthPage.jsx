@@ -54,7 +54,7 @@ function GoogleLogo() {
 function AuthPage() {
   const location = useLocation();
   const navigate = useNavigate();
-  const { signUp, signIn, signInWithGoogle, resetPasswordForEmail } = useAuth();
+  const { logoutUnconfirmed, signUp, signIn, signInWithGoogle, resetPasswordForEmail } = useAuth();
 
   const isSignUp = location.pathname === "/signup";
   const [email, setEmail] = useState("");
@@ -256,6 +256,13 @@ function AuthPage() {
                 ? "Create your free account to start tracking your cars."
                 : "Welcome back. Log in to see your cars."}
             </p>
+
+            {logoutUnconfirmed && !isSignUp && (
+              <p role="alert" className="auth-form__info">
+                You are logged out on this device. We couldn&apos;t confirm it with our server, so your other devices
+                may still be logged in.
+              </p>
+            )}
 
             <button
               type="button"

@@ -5,9 +5,11 @@ route except /health refuses callers without a valid Supabase session:
   - no / malformed / wrong-scheme Authorization headers,
   - forged tokens (alg=none, wrong secret, service-role claim, expired),
   - the public anon key used as a user token,
-  - a token reused after sign-out, and a deleted user's token,
+  - an access token reused after sign-out, and a deleted user's token,
+  - a refresh token exchanged after sign-out (asked of Supabase Auth directly:
+    this is what proves that logging out ends the session on the server),
   - and that no other route answers without credentials.
-Uses one throwaway user, always deleted. Exit code is 1 on any problem.
+Uses two throwaway users, always deleted. Exit code is 1 on any problem.
 
 Run from the backend folder, with the server started (uvicorn app.main:app):
 
@@ -43,12 +45,38 @@ def forge(header, payload, secret=None):
     return f"{h}.{p}.{sig}"
 
 
+created = []  # ids of every throwaway user, recorded as soon as it exists so cleanup never misses one
+
+
 def make_user():
+    """Creates a confirmed throwaway user and logs it in. Returns (user id, access token, refresh token)."""
     email = f"car24-qa-{uuid.uuid4().hex[:8]}@example.com"
     pw = f"Qa-{uuid.uuid4().hex}-x1"
     uid = httpx.post(f"{URL}/auth/v1/admin/users", headers=ADMIN, json={"email": email, "password": pw, "email_confirm": True}, timeout=30).json()["id"]
+    created.append(uid)
     s = httpx.post(f"{URL}/auth/v1/token?grant_type=password", headers={"apikey": ANON}, json={"email": email, "password": pw}, timeout=30).json()
     return uid, s["access_token"], s.get("refresh_token")
+
+
+def error_code(r):
+    """Returns the error code of a refused auth reply, or None. Never the body itself: it can hold tokens."""
+    try:
+        return r.json().get("error_code")
+    except ValueError:
+        return None
+
+
+def check(label, r, want, codes=None):
+    """Prints and returns whether an auth reply has a wanted status and, if `codes` is given, one of those error codes."""
+    ok = r.status_code in want and (codes is None or error_code(r) in codes)
+    wanted = f"   wanted {want}" + (f" with code {codes}" if codes else "")
+    print(f"  {'PASS' if ok else '** FAIL **'}  [{r.status_code}, code {error_code(r)}] {label}" + ("" if ok else wanted))
+    return ok
+
+
+def exchange(refresh_token):
+    """Asks Supabase Auth to swap a refresh token for a new session. Returns the response."""
+    return httpx.post(f"{URL}/auth/v1/token?grant_type=refresh_token", headers={"apikey": ANON}, json={"refresh_token": refresh_token}, timeout=30)
 
 
 def probe(label, token_header, want, method="POST", path="/ai-advisor/classify", body=None):
@@ -61,7 +89,6 @@ def probe(label, token_header, want, method="POST", path="/ai-advisor/classify",
     return ok
 
 
-uid = tok = None
 fails = 0
 try:
     uid, tok, refresh = make_user()
@@ -102,8 +129,18 @@ try:
             fails += 1
 
     print("\n== Revoked sessions ==")
-    # Sign out (revokes the session server-side), then reuse the old access token.
-    httpx.post(f"{URL}/auth/v1/logout", headers={"apikey": ANON, "Authorization": f"Bearer {tok}"}, timeout=30)
+    # Control: the refresh token works before sign-out (and is replaced by a new one, used below).
+    r = exchange(refresh)
+    if check("refresh token BEFORE sign-out (control: must work)", r, (200,)):
+        tok, refresh = r.json()["access_token"], r.json()["refresh_token"]
+    else:
+        fails += 1
+    # Sign out exactly as the app does, then reuse the old refresh and access tokens.
+    r = httpx.post(f"{URL}/auth/v1/logout?scope=global", headers={"apikey": ANON, "Authorization": f"Bearer {tok}"}, timeout=30)
+    if not check("sign-out", r, (204,)):
+        fails += 1
+    if not check("refresh token exchanged AFTER the user signed out", exchange(refresh), (400, 401, 403), ("refresh_token_not_found", "session_not_found")):
+        fails += 1
     if not probe("token reused AFTER the user signed out", f"Bearer {tok}", (401, 404), body=body):
         fails += 1
     uid2, tok2, _ = make_user()
@@ -128,9 +165,19 @@ try:
         print(f"  [{r.status_code}] {method:4s} {path[:58]:58s} {tag}{flag}")
         if flag:
             fails += 1
+except BaseException:
+    fails += 1
+    print("\n** Stopped early: the checks after this point did not run **")
+    raise
 finally:
-    if uid:
-        httpx.delete(f"{URL}/auth/v1/admin/users/{uid}", headers=ADMIN, timeout=30)
+    for user_id in created:
+        try:
+            gone = httpx.delete(f"{URL}/auth/v1/admin/users/{user_id}", headers=ADMIN, timeout=30).status_code in (200, 404)
+        except httpx.HTTPError:
+            gone = False
+        if not gone:
+            print(f"** Could not delete throwaway user {user_id}: delete it by hand **")
+            fails += 1
     print(f"\nRESULT: {fails} problem(s)")
 
 sys.exit(1 if fails else 0)
