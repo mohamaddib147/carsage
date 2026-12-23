@@ -376,14 +376,14 @@ PHOTO_CAUTION = (
 # know English words, work on an Arabic description too.
 ARABIC_REPLY = (
     "\n\nThe owner uses the app in Arabic. Write \"guidance\" in clear, simple Modern Standard Arabic, using car "
-    "terms known in Lebanon. Keep \"recommendation\" exactly \"diy\" or \"mechanic\". Add a third field, "
+    "terms known in Lebanon. Word it as an Arabic speaker would, never as a literal translation from English. Keep \"recommendation\" exactly \"diy\" or \"mechanic\". Add a third field, "
     "\"issue_en\": the described problem in plain English, at most 15 words, naming the car part involved and adding "
     "nothing the owner did not say."
 )
 MAX_ISSUE_EN_CHARS = 200
 
 DEFAULT_GUIDANCE_AR = (
-    "لم نتمكن من تقييم هذه المشكلة بثقة من الوصف المكتوب، لذا يُرجى عرض السيارة على ميكانيكي احتياطًا."
+    "الوصف وحده لا يكفي لنعرف المشكلة بثقة. للاحتياط، اعرض السيارة على ميكانيكي."
 )
 
 

@@ -92,7 +92,7 @@ describe("t and rich", () => {
     expect(t("constructor")).toBe("constructor");
     expect(t`${"84,120"} km`).toBe("84,120 كم");
     expect(renderToStaticMarkup(createElement("p", null, rich("Couldn't load your maintenance right now. See <0>Maintenance</0>.", createElement("b")))))
-      .toBe("<p>تعذّر تحميل الصيانة حاليًا. راجع <b>الصيانة</b>.</p>");
+      .toBe("<p>تعذّر تحميل مواعيد الصيانة. راجع <b>الصيانة</b>.</p>");
   });
 
   it("keep a Latin name in its own order inside an Arabic sentence", () => {
@@ -100,7 +100,7 @@ describe("t and rich", () => {
     expect(t` for ${"2020 Kia Rio"}`).toBe(" لسيارة \u20682020 Kia Rio\u2069");
   });
 
-  it.each([[1, "باقٍ يوم واحد"], [2, "باقٍ يومين"], [5, "باقٍ 5 أيام"], [11, "باقٍ 11 يومًا"], [100, "باقٍ 100 يوم"], [103, "باقٍ 103 أيام"]])(
+  it.each([[1, "بعد يوم واحد"], [2, "بعد يومين"], [5, "بعد 5 أيام"], [11, "بعد 11 يومًا"], [100, "بعد 100 يوم"], [103, "بعد 103 أيام"]])(
     "use the right plural for %s",
     (n, text) => {
       setDictionaryForTests(ar);

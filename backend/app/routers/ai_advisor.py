@@ -107,9 +107,9 @@ def _safety_result(safety: dict, language: str) -> dict | None:
     if safety["status"] == "recall_match":
         if language == "ar":
             guidance = (
-                "لدى الهيئة الأميركية لسلامة المرور (NHTSA) استدعاء رسمي مفتوح لسيارتك يتعلق بالنظام نفسه الذي "
-                f"تصفه. نص الاستدعاء بالإنجليزية: {safety['summary']} بسبب هذا الاستدعاء، يُرجى أن يفحص ميكانيكي "
-                "محترف السيارة بدلًا من محاولة إصلاحها بنفسك."
+                "هناك استدعاء رسمي لإصلاح خلل في سيارات من طراز سيارتك، بحسب الهيئة الأميركية لسلامة المرور (NHTSA)، وهو يخص "
+                f"النظام نفسه الذي وصفته. نص الاستدعاء بالإنجليزية: {safety['summary']} لا تحاول إصلاحها بنفسك، "
+                "واعرضها على ميكانيكي محترف."
             )
         else:
             guidance = (
@@ -122,8 +122,8 @@ def _safety_result(safety: dict, language: str) -> dict | None:
     elif safety["status"] == "complaint_pattern":
         if language == "ar":
             guidance = (
-                "تلقّت الهيئة الأميركية لسلامة المرور (NHTSA) شكاوى مشابهة من مالكي السيارة نفسها حول هذه المشكلة "
-                f"تحديدًا (العدد: {safety['count']}). لذلك يُرجى أن يفحصها ميكانيكي محترف بدلًا من محاولة إصلاحها بنفسك."
+                "اشتكى أصحاب سيارات من طراز سيارتك من مشكلة مشابهة لدى الهيئة الأميركية لسلامة المرور (NHTSA)، "
+                f"وعدد الشكاوى {safety['count']}. لا تحاول إصلاحها بنفسك، واعرضها على ميكانيكي محترف."
             )
         else:
             guidance = (
@@ -262,8 +262,8 @@ def post_classify_issue(
             result = {
                 "recommendation": "mechanic",
                 "guidance": (
-                    "بدأ هذا الوصف من صورة، وقراءة الصور مجرد تخمين قد يخطئ، لذا يُرجى عرض السيارة على "
-                    "ميكانيكي احتياطًا."
+                    "أخذنا هذا الوصف من صورة، وقد نخطئ في قراءة الصور. للاحتياط، اعرض السيارة على "
+                    "ميكانيكي."
                     if arabic
                     else "This started from a photo, and reading a photo is only a guess that may be "
                     "wrong, so please have a mechanic take a look to be safe."
@@ -298,8 +298,8 @@ def post_classify_issue(
 
         if safety["status"] == "not_found":
             result["guidance"] += (
-                " (ملاحظة: لا تتوفر بيانات السلامة من NHTSA لهذه السيارة، فقد لا تكون مباعة في السوق الأميركية "
-                "أو غير موجودة في قاعدة بياناتها.)"
+                " (ملاحظة: لم نجد معلومات سلامة عن هذه السيارة لدى NHTSA، ربما لأنها لا تُباع في أميركا "
+                "أو لأنها غير مسجّلة لديها.)"
                 if arabic
                 else " (Note: NHTSA safety data isn't available for this vehicle "
                 "— it may not be sold in the US market, or isn't in NHTSA's "

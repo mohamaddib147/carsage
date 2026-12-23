@@ -20,7 +20,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useScrollToAlert } from "../lib/scrollToAlert.js";
 import { Link } from "react-router-dom";
-import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { Bar, BarChart, CartesianGrid, Legend, ResponsiveContainer, Text, Tooltip, XAxis, YAxis } from "recharts";
 import PageShell from "../components/PageShell.jsx";
 import Price from "../components/Price.jsx";
 import { Droplets, Fuel, IdCard, Lock, MapPin, ReceiptText, Route, Settings2, Tag, TriangleAlert, Wrench } from "../components/iconsMore.jsx";
@@ -49,7 +49,7 @@ import {
   sortExpenses,
 } from "../lib/costs.js";
 import { useActiveCar } from "../theme/useActiveCar.js";
-import { keepOrder, rich, t } from "../i18n/index.js";
+import { keepOrder, language, rich, t } from "../i18n/index.js";
 
 const EXPENSE_COLUMNS = "id, spent_on, category, amount, currency, note, created_at";
 const FUEL_COST_COLUMNS = "id, filled_at, cost_amount, cost_currency";
@@ -133,6 +133,20 @@ async function fetchCarCosts(carId) {
     fuelLogs: fuelReply.error ? [] : (fuelReply.data ?? []),
     error: "",
   };
+}
+
+/**
+ * One month under the chart in Arabic. The names are long ("كانون الأول 2026"), so each word goes on its own line and all
+ * six months fit a phone. On the narrowest screens every second month is named, always including the current one.
+ * @param {object} props - from Recharts: x, y, payload, index, width (of the axis) and visibleTicksCount
+ */
+function ArabicMonthTick({ x, y, payload, index, width, visibleTicksCount }) {
+  if (width / visibleTicksCount < 28 && (visibleTicksCount - index) % 2 === 0) return null;
+  return (
+    <Text x={x} y={y} width={40} lineHeight="1.35em" textAnchor="middle" verticalAnchor="start" fontSize={11} fill="var(--color-text-muted)">
+      {payload.value}
+    </Text>
+  );
 }
 
 /**
@@ -554,7 +568,11 @@ function ExpensesPage() {
             <ResponsiveContainer style={{ direction: "ltr" }} width="100%" height={240}>
               <BarChart data={chartPoints} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
-                <XAxis dataKey="label" tick={{ fontSize: 12, fill: "var(--color-text-muted)" }} />
+                <XAxis
+                  dataKey="label"
+                  {...(language === "ar" && { interval: 0, height: 64 })}
+                  tick={language === "ar" ? <ArabicMonthTick /> : { fontSize: 12, fill: "var(--color-text-muted)" }}
+                />
                 <YAxis width={76} tickFormatter={(value) => formatAxisMoney(value, primaryCurrency)} tick={{ fontSize: 12, fill: "var(--color-text-muted)" }} />
                 <Tooltip content={(tooltipProps) => <MonthTooltip {...tooltipProps} currency={primaryCurrency} />} cursor={{ fill: "var(--color-border)", opacity: 0.4 }} />
                 <Legend formatter={legendLabel} />
