@@ -152,7 +152,7 @@ describe("legal pages", () => {
     renderAt("/privacy");
 
     expect(await screen.findByRole("heading", { name: "What goes to Google Gemini" })).toBeInTheDocument();
-    for (const item of ["AI Advisor", "Fuel pump display photo", "Odometer photo", "Photo of a dashboard light, lamp or visible car problem"]) {
+    for (const item of ["AI Advisor", "Fuel pump display photo", "Odometer photo", "Receipt photo", "Photo of a dashboard light, lamp or visible car problem"]) {
       expect(screen.getByText(item)).toBeInTheDocument();
     }
     expect(document.body.textContent).toMatch(/Odometer photo\s*\(Fuel Log and Maintenance\)/);
@@ -202,7 +202,7 @@ describe("legal pages", () => {
 
   it("each page carries its own last-updated date (the policy change doesn't move the Terms date)", async () => {
     renderAt("/privacy");
-    expect(await screen.findByText("Last updated: 21 October 2026")).toBeInTheDocument();
+    expect(await screen.findByText("Last updated: 23 December 2026")).toBeInTheDocument();
   });
 
   it("the Terms of Service date is unchanged", async () => {
