@@ -14,7 +14,7 @@ import { convertAmount } from "./currency.js";
 import { GASOLINE_GRADES, priceBucketForFuelType, sortFillUps } from "./fuelLog.js";
 import { maintenanceStatus, sortByUrgency } from "./maintenance.js";
 import {
-  isPlausible, latestOdometer, meetsTripPlannerFloor, MIN_DISTANCE_FOR_TRIP_PLANNER, readingOf, realEfficiency, STEP_STATUS, stepDispositions,
+  isPlausible, latestOdometer, MAX_PLAUSIBLE_KM_PER_L, meetsTripPlannerFloor, MIN_DISTANCE_FOR_TRIP_PLANNER, readingOf, realEfficiency, STEP_STATUS, stepDispositions,
 } from "./odometer.js";
 
 export const ECONOMY_SOURCE = {
@@ -143,7 +143,8 @@ export const MIN_DAYS_FOR_FULL_COST = 90;
  * @param {object[]} fuelLogs - ONE car's fuel_logs rows.
  * @param {object[]} expenses - the SAME car's car_expenses rows.
  * @param {string} today - today's Beirut date (YYYY-MM-DD).
- * @returns {{ lbp: number, distanceKm: number } | null} the cost per km in LBP, and the km it rests on.
+ * @returns {{ lbp: number, distanceKm: number, from: string, to: string } | null} the cost per km in LBP, and the km
+ *   and dates (YYYY-MM-DD) it rests on.
  */
 export function fullCostPerKm(fuelLogs, expenses, today) {
   const yearAgo = `${Number(today.slice(0, 4)) - 1}${today.slice(4)}`;
@@ -158,10 +159,22 @@ export function fullCostPerKm(fuelLogs, expenses, today) {
 
   // The first fill-up refilled the tank for km driven before its reading, so its fuel is left out.
   const fills = rows.slice(rows.indexOf(first) + 1, rows.indexOf(last) + 1);
-  if (!isPlausible(distanceKm / fills.reduce((sum, row) => sum + Number(row.liters), 0))) return null;
+  const litersOf = (list) => list.reduce((sum, row) => sum + Number(row.liters), 0);
+  const average = distanceKm / litersOf(fills);
+  if (!isPlausible(average)) return null;
+  // The whole-window check can hide one bad reading at either end, so no step between two readings may go backwards
+  // or beat the best plausible km/L; from full tank to full tank (a true measure) not even twice the average.
+  // No lower limit per step: topping up after a short drive is normal.
+  const badStep = read.slice(1).some((row, index) => {
+    const km = readingOf(row) - readingOf(read[index]);
+    const liters = litersOf(rows.slice(rows.indexOf(read[index]) + 1, rows.indexOf(row) + 1));
+    const limit = row.full_tank && read[index].full_tank ? Math.min(MAX_PLAUSIBLE_KM_PER_L, 2 * average) : MAX_PLAUSIBLE_KM_PER_L;
+    return !(km >= 0 && km <= limit * liters);
+  });
+  if (badStep) return null;
   const spent = expenses.filter((row) => row.spent_on >= first.filled_at && row.spent_on <= last.filled_at);
   const lbp =
     fills.reduce((sum, row) => sum + convertAmount(Number(row.cost_amount), row.cost_currency, "LBP"), 0) +
     spent.reduce((sum, row) => sum + convertAmount(Number(row.amount), row.currency, "LBP"), 0);
-  return Number.isFinite(lbp) && lbp > 0 ? { lbp: lbp / distanceKm, distanceKm } : null;
+  return Number.isFinite(lbp) && lbp > 0 ? { lbp: lbp / distanceKm, distanceKm, from: first.filled_at, to: last.filled_at } : null;
 }

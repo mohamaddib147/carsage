@@ -223,8 +223,17 @@ describe("fullCostPerKm", () => {
     ["under 500 km", [fill("a", "2026-06-01", 10000, 100), fill("b", "2026-10-01", 10499, 100)]],
     ["readings going backwards", [fill("a", "2026-06-01", 14000, 100), fill("b", "2026-10-01", 10000, 100)]],
     ["most fill-ups not logged (90 km/L)", [fill("a", "2026-06-01", 10000, 100, { full_tank: false }), fill("b", "2026-10-01", 19000, 100, { full_tank: false })]],
+    ["first reading typed far too low", [{ ...LOGS[0], odometer_km: 1000 }, ...LOGS.slice(1)]],
+    ["first reading typed a little too low", [{ ...LOGS[0], odometer_km: 7000 }, ...LOGS.slice(1)]],
+    ["last reading typed too high on a partial fill", [...LOGS.slice(0, 4), { ...LOGS[4], odometer_km: 24000, full_tank: false }]],
+    ["a partial fill's reading below the one before", [...LOGS, fill("z", "2026-10-05", 13500, 20, { full_tank: false })]],
   ])("is null, never a misleading figure: %s", (_case, logs) => {
     expect(fullCostPerKm(logs, [spent("2026-07-01", 600)], TODAY)).toBeNull();
+  });
+
+  it("is not put off by topping up after a short drive", () => {
+    const topUp = fill("u", "2026-08-02", 12020, 30, { full_tank: false });
+    expect(fullCostPerKm([...LOGS, topUp], [], TODAY)).toMatchObject({ distanceKm: 4000, from: "2026-06-01", to: "2026-10-01" });
   });
 
   it("starts at exactly 90 days and 500 km", () => {

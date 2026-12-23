@@ -555,7 +555,7 @@ describe("the Cost per km and Full tank today tiles (fuel accuracy)", () => {
       await settled();
 
       await waitFor(() => expect(tile("Cost per km")).toHaveTextContent("$0.10/km")); // (135 + 165) / 3,000
-      expect(tile("Cost per km")).toHaveTextContent("All costs over 3,000 km");
+      expect(tile("Cost per km")).toHaveTextContent("All costs, 1 Jun 2026 to 1 Sep 2026 (3,000 km)");
       expect(tile("Cost per km")).toHaveTextContent(/Fuel only: .*9,500 LBP\/km/);
     } finally {
       vi.useRealTimers();

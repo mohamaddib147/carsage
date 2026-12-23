@@ -212,7 +212,7 @@ function HeroTiles({ fuelState, odometer, economy, lastFillUp, serviceState, nex
         caption={
           fullCost ? (
             <>
-              All costs over {formatKm(fullCost.distanceKm)}
+              All costs, {formatFillDate(fullCost.from)} to {formatFillDate(fullCost.to)} ({formatKm(fullCost.distanceKm)})
               {costs.perKm && <><br />Fuel only: <Price amount={costs.perKm.lbp} currency="LBP" suffix="/km" /></>}
             </>
           ) : costs.perKm && `Fuel only · ${costs.gradeLabel} · ${costs.perKm.source === ECONOMY_SOURCE.REAL ? "real average" : "rated km/L"}`
