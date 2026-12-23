@@ -364,7 +364,7 @@ export default {
     "وصلت إلى الحد الأقصى، وهو 100 صورة. احذف صورة لتضيف غيرها.",
   "Could not save the photo. Please try again.": "تعذّر حفظ الصورة. يُرجى المحاولة مجددًا.",
   "This photo is sent to Google's Gemini API to read it, then discarded; it's never saved by CarSage. ":
-    "نرسل هذه الصورة إلى خدمة Gemini من Google لقراءتها فقط، ولا يحفظها CarSage أبدًا. ",
+    "نرسل هذه الصورة إلى خدمة Gemini من Google لقراءتها ثم تُحذف، ولا يحفظها CarSage أبدًا. ",
   "On Google's free tier (which this app uses), Google may use submitted content to improve its services ":
     "يستخدم التطبيق خطة Google المجانية، وفيها قد تستعمل Google ما يُرسل إليها لتحسين خدماتها ",
   "and human reviewers may read it.": "وقد يطّلع عليه أشخاص يعملون على مراجعته.",
