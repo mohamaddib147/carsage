@@ -153,39 +153,59 @@ describe("CarProfilePage — viewing", () => {
     expect(screen.getByText("Gasoline")).toBeInTheDocument();
     expect(screen.getByText("32")).toBeInTheDocument();
     expect(screen.getByText("4")).toBeInTheDocument();
-    expect(screen.getByText("fwd")).toBeInTheDocument();
-    expect(screen.getByText("a")).toBeInTheDocument();
+    // Drivetrain and transmission go through the shared display formatters, not the raw stored codes.
+    expect(screen.getByText("FWD")).toBeInTheDocument();
+    expect(screen.getByText("Automatic")).toBeInTheDocument();
+    expect(screen.queryByText("fwd")).not.toBeInTheDocument();
     expect(screen.getByText("55")).toBeInTheDocument();
     expect(screen.getByText("ABC-123")).toBeInTheDocument();
     expect(screen.getByText("1HGCM82633A004352")).toBeInTheDocument();
   });
 
-  it("builds the spec list as a valid description list: each row is one div holding only its term and value (CAR-72)", async () => {
+  it("builds each spec group as a valid description list: each row is one div holding only its term and value (CAR-72)", async () => {
     mockCarsTable({ selectResult: { data: SAMPLE_CAR, error: null } });
 
     renderAt("/cars/mine");
     await screen.findByText("Toyota");
 
-    const list = document.querySelector("dl.car-profile__fields");
-    expect(list.children).toHaveLength(13);
-    for (const row of list.children) {
-      expect(row.tagName).toBe("DIV");
-      expect([...row.children].map((child) => child.tagName)).toEqual(["DT", "DD"]);
-      // CAR-76: the icon is an aria-hidden SVG inside the term, so the row stays a valid description list item.
-      const icon = row.querySelector("dt > .car-profile__field-icon");
-      expect(icon).toHaveAttribute("aria-hidden", "true");
-      expect(icon.querySelector("svg.icon")).toBeInTheDocument();
+    // PLAN-25: the 13 rows are split over three headed groups (Identity, Engine and drive, Fuel), one <dl> each.
+    const lists = [...document.querySelectorAll("dl.car-profile__fields")];
+    expect(lists).toHaveLength(3);
+    expect(screen.getAllByRole("heading", { level: 3 }).map((h) => h.textContent)).toEqual(["Identity", "Engine and drive", "Fuel"]);
+    expect(lists.flatMap((list) => [...list.children])).toHaveLength(13);
+    for (const list of lists) {
+      for (const row of list.children) {
+        expect(row.tagName).toBe("DIV");
+        expect([...row.children].map((child) => child.tagName)).toEqual(["DT", "DD"]);
+        // CAR-76: the icon is an aria-hidden SVG inside the term, so the row stays a valid description list item.
+        const icon = row.querySelector("dt > .car-profile__field-icon");
+        expect(icon).toHaveAttribute("aria-hidden", "true");
+        expect(icon.querySelector("svg.icon")).toBeInTheDocument();
+      }
+      // Every term and value sits directly in a row, and every row directly in its list (what axe checks).
+      for (const item of list.querySelectorAll("dt, dd")) {
+        expect(item.parentElement.parentElement).toBe(list);
+      }
     }
-    // Every term and value sits directly in a row, and every row directly in the list (what axe checks).
-    expect(list.querySelectorAll("dt, dd")).toHaveLength(26);
-    for (const item of list.querySelectorAll("dt, dd")) {
-      expect(item.parentElement.parentElement).toBe(list);
-    }
-    expect(within(list.children[0]).getByText("Make").tagName).toBe("DT");
-    expect(within(list.children[0]).getByText("Toyota").tagName).toBe("DD");
+    expect(within(lists[0].children[0]).getByText("Make").tagName).toBe("DT");
+    expect(within(lists[0].children[0]).getByText("Toyota").tagName).toBe("DD");
   });
 
-  it("shows a placeholder dash for spec-autofill fields that were never set (edge case)", async () => {
+  it("reads the specs in group order: identity, then engine and drive, then fuel (DOM order is reading order)", async () => {
+    mockCarsTable({ selectResult: { data: SAMPLE_CAR, error: null } });
+
+    renderAt("/cars/mine");
+    await screen.findByText("Toyota");
+
+    const terms = [...document.querySelectorAll("dl.car-profile__fields dt")].map((dt) => dt.textContent);
+    expect(terms).toEqual([
+      "Make", "Model", "Year", "License Plate", "VIN",
+      "Engine Type", "Cylinders", "Drivetrain", "Transmission",
+      "Fuel Type", "Gasoline Grade", "Fuel Efficiency (km/L)", "Fuel Tank Capacity (L)",
+    ]);
+  });
+
+  it("shows 'Not set' for specs that were never set, quieter than a real value (edge case)", async () => {
     const {
       cylinders: _cylinders,
       drivetrain: _drivetrain,
@@ -198,8 +218,47 @@ describe("CarProfilePage — viewing", () => {
     renderAt("/cars/mine");
 
     expect(await screen.findByText("Toyota")).toBeInTheDocument();
-    const dashes = screen.getAllByText("-");
-    expect(dashes.length).toBeGreaterThanOrEqual(4);
+    const blanks = screen.getAllByText("Not set");
+    expect(blanks).toHaveLength(4);
+    for (const blank of blanks) expect(blank).toHaveClass("car-profile__blank");
+    expect(screen.queryByText("-")).not.toBeInTheDocument();
+    // A real value is not marked as blank.
+    expect(screen.getByText("Toyota")).not.toHaveClass("car-profile__blank");
+  });
+
+  it("treats empty and whitespace-only text as blank, but a value of 0 as a value (edge case)", async () => {
+    mockCarsTable({
+      selectResult: { data: { ...SAMPLE_CAR, license_plate: "   ", vin: "", engine_type: null, drivetrain: " ", cylinders: 0, fuel_efficiency: 0 }, error: null },
+    });
+
+    renderAt("/cars/mine");
+    await screen.findByText("Toyota");
+
+    expect(screen.getAllByText("Not set")).toHaveLength(4);
+    const zeroValues = screen.getAllByText("0");
+    expect(zeroValues).toHaveLength(2);
+    for (const zero of zeroValues) {
+      expect(zero.tagName).toBe("DD");
+      expect(zero).not.toHaveClass("car-profile__blank");
+    }
+  });
+
+  it("leaves the gasoline grade row out for a diesel car instead of showing 'Not set' (edge case)", async () => {
+    mockCarsTable({ selectResult: { data: { ...SAMPLE_CAR, fuel_type: "Diesel" }, error: null } });
+
+    renderAt("/cars/mine");
+    await screen.findByText("Toyota");
+
+    expect(screen.queryByText("Gasoline Grade")).not.toBeInTheDocument();
+    expect(document.querySelectorAll("dl.car-profile__fields > div")).toHaveLength(12);
+  });
+
+  it("shows the lookup's single-letter transmission code as a word (normal case)", async () => {
+    mockCarsTable({ selectResult: { data: { ...SAMPLE_CAR, transmission: "m" }, error: null } });
+
+    renderAt("/cars/mine");
+
+    expect(await screen.findByText("Manual")).toBeInTheDocument();
   });
 
   it("displays a car looked up by id at /cars/:carId (normal case)", async () => {
@@ -366,6 +425,20 @@ describe("CarProfilePage — car switcher and default car (mentor feedback, no J
 
     expect(await screen.findByText("Civic")).toBeInTheDocument();
     expect(screen.queryByText("Corolla")).not.toBeInTheDocument();
+  });
+
+  it("puts the car's name before the switcher in the page (PLAN-25)", async () => {
+    mockCarsTable({
+      carsById: { "car-456": { data: SAMPLE_CAR, error: null } },
+      carsList: [SAMPLE_CAR, SECOND_CAR],
+    });
+
+    renderAt("/cars/car-456");
+    const name = await screen.findByRole("heading", { name: "Toyota Corolla" });
+
+    expect(name.compareDocumentPosition(screen.getByLabelText("Car")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The hero's h1 is the page's only h1; the car's name does not repeat it.
+    expect(screen.getAllByRole("heading", { level: 1 })).toHaveLength(1);
   });
 
   it("marks the default car in the switcher's options", async () => {
@@ -695,6 +768,36 @@ describe("CarProfilePage — deleting (CAR-38)", () => {
     );
   });
 
+  it("puts Delete Car in its own Danger zone after the specs, with one sentence on what is deleted (PLAN-25)", async () => {
+    mockCarsTable({ selectResult: { data: SAMPLE_CAR, error: null } });
+
+    renderAt("/cars/mine");
+    const zone = await screen.findByRole("region", { name: "Danger zone" });
+
+    expect(within(zone).getByText(/permanently removes its trips, fuel log entries, maintenance items and history, expenses and photos/)).toBeInTheDocument();
+    expect(within(zone).getByText(/AI Advisor conversations are not deleted, but you can no longer open them in the app\./)).toBeInTheDocument();
+    expect(within(zone).getByRole("button", { name: "Delete Car" })).toBeInTheDocument();
+    // After the last spec, nothing else follows it on the page.
+    const lastSpec = [...document.querySelectorAll("dl.car-profile__fields")].at(-1);
+    expect(lastSpec.compareDocumentPosition(zone) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(zone.nextElementSibling).toBeNull();
+    // Only one Delete Car button anywhere: the old link under the card is gone.
+    expect(screen.getAllByRole("button", { name: "Delete Car" })).toHaveLength(1);
+  });
+
+  it("keeps the confirmation inside the Danger zone, in place of the sentence and trigger", async () => {
+    const user = userEvent.setup();
+    mockCarsTable({ selectResult: { data: SAMPLE_CAR, error: null } });
+
+    renderAt("/cars/mine");
+    await user.click(await screen.findByRole("button", { name: "Delete Car" }));
+
+    const zone = screen.getByRole("region", { name: "Danger zone" });
+    expect(within(zone).getByRole("button", { name: "Yes, Delete" })).toBeInTheDocument();
+    expect(within(zone).queryByRole("button", { name: "Delete Car" })).not.toBeInTheDocument();
+    expect(within(zone).queryByText(/permanently removes its trips/)).not.toBeInTheDocument();
+  });
+
   it("also deletes the car's photo file, only after the row is deleted", async () => {
     const user = userEvent.setup();
     const { eqForDelete } = mockCarsTable({
@@ -747,7 +850,7 @@ describe("CarProfilePage — deleting (CAR-38)", () => {
     await user.click(await screen.findByRole("button", { name: "Delete Car" }));
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "Delete this car? This also permanently deletes its trips, fuel log entries, maintenance items and their history, expenses, and photos. Your AI Advisor conversations are kept. This can't be undone.",
+      "Delete this car? This also permanently deletes its trips, fuel log entries, maintenance items and their history, expenses, and photos. Your AI Advisor conversations are not deleted, but you can no longer open them in the app. This can't be undone.",
     );
   });
 
@@ -763,6 +866,96 @@ describe("CarProfilePage — deleting (CAR-38)", () => {
 
     expect(carDelete).not.toHaveBeenCalled();
     expect(screen.getByText("Corolla")).toBeInTheDocument();
+  });
+
+  describe("the confirm step cannot be confirmed by a double click on Delete Car (PLAN-25)", () => {
+    async function openConfirm(user, extra = {}) {
+      const table = mockCarsTable({ selectResult: { data: SAMPLE_CAR, error: null }, ...extra });
+      renderAt("/cars/mine");
+      await user.click(await screen.findByRole("button", { name: "Delete Car" }));
+      return table;
+    }
+
+    it("lists Cancel before Yes, Delete, with focus on Cancel", async () => {
+      await openConfirm(userEvent.setup());
+
+      const zone = screen.getByRole("region", { name: "Danger zone" });
+      expect(within(zone).getAllByRole("button").map((b) => b.textContent)).toEqual(["Cancel", "Yes, Delete"]);
+      expect(screen.getByRole("button", { name: "Cancel" })).toHaveFocus();
+    });
+
+    it("hands focus back to the Delete Car button when Cancel is pressed", async () => {
+      const user = userEvent.setup();
+      await openConfirm(user);
+
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(screen.getByRole("button", { name: "Delete Car" })).toHaveFocus();
+    });
+
+    it("ignores the 2nd click of a quick run on Yes, Delete, and accepts a single click", async () => {
+      const { eqForDelete } = await openConfirm(userEvent.setup());
+      const yes = screen.getByRole("button", { name: "Yes, Delete" });
+
+      fireEvent.click(yes, { detail: 2 });
+      fireEvent.click(yes, { detail: 3 });
+      expect(eqForDelete).not.toHaveBeenCalled();
+
+      fireEvent.click(yes, { detail: 1 });
+      await waitFor(() => expect(eqForDelete).toHaveBeenCalledTimes(1));
+    });
+
+    it.each([["{Enter}"], [" "]])("still deletes once when Yes, Delete is activated from the keyboard (%j)", async (key) => {
+      const user = userEvent.setup();
+      const { eqForDelete } = await openConfirm(user);
+
+      await user.tab(); // Cancel -> Yes, Delete
+      expect(screen.getByRole("button", { name: "Yes, Delete" })).toHaveFocus();
+      await user.keyboard(key);
+
+      await waitFor(() => expect(eqForDelete).toHaveBeenCalledTimes(1));
+    });
+
+    it("closes the confirm step when the car is switched, so it never stays open for the other car", async () => {
+      const user = userEvent.setup();
+      const { eqForDelete } = mockCarsTable({
+        carsById: { "car-456": { data: SAMPLE_CAR, error: null }, "car-789": { data: SECOND_CAR, error: null } },
+        carsList: [SAMPLE_CAR, SECOND_CAR],
+      });
+      renderAt("/cars/car-456");
+      await user.click(await screen.findByRole("button", { name: "Delete Car" }));
+      expect(screen.getByRole("button", { name: "Yes, Delete" })).toBeInTheDocument();
+
+      await user.selectOptions(screen.getByLabelText("Car"), "car-789");
+
+      expect(await screen.findByText("Civic")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Yes, Delete" })).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Delete Car" })).not.toHaveFocus();
+      expect(eqForDelete).not.toHaveBeenCalled();
+    });
+
+    it("closes the confirm step when Edit is pressed, so Cancel does not bring it back", async () => {
+      const user = userEvent.setup();
+      await openConfirm(user);
+
+      await user.click(screen.getByRole("button", { name: "Edit" }));
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+
+      expect(await screen.findByRole("button", { name: "Delete Car" })).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "Yes, Delete" })).not.toBeInTheDocument();
+    });
+
+    it("clears a failed-delete message when the confirm step is cancelled", async () => {
+      const user = userEvent.setup();
+      await openConfirm(user, { deleteResult: { error: { code: "XX000", message: "boom" } } });
+
+      await user.click(screen.getByRole("button", { name: "Yes, Delete" }));
+      expect(await screen.findByText("Could not delete this car. Please try again.")).toBeInTheDocument();
+      await user.click(screen.getByRole("button", { name: "Cancel" }));
+      await user.click(screen.getByRole("button", { name: "Delete Car" }));
+
+      expect(screen.queryByText("Could not delete this car. Please try again.")).not.toBeInTheDocument();
+    });
   });
 
   it.each([

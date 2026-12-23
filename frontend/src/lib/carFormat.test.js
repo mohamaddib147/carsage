@@ -31,6 +31,8 @@ describe("formatTransmission", () => {
     ["cvt", "CVT"],
     ["DCT", "DCT"],
     ["  automatic ", "Automatic"],
+    ["a", "Automatic"],
+    ["M", "Manual"],
   ])("shows the known word %s in its usual casing", (input, expected) => {
     expect(formatTransmission(input)).toBe(expected);
   });

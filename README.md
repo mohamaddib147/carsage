@@ -213,7 +213,7 @@ The `fuel_prices` table starts empty; the backend checks it at startup and on de
    - Fill in **Make**, **Model**, **Year** and **Fuel Type**. These four are required.
    - Use the make's official spelling, for example `Mercedes-Benz` rather than `Mercedes Benz`. Once make, model and year are filled in, the remaining specs (engine, fuel efficiency, cylinders, drivetrain, transmission, tank size) fill themselves in when the sources know your car. A short note under the tank size says where that figure came from; please check it. Anything you type yourself is never overwritten.
    - Choose **Add Car**. You are taken to the car's profile.
-3. **View or edit your car** (Car Profile). The profile lists every spec. Choose **Edit** to change any field and **Save** (or **Cancel** to discard). **Delete Car** asks you to confirm and permanently deletes that car's trips, fill-ups, maintenance items and history, expenses and photos. Your AI Advisor conversations are kept.
+3. **View or edit your car** (Car Profile). The profile lists every spec. Choose **Edit** to change any field and **Save** (or **Cancel** to discard). **Delete Car** asks you to confirm and permanently deletes that car's trips, fill-ups, maintenance items and history, expenses and photos. Your AI Advisor conversations are not deleted, but you can no longer open them in the app.
 4. **Plan a trip** (Trip Planner).
    - Pick the car (a selector appears when you have more than one).
    - Enter the **Starting Location** and the **Destination**. Address suggestions appear as you type. Both are needed to plan a route.
