@@ -1965,6 +1965,84 @@ label:has(+ input[type="file"]:focus-visible),
   box-shadow: 0 2px 8px rgba(43, 43, 43, 0.04);
 }
 
+/* PLAN-26: the results column. Below 960 px it is the single column it always was, and the placeholder is hidden
+   (nothing empty is added). From 960 px the form and Recent trips stack in the left column and the results card (or
+   its resting box, as tall as the form) sits beside them. */
+.trip-result-hold {
+  display: none;
+}
+
+@media (min-width: 960px) {
+  .trip-planner {
+    display: grid;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    grid-template-rows: auto 1fr;
+    gap: 0 32px;
+  }
+
+  .trip-planner__results {
+    grid-area: 1 / 2 / 3;
+    margin-top: 24px;
+  }
+
+  /* Before a result the resting box takes row 1 only, so it is as tall as the form. */
+  .trip-planner__results--idle {
+    grid-row: 1;
+    display: grid;
+  }
+
+  .trip-planner .trip-result-card,
+  .trip-result-hold {
+    margin-top: 0;
+    padding: 20px;
+    border: 1px solid var(--color-border);
+    box-shadow: none;
+  }
+
+  /* Tighter tiles beside the form, so the figures sit higher on a 800 px tall screen. The icon hangs in the left margin
+     of the label, so a label that wraps lines up with its text. An odd last tile spans the row. */
+  .trip-planner .trip-result__field {
+    padding: 12px 16px;
+  }
+
+  .trip-planner .trip-result__field:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+
+  .trip-planner .trip-result__field dt {
+    position: relative;
+    padding-left: 28px;
+    line-height: 1.7; /* leaves room for the 18 px info button, so neither tile grows taller than its neighbour */
+  }
+
+  .trip-planner .trip-result__icon {
+    position: absolute;
+    left: 0;
+  }
+
+  .trip-result-hold {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    border-radius: var(--radius-lg);
+  }
+
+  /* The resting state: a quiet tinted box with its icon and sentence in the middle. While planning (aria-hidden) it is
+     the outlined skeleton, which starts at the top. */
+  .trip-result-hold:not([aria-hidden]) {
+    align-items: center;
+    justify-content: center;
+    border-color: transparent;
+    background-color: var(--color-input-bg);
+    text-align: center;
+  }
+
+  .trip-result-hold p {
+    max-width: 28ch;
+    margin: 0;
+  }
+}
+
 /* PLAN-06: the Trip Planner's Recent trips list. Each row is a "use this route" button plus its Delete. */
 .trip-recent {
   max-width: 720px;
@@ -2027,7 +2105,7 @@ label:has(+ input[type="file"]:focus-visible),
 .trip-result {
   margin: 0;
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
   gap: 16px;
 }
 
@@ -4344,10 +4422,9 @@ textarea[aria-invalid="true"] {
   box-shadow: 0 12px 40px #143a3010;
 }
 
-/* Reading-width pages (the legal text, the Trip Planner) use the handoff's narrower 820 px panel. */
+/* Reading-width pages (the legal text) use the handoff's narrower 820 px panel. */
 @media (min-width: 701px) {
-  .bp-panel:has(.legal-content),
-  .bp-panel:has(.trip-recent) {
+  .bp-panel:has(.legal-content) {
     max-width: 820px;
   }
 }

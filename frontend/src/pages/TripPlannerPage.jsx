@@ -72,6 +72,12 @@
 // as the Fuel Log, and choosing a row only refills Starting Location and
 // Destination: it never re-runs the estimate (a paid Google call) or sends any
 // other request. A fresh estimate is added to the top from its own response.
+//
+// PLAN-26: from 960 px the page is two columns: the form (with Recent trips under it, since a recent trip refills
+// that form) and the results card beside it, so the answer shows without scrolling. The results column always holds
+// either the card or a placeholder (a sentence before planning, a skeleton while planning) of the same reserved
+// height. Below 960 px the placeholder is hidden and the page is the single column it always was. DOM order is
+// form, results, recent trips, which is also the reading order at every width.
 
 import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -97,7 +103,7 @@ import {
 } from "../lib/odometer.js";
 import { useActiveCar } from "../theme/useActiveCar.js";
 import { ArrowRight } from "../components/icons.jsx";
-import { Droplets, Fuel, MapPin, Timer, TrafficCone } from "../components/iconsMore.jsx";
+import { Droplets, Fuel, MapPin, Route, Timer, TrafficCone } from "../components/iconsMore.jsx";
 
 function PriceStatus({ info }) {
   if (!info) return null;
@@ -190,6 +196,7 @@ function tankInputFor(car) {
  * the user's car, and show the resulting fuel cost, duration, and
  * distance — or a clear error if the trip couldn't be planned. PLAN-06: below
  * that, the selected car's five newest saved trips, each reusable or deletable.
+ * PLAN-26: from 960 px the results sit beside the form (a placeholder or skeleton holds the place before the card).
  * @returns {JSX.Element}
  */
 function TripPlannerPage() {
@@ -232,6 +239,7 @@ function TripPlannerPage() {
   const [deleteError, setDeleteError] = useState("");
   const [deleteNotice, setDeleteNotice] = useState("");
   const recentRef = useRef(null);
+  const resultsRef = useRef(null);
   const deleteNoticeRef = useRef(null);
 
   const selectedCar = cars.find((car) => car.id === selectedCarId) ?? null;
@@ -322,6 +330,18 @@ function TripPlannerPage() {
       stale = true;
     };
   }, [selectedCarId]);
+
+  // PLAN-26: when an estimate arrives the card is scrolled to the top of the screen, below the sticky nav (html's
+  // scroll-padding-top). On a phone it sits below the form, so this always happens (also after "Plan again" from a
+  // recent trip). From 960 px it is beside the form, so it only happens if the card's top is above the header (the
+  // form was far down the page). Instant scroll, so nothing to reduce; focus is not touched.
+  useEffect(() => {
+    const card = resultsRef.current;
+    if (!result || !card) return;
+    const phone = window.matchMedia?.("(max-width: 959px)").matches;
+    const header = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
+    if (phone || card.getBoundingClientRect().top < header) card.scrollIntoView?.({ block: "start" });
+  }, [result]);
 
   // The current pump price for the selected car's fuel grade, from the same fuel-prices
   // reply that prefills the Fuel Price box. Shown inside Advanced options, next to the
@@ -533,6 +553,7 @@ function TripPlannerPage() {
 
   return (
     <PageShell art="05-trip-planner">
+      <div className="trip-planner">
       <div className="route-params-card">
         <p className="form-section-label">Route Parameters</p>
 
@@ -680,6 +701,7 @@ function TripPlannerPage() {
             className="btn-primary btn-block"
             type="submit"
             disabled={submitting}
+            aria-busy={submitting || undefined}
           >
             {submitting ? "Planning..." : "Plan Trip"}
             {!submitting && <ArrowRight size={18} />}
@@ -687,6 +709,27 @@ function TripPlannerPage() {
         </form>
       </div>
 
+      <div className={result ? "trip-planner__results" : "trip-planner__results trip-planner__results--idle"} ref={resultsRef}>
+      {!result && (
+        <div className="trip-result-hold" aria-hidden={submitting ? "true" : undefined}>
+          {submitting ? (
+            <div className="skeleton-stack">
+              <div className="skeleton-bar skeleton-bar--w-70 skeleton-bar--h-md" />
+              <div className="trip-result">
+                <div className="skeleton-bar skeleton-bar--card" />
+                <div className="skeleton-bar skeleton-bar--card" />
+                <div className="skeleton-bar skeleton-bar--card" />
+                <div className="skeleton-bar skeleton-bar--card" />
+              </div>
+            </div>
+          ) : (
+            <>
+              <Route size={40} aria-hidden="true" />
+              <p>Enter a route and your estimated fuel cost, travel time and distance will appear here.</p>
+            </>
+          )}
+        </div>
+      )}
       {result && (
         <div className="trip-result-card">
           <PriceStatus info={result.price_info} />
@@ -814,8 +857,9 @@ function TripPlannerPage() {
           )}
         </div>
       )}
+      </div>
 
-      {/* PLAN-06: last on the page, so its rows loading in never move anything above them. */}
+      {/* PLAN-06: under the form it refills (left column from 960 px), so its rows loading in never move the results. */}
       <section className="dashboard-section trip-recent" aria-labelledby="trip-recent-heading" ref={recentRef}>
         <h2 id="trip-recent-heading">Recent trips</h2>
         {deleteError && <p role="alert" className="auth-form__error">{deleteError}</p>}
@@ -894,6 +938,7 @@ function TripPlannerPage() {
           </>
         )}
       </section>
+      </div>
     </PageShell>
   );
 }
