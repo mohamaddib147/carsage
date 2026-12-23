@@ -274,6 +274,8 @@ cd backend       # on macOS / Linux use .venv/bin/python instead of .venv\Script
 .venv\Scripts\python scripts\scan_secrets.py          # looks for leaked keys in the code and the whole git history
 ```
 
+One end-to-end check, `frontend/e2e/smoke.mjs`, drives the real app in a browser with a dedicated test account, adds one expense and deletes it. It is run by hand only: the top of the file says how.
+
 ## Deployment
 
 Run migrations 30 and 31 in order before deploying the updated app. The backend checks Lebanon's fuel prices on Tuesday and Friday at 10:15 UTC and catches up on startup. It accepts complete, dated bulletins for 95, 98 and diesel, dividing each 20 L price by 20. If IPT is unavailable or outdated, the backend checks LBCI's Arabic fuel bulletins and then L'Orient Today. If all three fail, CarSage leaves cached prices in place and triggers hourly retries while the server is awake.
