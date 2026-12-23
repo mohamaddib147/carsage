@@ -32,7 +32,7 @@
 // location), never from user or AI text. A search link, not a booking or
 // marketplace feature.
 // Layout matches docs/stitch_carsage_landing_page/carsage_ai_advisor for
-// the in-scope parts (chat bubbles, quick-start prompt chips, badge +
+// the in-scope parts (chat bubbles, quick-start prompt chips, verdict +
 // numbered steps on a DIY response); its left sidebar nav, "telemetry"
 // framing, acoustic/audio analysis, per-step cost-benchmark cards, and
 // "logged to your service diary" messaging are out of scope (no voice/
@@ -58,12 +58,63 @@ const EXAMPLE_PROMPTS = [
   "Steering wheel vibrates at highway speed",
 ];
 
+/** The two verdicts a reply can carry. Any other saved value (the column may be null) shows no verdict at all. */
+const VERDICTS = {
+  diy: { label: "DIY fixable", VerdictIcon: Wrench },
+  mechanic: { label: "See a mechanic", VerdictIcon: TriangleAlert },
+};
+
+/**
+ * Looks up a reply's verdict. Own keys only, so a value like "constructor" is no verdict either.
+ * @param {string | null | undefined} recommendation
+ * @returns {{ label: string, VerdictIcon: Function } | null}
+ */
+function verdictFor(recommendation) {
+  return Object.hasOwn(VERDICTS, recommendation) ? VERDICTS[recommendation] : null;
+}
+
+/**
+ * The verdict banner at the top of a reply (PLAN-23): an icon plus the words, so it never relies on colour alone.
+ * @param {{ recommendation: string | null | undefined }} props
+ * @returns {JSX.Element | null} null when the reply has no known verdict.
+ */
+function VerdictBanner({ recommendation }) {
+  const verdict = verdictFor(recommendation);
+  if (!verdict) return null;
+  return (
+    <p className={`advisor-badge advisor-badge--${recommendation}`}>
+      <verdict.VerdictIcon size={24} />
+      {verdict.label}
+    </p>
+  );
+}
+
 /** Splits a guidance string into short numbered steps (one per sentence). */
 function guidanceSteps(guidance) {
   return guidance
     .split(/(?<=[.!?])\s+/)
     .map((sentence) => sentence.trim())
     .filter(Boolean);
+}
+
+/**
+ * A DIY reply's numbered steps, then the "(Note: NHTSA ...)" the backend may append (ai_advisor.py) as plain text,
+ * because it is not a step to follow.
+ * @param {{ guidance: string }} props
+ * @returns {JSX.Element}
+ */
+function DiyGuidance({ guidance }) {
+  const [advice, ...notes] = guidance.split(/\s+(?=\(Note: NHTSA )/);
+  return (
+    <>
+      <ol className="advisor-steps">
+        {guidanceSteps(advice).map((step, index) => (
+          <li key={index}>{step}</li>
+        ))}
+      </ol>
+      {notes.length > 0 && <p className="advisor-guidance-text">{notes.join(" ")}</p>}
+    </>
+  );
 }
 
 // The whole URL is fixed at build time: nothing the user typed or the AI
@@ -105,7 +156,7 @@ function youtubeVideoId(videoUrl) {
 
 /**
  * AI Advisor screen: a text-only chat where each user message is sent to
- * the backend's classifier and answered with a DIY/mechanic badge plus
+ * the backend's classifier and answered with a DIY/mechanic banner plus
  * guidance (numbered steps for DIY, plain guidance for mechanic).
  * @returns {JSX.Element}
  */
@@ -124,10 +175,14 @@ function AIAdvisorPage() {
   const [photoFlag, setPhotoFlag] = useState(null);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  // Read out by screen readers when a sent message is answered. Never set by loading history or by an error.
+  const [announcement, setAnnouncement] = useState("");
 
   const nextMessageId = useRef(0);
   const conversationIdRef = useRef(null);
-  const transcriptEndRef = useRef(null);
+  // The car on screen now, for a reply that comes back after a login change in another tab moved the page to another car.
+  const shownCarIdRef = useRef("");
+  const transcriptRef = useRef(null);
   const inputRef = useRef(null);
 
   // The photo scan only FILLS the input (after anything already typed); the user edits it and
@@ -174,6 +229,7 @@ function AIAdvisorPage() {
   }, [user, selectInitialCar]);
 
   useEffect(() => {
+    shownCarIdRef.current = selectedCarId;
     if (!user || !selectedCarId) return;
 
     let cancelled = false;
@@ -181,6 +237,8 @@ function AIAdvisorPage() {
     async function loadHistory() {
       setLoadingHistory(true);
       setMessages([]);
+      setError("");
+      setAnnouncement("");
       conversationIdRef.current = null;
 
       const { data: conversation } = await supabase
@@ -235,8 +293,13 @@ function AIAdvisorPage() {
   }, [user, selectedCarId]);
 
   useEffect(() => {
-    transcriptEndRef.current?.scrollIntoView?.({ behavior: "smooth" });
-  }, [messages, submitting]);
+    // Shows the last item whole above the composer. A reply too tall for that is then shown from its top, by its first
+    // child, the verdict ("nearest" alone does nothing when a tall reply already covers the screen).
+    // Instant, so there is no motion to reduce. Optional calls: jsdom has no scrollIntoView.
+    const last = transcriptRef.current?.lastElementChild;
+    last?.scrollIntoView?.({ block: "nearest" });
+    last?.firstElementChild?.scrollIntoView?.({ block: "nearest" });
+  }, [messages.length, submitting, error]);
 
   /** @param {string} text */
   async function sendMessage(text, { photo } = {}) {
@@ -244,6 +307,7 @@ function AIAdvisorPage() {
     if (!trimmed || submitting) return;
 
     setError("");
+    setAnnouncement("");
     setMessages((previous) => [
       ...previous,
       { id: nextMessageId.current++, role: "user", text: trimmed },
@@ -263,6 +327,7 @@ function AIAdvisorPage() {
           photo,
         },
       });
+      if (shownCarIdRef.current !== selectedCarId) return;
       conversationIdRef.current = result.conversation_id;
       setMessages((previous) => [
         ...previous,
@@ -277,8 +342,10 @@ function AIAdvisorPage() {
           markedFixed: null,
         },
       ]);
+      const verdict = verdictFor(result.recommendation);
+      setAnnouncement(verdict ? `Advisor replied: ${verdict.label}.` : "Advisor replied.");
     } catch (submitError) {
-      setError(submitError.message);
+      if (shownCarIdRef.current === selectedCarId) setError(submitError.message);
     } finally {
       setSubmitting(false);
     }
@@ -350,6 +417,7 @@ function AIAdvisorPage() {
     setMessages([]);
     conversationIdRef.current = null;
     setError("");
+    setAnnouncement("");
   }
 
   if (loadingCars) {
@@ -386,6 +454,8 @@ function AIAdvisorPage() {
               <select
                 id="advisorCarId"
                 value={selectedCarId}
+                // The pending reply belongs to this car, so the car can't change under it.
+                disabled={submitting}
                 onChange={(event) => {
                   setSelectedCarId(event.target.value);
                   setActiveCarId(event.target.value, cars.find((car) => car.id === event.target.value)?.make);
@@ -438,7 +508,8 @@ function AIAdvisorPage() {
         </div>
       )}
 
-      <div className="advisor-transcript">
+      <p role="status" className="sr-only">{announcement}</p>
+      <div className="advisor-transcript" ref={transcriptRef}>
         {messages.map((message) =>
           message.role === "user" ? (
             <div
@@ -452,33 +523,22 @@ function AIAdvisorPage() {
               key={message.id}
               className="advisor-bubble advisor-bubble--assistant"
             >
-              <span
-                className={`advisor-badge advisor-badge--${message.recommendation}`}
-              >
-                {message.recommendation === "diy" ? <Wrench size={12} /> : <TriangleAlert size={12} />}
-                {message.recommendation === "diy"
-                  ? "DIY Fixable"
-                  : "See a Mechanic"}
-              </span>
+              <VerdictBanner recommendation={message.recommendation} />
               {message.recommendation === "diy" ? (
-                <ol className="advisor-steps">
-                  {guidanceSteps(message.guidance).map((step, index) => (
-                    <li key={index}>{step}</li>
-                  ))}
-                </ol>
+                <DiyGuidance guidance={message.guidance} />
               ) : (
-                <>
-                  <p className="advisor-guidance-text">{message.guidance}</p>
-                  <a
-                    className="advisor-mechanic-link"
-                    href={FIND_MECHANIC_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <PinIcon />
-                    Find a mechanic near me
-                  </a>
-                </>
+                <p className="advisor-guidance-text">{message.guidance}</p>
+              )}
+              {message.recommendation === "mechanic" && (
+                <a
+                  className="advisor-mechanic-link"
+                  href={FIND_MECHANIC_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <PinIcon />
+                  Find a mechanic near me
+                </a>
               )}
               {youtubeVideoId(message.videoUrl) && (
                 <a
@@ -570,14 +630,12 @@ function AIAdvisorPage() {
             Thinking&hellip;
           </div>
         )}
-        <div ref={transcriptEndRef} />
+        {error && (
+          <p role="alert" className="auth-form__error">
+            {error}
+          </p>
+        )}
       </div>
-
-      {error && (
-        <p role="alert" className="auth-form__error">
-          {error}
-        </p>
-      )}
 
       <form onSubmit={handleSubmit} className="advisor-input-row">
         <input

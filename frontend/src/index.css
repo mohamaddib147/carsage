@@ -2433,6 +2433,11 @@ textarea:focus {
   min-height: 80px;
 }
 
+/* Anything scrolled or tabbed to stops above the sticky composer (54 px, 16 px off the bottom) instead of under it. */
+.advisor-transcript * {
+  scroll-margin-bottom: 88px;
+}
+
 .advisor-bubble {
   max-width: 75%;
   padding: 12px 16px;
@@ -2448,13 +2453,17 @@ textarea:focus {
 
 .advisor-bubble--assistant {
   align-self: flex-start;
-  background-color: var(--color-primary);
+  width: 640px;
+  max-width: 100%;
+  /* Fixed, not the car's primary: a red Ferrari bubble hid the red verdict and made a DIY reply look like a warning. */
+  background-color: var(--bp-surface);
   color: #ffffff;
   border-bottom-left-radius: 4px;
 }
 
 .advisor-bubble--loading {
   display: flex;
+  width: auto;
   align-items: center;
   gap: 8px;
   opacity: 0.85;
@@ -2495,35 +2504,31 @@ textarea:focus {
   }
 }
 
+/* PLAN-23: the verdict banner, the first and largest thing in a reply. It fills the bubble edge to edge (the margins undo
+   the bubble's padding). */
 .advisor-badge {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 10px;
-  border-radius: var(--radius-base);
-  font-size: 0.75rem;
+  gap: 12px;
+  margin: -12px -16px 12px;
+  padding: 12px 16px;
+  border-bottom: 2px solid rgba(255, 255, 255, 0.6);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  font-family: var(--font-heading);
+  font-size: 1.25rem;
   font-weight: 700;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  margin-bottom: 8px;
+  line-height: 1.2;
 }
 
-/* CAR-81: the recommendation chips use the same fixed status colours: DIY fixable is the OK green, See a mechanic
-   the Overdue red (so they never take the brand's accent), each with an icon. */
+/* CAR-81: fixed status colours, never the brand's: DIY fixable is the OK green, See a mechanic the Overdue red. */
 .advisor-badge--diy {
   background-color: var(--status-ok-bg);
   color: var(--status-ok-text);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
 }
 
-/* A car-brand theme (theme/carBrandThemes.js) can turn the assistant
-   bubble itself red (e.g. Ferrari); --color-danger is a fixed, non-themed
-   red, so without this border a red badge can visually blend into a red
-   bubble. The white ring keeps it a distinct badge on any bubble color. */
 .advisor-badge--mechanic {
   background-color: var(--status-overdue-bg);
   color: var(--status-overdue-text);
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.5) inset;
 }
 
 .advisor-steps {
@@ -2541,6 +2546,11 @@ textarea:focus {
 
 .advisor-guidance-text {
   margin: 0;
+}
+
+.advisor-steps + .advisor-guidance-text {
+  margin-top: 12px;
+  font-size: 0.875rem;
 }
 
 /* CAR-65: "Find a mechanic near me" under a mechanic reply. Same
@@ -2660,7 +2670,7 @@ textarea:focus {
   gap: 8px;
   margin-top: 12px;
   padding-top: 12px;
-  /* The assistant bubble's background is dark (--color-primary) with white text
+  /* The assistant bubble's background is dark (--bp-surface) with white text
      (.advisor-bubble--assistant) — this whole block needs light-on-dark colors,
      not the page's normal muted-gray-on-light ones. */
   border-top: 1px solid rgba(255, 255, 255, 0.3);
@@ -2689,6 +2699,7 @@ textarea:focus {
 }
 
 .site-nav__logout[aria-disabled="true"],
+.advisor-header__car-select select:disabled,
 .advisor-fix-feedback__btn:disabled,
 .fuel-log-order-warning__btn:disabled {
   opacity: 0.6;
@@ -2702,7 +2713,8 @@ textarea:focus {
 .advisor-fix-feedback__change {
   border: none;
   background: none;
-  padding: 0;
+  min-height: 24px;
+  padding: 0 4px;
   color: #ffffff;
   font-size: 0.8125rem;
   font-weight: 600;
