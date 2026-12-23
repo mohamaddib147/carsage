@@ -99,9 +99,36 @@ import {
 } from "../lib/odometer.js";
 import { useActiveCar } from "../theme/useActiveCar.js";
 import { Camera } from "../components/iconsMore.jsx";
+import "./fuelLogHistory.css";
 
 const ENTRY_COLUMNS = "id, filled_at, liters, cost_amount, cost_currency, created_at, full_tank, odometer_km";
 const DELETE_FAILED = "Could not delete this fill-up. Please try again.";
+
+/**
+ * Callback ref for the history's scroll box: while its table is wider than it, the node carries `data-scrolls`, and
+ * fuelLogHistory.css then shows the "scroll sideways" hint. It re-checks whenever the box or the table changes size
+ * (window width, currency, month). Does nothing where ResizeObserver is missing.
+ * @param {HTMLElement | null} node the scroll box (a table is its first child)
+ * @returns {(() => void) | undefined} cleanup that stops watching
+ */
+function watchOverflow(node) {
+  if (!node || typeof ResizeObserver === "undefined") return undefined;
+  const check = () => node.toggleAttribute("data-scrolls", node.scrollWidth > node.clientWidth);
+  // Toggling the hint changes the box's height inside the observer callback, so later checks wait for the next frame
+  // (otherwise the browser reports "ResizeObserver loop completed with undelivered notifications").
+  let frame = 0;
+  const observer = new ResizeObserver(() => {
+    cancelAnimationFrame(frame);
+    frame = requestAnimationFrame(check);
+  });
+  observer.observe(node);
+  observer.observe(node.firstElementChild);
+  check();
+  return () => {
+    cancelAnimationFrame(frame);
+    observer.disconnect();
+  };
+}
 
 /**
  * "Your real average: 9.0 km/L (rated: 12.0 km/L)" under the chart, plus whether
@@ -926,6 +953,9 @@ function FuelLogPage() {
             )}
           </div>
 
+          {/* One notice for both scans; each file input points at it with aria-describedby. */}
+          <p id="scanPhotoNotice" className="camera-privacy-note">{GEMINI_PRIVACY_NOTICE}</p>
+
           <div className="scan-card scan-card--compact">
             <span className="scan-card__icon" aria-hidden="true"><Camera size={22} /></span>
             <div className="scan-card__text">
@@ -953,9 +983,9 @@ function FuelLogPage() {
               accept="image/jpeg,image/png,image/webp"
               capture="environment"
               disabled={scanPumpLoading}
+              aria-describedby="scanPhotoNotice"
               onChange={handleScanPumpFile}
             />
-            <p className="camera-privacy-note">{GEMINI_PRIVACY_NOTICE}</p>
           </div>
 
           <div className="form-field">
@@ -1048,9 +1078,9 @@ function FuelLogPage() {
               accept="image/jpeg,image/png,image/webp"
               capture="environment"
               disabled={scanOdometerLoading}
+              aria-describedby="scanPhotoNotice"
               onChange={handleScanOdometerFile}
             />
-            <p className="camera-privacy-note">{GEMINI_PRIVACY_NOTICE}</p>
           </div>
 
           {duplicateWarning && (
@@ -1163,7 +1193,6 @@ function FuelLogPage() {
       )}
 
       <section className="dashboard-section" aria-label="Fill-up history" ref={historyRef}>
-        <h2>Fill-ups{label ? ` for ${label}` : ""}</h2>
         {deleteError && <p role="alert" className="auth-form__error">{deleteError}</p>}
         {deleteNotice && <p role="status" className="fuel-log-saved" tabIndex={-1} ref={deleteNoticeRef}>{deleteNotice}</p>}
 
@@ -1191,50 +1220,51 @@ function FuelLogPage() {
         ) : (
           // CAR-72: a scrolling region must be reachable by keyboard, with a name
           // (not "Fill-up history": the section around it already has that one).
-          <div className="fuel-log-table-wrap" role="region" aria-label="Fill-up history table" tabIndex={0}>
-            <table className="fuel-log-table">
-              <caption className="sr-only">Fill-ups for {label}, newest first</caption>
-              <thead>
-                <tr>
-                  <th scope="col">Date</th>
-                  <th scope="col">Liters</th>
-                  <th scope="col">Cost</th>
-                  <th scope="col">Price per liter</th>
-                  <th scope="col">Price per 20 L</th>
-                  <th scope="col">Odometer</th>
-                  <th scope="col">km/L</th>
-                  <th scope="col"><span className="sr-only">Actions</span></th>
+          <div className="fuel-log-table-wrap fill-ups" role="region" aria-label="Fill-up history table" tabIndex={0} ref={watchOverflow}>
+            {/* The explicit roles keep the table semantics where the phone layout changes the elements' display (fuelLogHistory.css). */}
+            <table className="fuel-log-table" role="table">
+              <caption className="sr-only">Fill-ups{label ? ` for ${label}` : ""}, newest first</caption>
+              <thead role="rowgroup">
+                <tr role="row">
+                  <th scope="col" role="columnheader">Date</th>
+                  <th scope="col" role="columnheader">Liters</th>
+                  <th scope="col" role="columnheader">Cost</th>
+                  <th scope="col" role="columnheader">Price per liter</th>
+                  <th scope="col" role="columnheader">Price per 20 L</th>
+                  <th scope="col" role="columnheader">Odometer</th>
+                  <th scope="col" role="columnheader">km/L</th>
+                  <th scope="col" role="columnheader"><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
-              <tbody>
+              <tbody role="rowgroup">
                 {visible.map((entry) => {
                   const perLiter = pricePerLiter(entry);
                   const per20Liters = pricePer20Liters(entry);
                   const reading = readingOf(entry);
                   const interval = efficiencies.get(entry.id);
                   return (
-                    <tr key={entry.id}>
-                      <td>{formatFillDate(entry.filled_at)}</td>
-                      <td>{formatLiters(entry.liters)} L</td>
-                      <td>
+                    <tr key={entry.id} role="row">
+                      <td role="cell" data-label="Date">{formatFillDate(entry.filled_at)}</td>
+                      <td role="cell" data-label="Liters">{formatLiters(entry.liters)} L</td>
+                      <td role="cell" data-label="Cost">
                         <Price amount={Number(entry.cost_amount)} currency={entry.cost_currency} />
                       </td>
-                      <td>
+                      <td role="cell" data-label="Price per liter" className={perLiter == null ? "fuel-log-table__none" : undefined}>
                         {perLiter == null ? (
                           "-"
                         ) : (
                           <Price amount={perLiter} currency={entry.cost_currency} suffix="/L" />
                         )}
                       </td>
-                      <td>
+                      <td role="cell" data-label="Price per 20 L" className={per20Liters == null ? "fuel-log-table__none" : undefined}>
                         {per20Liters == null ? (
                           "-"
                         ) : (
                           <Price amount={per20Liters} currency={entry.cost_currency} suffix="/20 L" />
                         )}
                       </td>
-                      <td>{reading == null ? "-" : formatKm(reading)}</td>
-                      <td>
+                      <td role="cell" data-label="Odometer" className={reading == null ? "fuel-log-table__none" : undefined}>{reading == null ? "-" : formatKm(reading)}</td>
+                      <td role="cell" data-label="km/L">
                         {!interval ? (
                           "-"
                         ) : interval.status === STEP_STATUS.IN_RANGE ? (
@@ -1255,11 +1285,21 @@ function FuelLogPage() {
                           </span>
                         )}
                       </td>
-                      <td>
+                      <td role="cell">
                         {confirmDeleteId === entry.id ? (
                           <span role="alert" className="costs-confirm">
                             Delete this fill-up?{" "}
-                            <button type="button" className="maintenance-danger-btn" disabled={deleting} onClick={() => handleDelete(entry)}>
+                            {/* A mouse click that is the 2nd or later of a quick run (detail > 1) is the tail of a double
+                                click on the row's Delete, whatever is under the pointer. Keyboard activation has detail 0. */}
+                            <button
+                              type="button"
+                              className="maintenance-danger-btn"
+                              disabled={deleting}
+                              onClick={(event) => {
+                                if (event.detail > 1) return;
+                                handleDelete(entry);
+                              }}
+                            >
                               Delete
                             </button>{" "}
                             {/* Focus starts on the safe choice; "Keep it" hands it back to this row's Delete button. */}
@@ -1278,7 +1318,7 @@ function FuelLogPage() {
                           </span>
                         ) : (
                           <>
-                          {entry.full_tank && <small>Full tank · </small>}
+                          {entry.full_tank && <small>Full tank<span aria-hidden="true" className="fuel-log-table__dot"> ·</span> </small>}
                           <button type="button" className="maintenance-link-btn"
                             disabled={Boolean(editingId) || deleting || saving || scanPumpLoading || scanOdometerLoading}
                             aria-label={`Edit the fill-up of ${formatFillDate(entry.filled_at)}`}

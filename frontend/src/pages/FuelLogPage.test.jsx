@@ -9,6 +9,7 @@
 
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
+import { readFileSync } from "node:fs";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import FuelLogPage from "./FuelLogPage.jsx";
@@ -17,6 +18,7 @@ import CurrencyToggle from "../components/CurrencyToggle.jsx";
 import { CurrencyProvider } from "../currency/CurrencyContext.jsx";
 import { apiFetch } from "../lib/apiClient.js";
 import { CURRENCY_STORAGE_KEY } from "../lib/currency.js";
+import { GEMINI_PRIVACY_NOTICE } from "../lib/geminiPrivacyNotice.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { todayLocal } from "../lib/fuelLog.js";
 import { unconvertedMoney } from "../test/priceText.js";
@@ -217,6 +219,82 @@ describe("FuelLogPage — viewing", () => {
       ["15 Sep 2026", "25 L", "$27.87 (2,500,000 LBP)", "$1.11/L (100,000 LBP/L)", "$22.30/20 L (2,000,000 LBP/20 L)"],
       ["1 Sep 2026", "30 L", "$45.00 (4,036,500 LBP)", "$1.50/L (134,550 LBP/L)", "$30.00/20 L (2,691,000 LBP/20 L)"],
     ]);
+  });
+
+  it("has one visible history heading, and the table is still named by its caption", async () => {
+    mockDatabase({ logsByCar: { "car-1": { data: [ROW_A, ROW_B], error: null } } });
+
+    renderPage();
+    await screen.findByRole("table");
+
+    expect(screen.getAllByRole("heading", { name: /Fill-Up History/ })).toHaveLength(1);
+    expect(screen.queryByRole("heading", { name: /^Fill-ups for/ })).not.toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Fill-ups for 2005 Mercedes-Benz C230 Kompressor, newest first" })).toBeInTheDocument();
+  });
+
+  it("keeps the explicit table roles and the page's own stylesheet import (the phone layout depends on both)", async () => {
+    mockDatabase({ logsByCar: { "car-1": { data: [ROW_A], error: null } } });
+
+    renderPage();
+    const table = await screen.findByRole("table");
+
+    // jsdom applies no CSS, so check the markup that the stylesheet's display changes rely on, and that the file is imported.
+    expect(table).toHaveAttribute("role", "table");
+    expect(table.querySelectorAll('thead[role="rowgroup"], tbody[role="rowgroup"]')).toHaveLength(2);
+    expect(table.querySelectorAll("tr:not([role=row]), th:not([role=columnheader]), tbody td:not([role=cell])")).toHaveLength(0);
+    expect(table.closest(".fill-ups")).not.toBeNull();
+    const source = readFileSync("src/pages/FuelLogPage.jsx", "utf8");
+    expect(source).toMatch(/import "\.\/fuelLogHistory\.css";/);
+    expect(readFileSync("src/pages/fuelLogHistory.css", "utf8")).toMatch(/\.fill-ups\b/);
+  });
+
+  it("labels every value cell with its column name, for the stacked phone layout", async () => {
+    mockDatabase({ logsByCar: { "car-1": { data: [ROW_A], error: null } } });
+
+    renderPage();
+    const table = await screen.findByRole("table");
+
+    const labels = within(table).getAllByRole("cell").map((cell) => cell.getAttribute("data-label"));
+    expect(labels).toEqual(["Date", "Liters", "Cost", "Price per liter", "Price per 20 L", "Odometer", "km/L", null]);
+  });
+
+  it("marks a missing odometer for the phone layout (hidden from sight, still in the table) and keeps the Full tank dot out of the reading", async () => {
+    mockDatabase({ logsByCar: { "car-1": { data: [{ ...ROW_A, full_tank: true }, { ...ROW_B, odometer_km: 84250 }], error: null } } });
+
+    renderPage();
+    const table = await screen.findByRole("table");
+
+    expect(within(table).getByText("84,250 km")).not.toHaveClass("fuel-log-table__none");
+    const noReading = within(table).getAllByRole("row")[2].querySelector('td[data-label="Odometer"]');
+    expect(noReading).toHaveClass("fuel-log-table__none");
+    expect(noReading).toHaveTextContent("-");
+    expect(within(table).getByText("Full tank").querySelector(".fuel-log-table__dot")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it("flags the history box with data-scrolls only while the table is wider than it", async () => {
+    const callbacks = [];
+    vi.stubGlobal("ResizeObserver", class { constructor(callback) { this.callback = callback; } observe(target) { if (target.classList?.contains("fill-ups")) callbacks.push(this.callback); } disconnect() {} });
+    // The re-check runs on the next frame (so toggling the hint inside the observer callback cannot loop); run it now.
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((callback) => { callback(0); return 1; });
+    let tableWidth = 1181;
+    const scrollWidth = vi.spyOn(Element.prototype, "scrollWidth", "get").mockImplementation(() => tableWidth);
+    const clientWidth = vi.spyOn(Element.prototype, "clientWidth", "get").mockReturnValue(976);
+    try {
+      mockDatabase({ logsByCar: { "car-1": { data: [ROW_A], error: null } } });
+
+      renderPage();
+      const region = (await screen.findByRole("table")).closest(".fill-ups");
+      expect(region).toHaveAttribute("data-scrolls");
+
+      tableWidth = 900; // fits now (a wider window)
+      act(() => callbacks.forEach((callback) => callback()));
+      expect(region).not.toHaveAttribute("data-scrolls");
+    } finally {
+      scrollWidth.mockRestore();
+      clientWidth.mockRestore();
+      window.requestAnimationFrame.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 
   it("puts the table in a keyboard-focusable, labelled scroll region with a name of its own (CAR-72)", async () => {
@@ -1372,13 +1450,42 @@ describe("FuelLogPage — camera scans (Step 2)", () => {
     expect(apiFetch.mock.calls.some(([path]) => path === "/fuel-log/scan-odometer")).toBe(false);
   });
 
-  it("shows a privacy notice beside both the pump and odometer scan buttons", async () => {
+  it("shows the privacy notice exactly once, word for word, above both scan cards and linked from both scan inputs", async () => {
     mockDatabase({ logsByCar: { "car-1": { data: [], error: null } } });
     renderPage();
     await screen.findByLabelText("Liters *");
 
     const notices = screen.getAllByText(/sent to Google's Gemini API/);
-    expect(notices).toHaveLength(2);
+    expect(notices).toHaveLength(1);
+    expect(notices[0].textContent).toBe(GEMINI_PRIVACY_NOTICE);
+    // Above both cards in document order.
+    const pumpCard = screen.getByText("Scan the Pump").closest(".scan-card");
+    const odometerCard = screen.getByText("Scan the Odometer").closest(".scan-card");
+    expect(notices[0].compareDocumentPosition(pumpCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(notices[0].compareDocumentPosition(odometerCard) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    for (const id of ["scanPumpFile", "scanOdometerFile"]) {
+      expect(document.getElementById(id)).toHaveAccessibleDescription(GEMINI_PRIVACY_NOTICE);
+    }
+  });
+});
+
+describe("FuelLogPage — price history controls (accessible names)", () => {
+  it("names each period button starting with its visible text (WCAG 2.5.3) and names the chart group", async () => {
+    const user = userEvent.setup();
+    const history = [{ date: "2026-09-10", lbp_per_liter: 140_000, source: "s" }, { date: "2026-09-20", lbp_per_liter: 150_000, source: "s" }];
+    apiFetch.mockResolvedValue({ ...FUEL_PRICES_REPLY, history: { "95_octane": history, "98_octane": history, diesel: history } });
+    mockDatabase({ logsByCar: { "car-1": { data: [], error: null } } });
+
+    renderPage();
+    await user.click(await screen.findByText("Price history"));
+
+    const group = screen.getByRole("group", { name: "Price history period" });
+    for (const [visible, name] of [["1M", "1M, 1 month"], ["3M", "3M, 3 months"], ["6M", "6M, 6 months"], ["1Y", "1Y, 1 year"]]) {
+      const button = within(group).getByRole("button", { name });
+      expect(button).toHaveTextContent(visible);
+      expect(button.getAttribute("aria-label").startsWith(visible)).toBe(true);
+    }
+    expect(screen.getByRole("group", { name: /prices per 20 liters in/ })).toBeInTheDocument();
   });
 });
 
@@ -1844,6 +1951,41 @@ describe("FuelLogPage — deleting a fill-up (PLAN-05)", () => {
     expect(odometerCells()).toEqual([["84,610 km", "9.0"], ["84,250 km", "-"]]);
     // Removed from the list held on screen; the log was not read again.
     expect(calls.logQueries).toHaveLength(1);
+  });
+
+  it("ignores the 2nd or later click of a quick run on the confirming Delete (a double click on the row's Delete), and accepts one click", async () => {
+    const user = userEvent.setup();
+    vi.setSystemTime(new Date("2026-09-29T12:00:00"));
+    const calls = mockDatabase({ logsByCar: { "car-1": { data: [ROW_B, ROW_A], error: null } } });
+
+    renderPage();
+    await screen.findByRole("table");
+    await user.click(screen.getByRole("button", { name: "Delete the fill-up of 21 Sep 2026" }));
+    const confirmDelete = within(screen.getByRole("alert")).getByRole("button", { name: "Delete" });
+
+    fireEvent.click(confirmDelete, { detail: 2 });
+    fireEvent.click(confirmDelete, { detail: 3 });
+    expect(calls.deletes).toEqual([]);
+
+    fireEvent.click(confirmDelete, { detail: 1 });
+    await waitFor(() => expect(calls.deletes).toHaveLength(1));
+  });
+
+  it.each([["{Enter}"], [" "]])("still deletes once when the confirming Delete is activated from the keyboard (%j)", async (key) => {
+    const user = userEvent.setup();
+    vi.setSystemTime(new Date("2026-09-29T12:00:00"));
+    const calls = mockDatabase({ logsByCar: { "car-1": { data: [ROW_B, ROW_A], error: null } } });
+
+    renderPage();
+    await screen.findByRole("table");
+    await user.click(screen.getByRole("button", { name: "Delete the fill-up of 21 Sep 2026" }));
+    // Keep it (the safe choice) has focus, as before; Shift+Tab reaches the Delete before it.
+    expect(screen.getByRole("button", { name: "Keep it" })).toHaveFocus();
+    await user.tab({ shift: true });
+    expect(within(screen.getByRole("alert")).getByRole("button", { name: "Delete" })).toHaveFocus();
+    await user.keyboard(key);
+
+    await waitFor(() => expect(calls.deletes).toHaveLength(1));
   });
 
   it("keeps the fill-up when the user chooses 'Keep it'", async () => {

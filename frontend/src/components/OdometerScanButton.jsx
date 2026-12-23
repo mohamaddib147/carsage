@@ -16,6 +16,8 @@ import { scanPhoto } from "../lib/scanPhoto.js";
 const UNREADABLE = "Couldn't read that as an odometer display. Try a clearer photo, or enter it manually.";
 
 /**
+ * The scan button, its status and error lines, and the Google notice. The file input's accessible name
+ * starts with the visible words "Scan odometer" (WCAG 2.5.3) and it points at the notice (aria-describedby).
  * @param {{ id: string, label?: string, onReading: (km: string) => void }} props
  *   `id` is unique per button on the page; `label` names what the reading is for
  *   (used in the control's accessible name); `onReading` gets the km as raw digits.
@@ -76,7 +78,8 @@ function OdometerScanButton({ id, label = "", onReading }) {
         accept="image/*"
         capture="environment"
         disabled={loading}
-        aria-label={`Scan the odometer${label ? ` for ${label}` : ""}`}
+        aria-label={`Scan odometer${label ? ` for ${label}` : ""}`}
+        aria-describedby={`${id}-notice`}
         onChange={handleFile}
       />
       {loading && (
@@ -89,7 +92,7 @@ function OdometerScanButton({ id, label = "", onReading }) {
           {error}
         </p>
       )}
-      <p className="camera-privacy-note odometer-scan__note">{GEMINI_PRIVACY_NOTICE}</p>
+      <p id={`${id}-notice`} className="camera-privacy-note odometer-scan__note">{GEMINI_PRIVACY_NOTICE}</p>
     </div>
   );
 }

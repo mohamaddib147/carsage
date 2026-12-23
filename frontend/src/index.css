@@ -788,7 +788,7 @@ textarea:focus {
   cursor: pointer;
 }
 
-/* Shown beside every camera-scan button (fuel pump, odometer): a one-line disclosure that the photo is sent to Google's
+/* Shown once above the Fuel Log's pump and odometer scans, and under the other camera scans: a one-line disclosure that the photo is sent to Google's
    Gemini API, sourced from Gemini's own API Additional Terms of Service
    (see lib/geminiPrivacyNotice.js). */
 .camera-privacy-note {

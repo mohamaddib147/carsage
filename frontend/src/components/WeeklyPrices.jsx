@@ -81,7 +81,7 @@ function PriceHistory({ history, grade }) {
             <div role="group" aria-label="Price history period">
               {PERIODS.map(([period, label]) => (
                 <button type="button" key={period} aria-pressed={months === period}
-                  aria-label={period === 12 ? "1 year" : period === 1 ? "1 month" : period + " months"}
+                  aria-label={`${label}, ${period === 12 ? "1 year" : period === 1 ? "1 month" : period + " months"}`}
                   onClick={() => setMonths(period)}>{label}</button>
               ))}
             </div>
@@ -91,7 +91,7 @@ function PriceHistory({ history, grade }) {
               points.length ? "One price recorded. The chart needs a second update." : "No recorded prices in this period."}</p>
           ) : (
             <>
-              <div className="pump-plot" aria-label={GRADES[series] + " prices per 20 liters in " + currency}>
+              <div className="pump-plot" role="group" aria-label={GRADES[series] + " prices per 20 liters in " + currency}>
                 <ResponsiveContainer width="100%" height={194}>
                   <LineChart data={points} margin={{ top: 12, right: 20, bottom: 0, left: 0 }}>
                     <CartesianGrid vertical={false} stroke="var(--color-border)" strokeDasharray="4 4" />
