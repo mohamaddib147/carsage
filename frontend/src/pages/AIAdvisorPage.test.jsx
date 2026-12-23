@@ -11,10 +11,10 @@
 // selector reloads that car's own thread. The Supabase client and the
 // backend apiFetch call are both mocked so no real network calls happen.
 
-import { render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import AIAdvisorPage from "./AIAdvisorPage.jsx";
 import { AuthProvider } from "../auth/AuthContext.jsx";
 import { apiFetch } from "../lib/apiClient.js";
@@ -152,7 +152,7 @@ describe("AIAdvisorPage — chatting", () => {
     await user.click(screen.getByRole("button", { name: "Send" }));
 
     expect(await screen.findByText("Washer fluid light is on")).toBeInTheDocument();
-    expect(await screen.findByText("DIY Fixable")).toBeInTheDocument();
+    expect(await screen.findByText("DIY fixable")).toBeInTheDocument();
     expect(screen.getByText("Check the washer fluid.")).toBeInTheDocument();
     expect(screen.getByText("Top it up if low.")).toBeInTheDocument();
     expect(screen.getByText("Close the cap firmly.")).toBeInTheDocument();
@@ -180,7 +180,7 @@ describe("AIAdvisorPage — chatting", () => {
     await user.type(input, "Brakes are grinding");
     await user.click(screen.getByRole("button", { name: "Send" }));
 
-    expect(await screen.findByText("See a Mechanic")).toBeInTheDocument();
+    expect(await screen.findByText("See a mechanic")).toBeInTheDocument();
     expect(
       screen.getByText("This needs a professional inspection right away."),
     ).toBeInTheDocument();
@@ -222,8 +222,8 @@ describe("AIAdvisorPage — chatting", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not get advice right now. Please try again.",
     );
-    expect(screen.queryByText("DIY Fixable")).not.toBeInTheDocument();
-    expect(screen.queryByText("See a Mechanic")).not.toBeInTheDocument();
+    expect(screen.queryByText("DIY fixable")).not.toBeInTheDocument();
+    expect(screen.queryByText("See a mechanic")).not.toBeInTheDocument();
   });
 
   it("shows a hint under the input not to include personal details, tied to the input", async () => {
@@ -275,7 +275,7 @@ describe("AIAdvisorPage — chatting", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Please describe the problem in a few words.",
     );
-    expect(screen.queryByText("See a Mechanic")).not.toBeInTheDocument();
+    expect(screen.queryByText("See a mechanic")).not.toBeInTheDocument();
   });
 });
 
@@ -382,6 +382,54 @@ describe("AIAdvisorPage — car selector", () => {
   });
 });
 
+describe("AIAdvisorPage — the car can't change under a pending reply", () => {
+  const CARS = [{ id: "car-1", make: "Toyota" }, { id: "car-2", make: "Honda" }];
+  /** Sends a message whose reply the test settles by hand. */
+  async function sendPending() {
+    const user = userEvent.setup();
+    let settle;
+    apiFetch.mockReturnValueOnce(new Promise((resolve, reject) => { settle = { resolve, reject }; }));
+    renderPage();
+    await user.type(await screen.findByPlaceholderText("Describe your issue, e.g. grinding noise when braking"), "Grinding noise{Enter}");
+    return settle;
+  }
+
+  it.each([
+    ["a reply", ({ resolve }) => resolve({ recommendation: "mechanic", guidance: "Have it checked." }), "Have it checked."],
+    ["an error", ({ reject }) => reject(new Error("Please try again.")), "Please try again."],
+  ])("the car selector is disabled while waiting, and enabled again after %s", async (_name, finish, text) => {
+    mockSupabaseTables({ cars: CARS });
+    const settle = await sendPending();
+    expect(screen.getByLabelText("Car")).toBeDisabled();
+
+    finish(settle);
+
+    expect(await screen.findByText(text)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByLabelText("Car")).toBeEnabled());
+  });
+
+  it.each([
+    ["reply", ({ resolve }) => resolve({ recommendation: "mechanic", guidance: "Have it checked." })],
+    ["error", ({ reject }) => reject(new Error("Please try again."))],
+  ])("drops a late %s when a login change in another tab has moved the page to another car (edge case)", async (_name, finish) => {
+    mockSupabaseTables({ cars: CARS });
+    const settle = await sendPending();
+    mockSupabaseTables({ cars: [CARS[1]] });
+    const onAuthChange = supabase.auth.onAuthStateChange.mock.calls[0][0];
+    act(() => onAuthChange("SIGNED_IN", { ...SESSION, user: { id: "user-456" } }));
+    await waitFor(() => expect(screen.queryByLabelText("Car")).not.toBeInTheDocument());
+    const input = await screen.findByPlaceholderText("Describe your issue, e.g. grinding noise when braking");
+    expect(input).toBeDisabled();
+
+    finish(settle);
+
+    await waitFor(() => expect(input).toBeEnabled());
+    expect(screen.queryByText("Have it checked.")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.getByRole("status")).toBeEmptyDOMElement();
+  });
+});
+
 describe("AIAdvisorPage — conversation history (CAR-21)", () => {
   it("hydrates the transcript from a past conversation on mount (normal case)", async () => {
     mockSupabaseTables({
@@ -400,7 +448,7 @@ describe("AIAdvisorPage — conversation history (CAR-21)", () => {
     renderPage();
 
     expect(await screen.findByText("Washer fluid light is on")).toBeInTheDocument();
-    expect(screen.getByText("DIY Fixable")).toBeInTheDocument();
+    expect(screen.getByText("DIY fixable")).toBeInTheDocument();
     expect(screen.getByText("Top it up.")).toBeInTheDocument();
     expect(screen.getByText("It's an easy fix.")).toBeInTheDocument();
     // A past conversation was found, so the welcome/example-chips state
@@ -437,7 +485,7 @@ describe("AIAdvisorPage — conversation history (CAR-21)", () => {
     const input = await screen.findByPlaceholderText("Describe your issue, e.g. grinding noise when braking");
     await user.type(input, "First issue");
     await user.click(screen.getByRole("button", { name: "Send" }));
-    await screen.findByText("DIY Fixable");
+    await screen.findByText("DIY fixable");
 
     await user.type(input, "Second issue");
     await user.click(screen.getByRole("button", { name: "Send" }));
@@ -592,7 +640,7 @@ describe("AIAdvisorPage — DIY video suggestion (CAR-40)", () => {
     await user.type(input, "Washer fluid light is on");
     await user.click(screen.getByRole("button", { name: "Send" }));
 
-    await screen.findByText("DIY Fixable");
+    await screen.findByText("DIY fixable");
     expect(screen.queryByRole("link", { name: /Top it up/ })).not.toBeInTheDocument();
   });
 
@@ -707,7 +755,7 @@ describe("AIAdvisorPage — DIY fix feedback (mentor feedback, no Jira task)", (
     await user.type(await screen.findByPlaceholderText("Describe your issue, e.g. grinding noise when braking"), "Brakes are grinding");
     await user.click(screen.getByRole("button", { name: "Send" }));
 
-    await screen.findByText("See a Mechanic");
+    await screen.findByText("See a mechanic");
     expect(screen.queryByText("Did this fix it?")).not.toBeInTheDocument();
   });
 
@@ -736,7 +784,7 @@ describe("AIAdvisorPage — DIY fix feedback (mentor feedback, no Jira task)", (
     await user.type(input, "Second issue");
     await user.click(screen.getByRole("button", { name: "Send" }));
 
-    expect(await screen.findByText("See a Mechanic")).toBeInTheDocument();
+    expect(await screen.findByText("See a mechanic")).toBeInTheDocument();
   });
 
   it("restores the saved answer instead of asking again, on a reply reloaded from history", async () => {
@@ -805,6 +853,156 @@ describe("AIAdvisorPage — DIY fix feedback (mentor feedback, no Jira task)", (
   });
 });
 
+describe("AIAdvisorPage — verdict banner (PLAN-23)", () => {
+  const history = (messages) =>
+    mockSupabaseTables({ cars: [{ id: "car-1" }], conversation: { id: "conv-1" }, messages });
+  const reply = (id, recommendation, message_text) => ({ id, sender: "ai", message_text, recommendation });
+
+  it.each([
+    ["diy", "DIY fixable"],
+    ["mechanic", "See a mechanic"],
+  ])("a %s reply starts with its verdict: an icon and the words, before the guidance (normal case)", async (recommendation, label) => {
+    history([reply("m1", recommendation, "Some guidance.")]);
+    renderPage();
+
+    const banner = await screen.findByText(label);
+    expect(banner.parentElement.firstElementChild).toBe(banner);
+    expect(banner.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+  });
+
+  it.each([null, "constructor"])("shows no verdict and no mechanic link when the saved value is %s (invalid data)", async (recommendation) => {
+    history([reply("m1", recommendation, "A reply saved without a recommendation.")]);
+    renderPage();
+
+    expect(await screen.findByText("A reply saved without a recommendation.")).toBeInTheDocument();
+    expect(screen.queryByText(/see a mechanic|diy fixable/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Find a mechanic near me" })).not.toBeInTheDocument();
+  });
+
+  it("the backend's NHTSA note on a DIY reply is plain text, not a numbered step (edge case)", async () => {
+    const note = "(Note: NHTSA safety data isn't available for this vehicle — it may not be sold in the US market, or isn't in NHTSA's database.)";
+    history([reply("m1", "diy", `Check the cap. Tighten it. ${note}`)]);
+    renderPage();
+
+    expect((await screen.findByText(note)).closest("li")).toBeNull();
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Check the cap.", "Tighten it."]);
+  });
+
+  it("keeps every word when the note marker appears twice (edge case)", async () => {
+    history([reply("m1", "diy", "Tighten the cap. (Note: NHTSA first.) (Note: NHTSA second.) Then drive.")]);
+    renderPage();
+
+    expect(await screen.findByText("(Note: NHTSA first.) (Note: NHTSA second.) Then drive.")).toBeInTheDocument();
+  });
+
+  describe("announcing a reply to screen readers", () => {
+    const PLACEHOLDER = "Describe your issue, e.g. grinding noise when braking";
+
+    it.each([
+      ["mechanic", "Advisor replied: See a mechanic."],
+      ["diy", "Advisor replied: DIY fixable."],
+      [null, "Advisor replied."],
+    ])("a sent message answered with %s is announced as '%s'", async (recommendation, words) => {
+      const user = userEvent.setup();
+      history([]);
+      apiFetch.mockResolvedValue({ recommendation, guidance: "Some guidance." });
+      renderPage();
+
+      await user.type(await screen.findByPlaceholderText(PLACEHOLDER), "Grinding noise{Enter}");
+
+      await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent(new RegExp(`^${words}$`)));
+    });
+
+    it("is silent when history loads", async () => {
+      history([reply("m1", "mechanic", "Have it checked.")]);
+      renderPage();
+
+      await screen.findByText("See a mechanic");
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    });
+
+    it("is cleared by the next send, and stays silent if that one fails", async () => {
+      const user = userEvent.setup();
+      history([]);
+      let fail;
+      apiFetch.mockResolvedValueOnce({ recommendation: "mechanic", guidance: "Have it checked." });
+      apiFetch.mockReturnValueOnce(new Promise((_resolve, reject) => { fail = reject; }));
+      renderPage();
+      const input = await screen.findByPlaceholderText(PLACEHOLDER);
+      await user.type(input, "Grinding noise{Enter}");
+      await waitFor(() => expect(screen.getByRole("status")).toHaveTextContent("See a mechanic"));
+
+      await user.type(input, "Louder now{Enter}");
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+
+      fail(new Error("Please try again."));
+      expect(await screen.findByRole("alert")).toHaveTextContent("Please try again.");
+      expect(screen.getByRole("status")).toBeEmptyDOMElement();
+    });
+  });
+
+  describe("scrolling", () => {
+    const scroll = vi.fn();
+    beforeEach(() => {
+      // jsdom has no scrollIntoView: give elements one for these tests, and remove it after.
+      Element.prototype.scrollIntoView = scroll;
+    });
+    afterEach(() => {
+      delete Element.prototype.scrollIntoView;
+    });
+
+    it("brings the new reply and then its verdict into view (not the end of the page), and an error the same way", async () => {
+      const user = userEvent.setup();
+      history([]);
+      apiFetch.mockResolvedValueOnce({ recommendation: "mechanic", guidance: "Have it checked." });
+      apiFetch.mockRejectedValueOnce(new Error("Please try again."));
+      renderPage();
+      const input = await screen.findByPlaceholderText("Describe your issue, e.g. grinding noise when braking");
+      expect(scroll).not.toHaveBeenCalled();
+
+      await user.type(input, "Grinding noise{Enter}");
+      const banner = await screen.findByText("See a mechanic");
+      await waitFor(() => expect(scroll.mock.contexts.slice(-2)).toEqual([banner.parentElement, banner]));
+      expect(scroll).toHaveBeenLastCalledWith({ block: "nearest" });
+
+      await user.type(input, "Louder now{Enter}");
+      const alert = await screen.findByRole("alert");
+      await waitFor(() => expect(scroll.mock.contexts.at(-1)).toBe(alert));
+    });
+
+    it("switching car clears an old error, so the other car's last reply is what is brought into view", async () => {
+      const user = userEvent.setup();
+      mockSupabaseTables({
+        cars: [{ id: "car-1", make: "Toyota" }, { id: "car-2", make: "Honda" }],
+        conversationsByCar: { "car-2": { conversation: { id: "conv-2" }, messages: [reply("m1", "mechanic", "Have it checked.")] } },
+      });
+      apiFetch.mockRejectedValue(new Error("Please try again."));
+      renderPage();
+      await user.type(await screen.findByPlaceholderText("Describe your issue, e.g. grinding noise when braking"), "Grinding noise{Enter}");
+      await screen.findByRole("alert");
+
+      await user.selectOptions(screen.getByLabelText("Car"), "car-2");
+
+      const banner = await screen.findByText("See a mechanic");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      await waitFor(() => expect(scroll.mock.contexts.slice(-2)).toEqual([banner.parentElement, banner]));
+    });
+
+    it("answering 'Did this fix it?' on an older reply does not move the page", async () => {
+      const user = userEvent.setup();
+      history([reply("m1", "diy", "Tighten the cap."), reply("m2", "mechanic", "Have it checked.")]);
+      renderPage();
+      const yes = await screen.findByRole("button", { name: "Yes" });
+      scroll.mockClear();
+
+      await user.click(yes);
+
+      expect(await screen.findByText(/You said this fixed it/)).toBeInTheDocument();
+      expect(scroll).not.toHaveBeenCalled();
+    });
+  });
+});
+
 describe("AIAdvisorPage — Find a mechanic near me (CAR-65)", () => {
   const MECHANIC_LINK = "Find a mechanic near me";
   const EXPECTED_URL =
@@ -848,7 +1046,7 @@ describe("AIAdvisorPage — Find a mechanic near me (CAR-65)", () => {
     );
     await user.click(screen.getByRole("button", { name: "Send" }));
 
-    expect(await screen.findByText("DIY Fixable")).toBeInTheDocument();
+    expect(await screen.findByText("DIY fixable")).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: MECHANIC_LINK })).not.toBeInTheDocument();
   });
 

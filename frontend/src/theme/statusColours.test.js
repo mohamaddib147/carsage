@@ -110,6 +110,32 @@ describe("the same badge on every theme (CAR-81)", () => {
   });
 });
 
+describe("the Advisor's verdict banner (PLAN-23)", () => {
+  const rule = (selector) => new RegExp(`\\n${selector.replaceAll(".", "\\.")}\\s*\\{([^}]*)\\}`).exec(css)[1];
+  const value = (selector, property) => new RegExp(`(?:^|[;\\s])${property}:\\s*([^;]+);`).exec(rule(selector))?.[1];
+  const variable = (selector, property) => resolve(token(value(selector, property).slice(4, -1)));
+
+  it.each([".advisor-badge--diy", ".advisor-badge--mechanic"])("%s: the words are at least 4.5:1 on the banner, whatever the car theme", (selector) => {
+    expect(contrast(variable(selector, "color"), variable(selector, "background-color"))).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("is at least 16 px, larger than the reply's own text, and in sentence case", () => {
+    expect(parseFloat(value(".advisor-badge", "font-size"))).toBeGreaterThan(1);
+    expect(value(".advisor-badge", "text-transform")).toBeUndefined();
+  });
+
+  it("the reply under it is the fixed Blueprint green, never the car's colour, and its text is at least 4.5:1", () => {
+    expect(value(".advisor-bubble--assistant", "background-color")).toBe("var(--bp-surface)");
+    const bubble = /--bp-surface: (#[0-9a-f]{6});/.exec(css)[1];
+    expect(contrast(value(".advisor-bubble--assistant", "color"), bubble)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(value(".advisor-fix-feedback__change", "color"), bubble)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it("the 'Change' link is a target of at least 24 px", () => {
+    expect(parseFloat(value(".advisor-fix-feedback__change", "min-height"))).toBeGreaterThanOrEqual(24);
+  });
+});
+
 describe("one shared badge component (CAR-81)", () => {
   it("the Dashboard's maintenance list and the Maintenance page both use StatusBadge (no hand-made status badge left)", () => {
     for (const file of ["src/pages/DashboardPage.jsx", "src/pages/MaintenancePage.jsx"]) {
@@ -120,8 +146,9 @@ describe("one shared badge component (CAR-81)", () => {
     }
   });
 
-  it("the Advisor chips carry an icon next to their words", () => {
+  it("the Advisor verdicts carry different icons next to their words", () => {
     const source = readFileSync("src/pages/AIAdvisorPage.jsx", "utf8");
-    expect(source).toMatch(/<Wrench size=\{12\} \/> : <TriangleAlert size=\{12\} \/>/);
+    expect(source).toMatch(/diy: \{ label: "DIY fixable", VerdictIcon: Wrench \}/);
+    expect(source).toMatch(/mechanic: \{ label: "See a mechanic", VerdictIcon: TriangleAlert \}/);
   });
 });
