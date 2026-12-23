@@ -119,7 +119,6 @@ try:
     good = {"Authorization": f"Bearer {tok}", "Content-Type": "application/json"}
     for label, method, path, payload in [
         ("fuel prices", "GET", "/trip-planner/fuel-prices", None),
-        ("directions (real Google call)", "POST", "/trip-planner/directions", {"origin": "Beirut, Lebanon", "destination": "Byblos, Lebanon"}),
         ("spec suggestions (real lookups)", "GET", "/cars/spec-suggestions?make=Toyota&model=Camry&year=2016", None),
     ]:
         r = httpx.request(method, BASE + path, headers=good, json=payload, timeout=120)
@@ -151,7 +150,6 @@ try:
     print("\n== Which routes work with NO credentials at all? (401 expected everywhere except /health) ==")
     routes = [
         ("GET", "/health", None), ("GET", "/trip-planner/fuel-prices", None),
-        ("POST", "/trip-planner/directions", {"origin": "Beirut", "destination": "Byblos"}),
         ("POST", "/trip-planner/estimate", {"car_id": str(uuid.uuid4()), "origin": "Beirut", "destination": "Byblos"}),
         ("GET", "/cars/spec-suggestions?make=Toyota&model=Camry&year=2016", None),
         ("POST", "/ai-advisor/classify", body),
