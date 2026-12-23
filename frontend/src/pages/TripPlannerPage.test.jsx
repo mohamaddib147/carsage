@@ -1717,3 +1717,164 @@ describe("TripPlannerPage — double tap guard (PLAN-07)", () => {
     await waitFor(() => expect(estimates).toBe(3));
   });
 });
+
+// PLAN-26: the results column. Layout (two columns from 960 px) is plain CSS and is checked in a browser; these pin the
+// DOM it relies on: a placeholder that becomes a skeleton and then the card, one scroll on a phone, none on a wide screen.
+describe("TripPlannerPage — results column (PLAN-26)", () => {
+  const scroll = vi.fn();
+  const PLACEHOLDER = /your estimated fuel cost, travel time and distance will appear here/;
+
+  beforeEach(() => {
+    scroll.mockClear();
+    Element.prototype.scrollIntoView = scroll;
+  });
+  const realRect = Element.prototype.getBoundingClientRect;
+  afterEach(() => {
+    delete Element.prototype.scrollIntoView;
+    delete window.matchMedia;
+    Element.prototype.getBoundingClientRect = realRect;
+  });
+
+  /** Fakes where the results column's top is on screen (jsdom has no layout), for the wide-screen cases. */
+  function fakeResultsTop(top) {
+    Element.prototype.getBoundingClientRect = function () {
+      const rect = realRect.call(this);
+      return this.classList?.contains("trip-planner__results") ? { ...rect, top, y: top, bottom: top } : rect;
+    };
+  }
+
+  /** Fills the route and taps Plan Trip, with the screen width faked as phone or wide. */
+  async function plan(user, { phone, estimate }) {
+    window.matchMedia = vi.fn((query) => ({ matches: phone && query === "(max-width: 959px)" }));
+    mockCarsLookup([{ id: "car-1" }]);
+    if (estimate) mockApiFetch({ estimate });
+    renderPage();
+    await user.type(await screen.findByLabelText(/Starting Location/), "Beirut, Lebanon");
+    await user.type(screen.getByLabelText("Destination *"), "Byblos, Lebanon");
+    await user.click(screen.getByRole("button", { name: "Plan Trip" }));
+  }
+
+  it("says what will appear before planning, shows a hidden skeleton while planning, then only the card", async () => {
+    const user = userEvent.setup();
+    mockCarsLookup([{ id: "car-1" }]);
+    let finish;
+    apiFetch.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    renderPage();
+    expect(await screen.findByText(PLACEHOLDER)).toBeInTheDocument();
+    expect(document.querySelector(".trip-result-hold svg")).toHaveAttribute("aria-hidden", "true"); // decorative icon
+    expect(document.querySelector(".trip-planner__results")).toHaveClass("trip-planner__results--idle"); // row 1 only: as tall as the form
+    expect(document.querySelector(".trip-result-card")).toBeNull();
+
+    await user.type(screen.getByLabelText(/Starting Location/), "Beirut, Lebanon");
+    await user.type(screen.getByLabelText("Destination *"), "Byblos, Lebanon");
+    await user.click(screen.getByRole("button", { name: "Plan Trip" }));
+
+    const button = screen.getByRole("button", { name: "Planning..." });
+    expect(button).toHaveAttribute("aria-busy", "true");
+    const hold = document.querySelector(".trip-result-hold");
+    expect(hold).toHaveAttribute("aria-hidden", "true");
+    expect(hold.querySelectorAll(".skeleton-bar").length).toBeGreaterThan(0);
+    expect(screen.queryByText(PLACEHOLDER)).toBeNull();
+
+    await act(async () => finish(ESTIMATE_90K));
+    expect(await screen.findByText("Distance")).toBeInTheDocument();
+    expect(document.querySelector(".trip-result-hold")).toBeNull();
+    expect(document.querySelector(".trip-planner__results")).not.toHaveClass("trip-planner__results--idle");
+    expect(screen.getByRole("button", { name: "Plan Trip" })).not.toHaveAttribute("aria-busy");
+  });
+
+  it("puts the placeholder back and keeps the error in the form when planning fails (invalid input case)", async () => {
+    const user = userEvent.setup();
+    mockCarsLookup([{ id: "car-1" }]);
+    renderPage();
+    await user.type(await screen.findByLabelText(/Starting Location/), "Beirut, Lebanon");
+    await user.click(screen.getByRole("button", { name: "Plan Trip" }));
+
+    const alert = await screen.findByText("Destination is required.");
+    expect(alert.closest(".route-params-card")).not.toBeNull();
+    expect(screen.getByText(PLACEHOLDER)).toBeInTheDocument();
+  });
+
+  it("scrolls the card to the top of a phone screen once when the estimate arrives", async () => {
+    const user = userEvent.setup();
+    await plan(user, { phone: true, estimate: ESTIMATE_90K });
+    await screen.findByText("Distance");
+
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith({ block: "start" });
+    expect(scroll.mock.contexts[0]).toBe(document.querySelector(".trip-planner__results"));
+    expect(document.querySelector(".trip-planner__results .trip-result-card")).not.toBeNull();
+  });
+
+  it("does not scroll when the card is already beside the form (wide screen)", async () => {
+    const user = userEvent.setup();
+    await plan(user, { phone: false, estimate: ESTIMATE_90K });
+    await screen.findByText("Distance");
+
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it("on a phone, clears the old answer while a second plan runs and scrolls to the new one", async () => {
+    const user = userEvent.setup();
+    await plan(user, { phone: true, estimate: ESTIMATE_90K });
+    await screen.findByText("Distance");
+    expect(scroll).toHaveBeenCalledTimes(1);
+
+    let finish;
+    apiFetch.mockReturnValue(new Promise((resolve) => (finish = resolve)));
+    await user.click(screen.getByRole("button", { name: "Plan Trip" }));
+    expect(document.querySelector(".trip-result-card")).toBeNull(); // the first answer is not left on screen as the new one's
+    expect(document.querySelector(".trip-result-hold")).toHaveAttribute("aria-hidden", "true");
+
+    await act(async () => finish({ ...ESTIMATE_90K, distance_km: 55 }));
+    expect(await screen.findByText("55 km")).toBeInTheDocument();
+    expect(scroll).toHaveBeenCalledTimes(2);
+  });
+
+  it("does not scroll again when the page re-renders after the answer (typing in a field)", async () => {
+    const user = userEvent.setup();
+    await plan(user, { phone: true, estimate: ESTIMATE_90K });
+    await screen.findByText("Distance");
+    expect(scroll).toHaveBeenCalledTimes(1);
+
+    await user.type(screen.getByLabelText("Destination *"), " harbour");
+    expect(scroll).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not scroll on a phone before anything is planned", async () => {
+    window.matchMedia = vi.fn((query) => ({ matches: query === "(max-width: 959px)" }));
+    mockCarsLookup([{ id: "car-1" }]);
+    renderPage();
+    await screen.findByLabelText("Destination *");
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it("on a wide screen, scrolls to the card when its top is above the header (a recent trip far down the page)", async () => {
+    const user = userEvent.setup();
+    fakeResultsTop(-300);
+    await plan(user, { phone: false, estimate: ESTIMATE_90K });
+    await screen.findByText("Distance");
+
+    expect(scroll).toHaveBeenCalledTimes(1);
+    expect(scroll).toHaveBeenCalledWith({ block: "start" });
+  });
+
+  it("on a wide screen, leaves the page alone when the card's top is already in view", async () => {
+    const user = userEvent.setup();
+    fakeResultsTop(200);
+    await plan(user, { phone: false, estimate: ESTIMATE_90K });
+    await screen.findByText("Distance");
+
+    expect(scroll).not.toHaveBeenCalled();
+  });
+
+  it("keeps reading order: form, then results, then Recent trips", async () => {
+    mockCarsLookup([{ id: "car-1" }]);
+    renderPage();
+    await screen.findByLabelText("Destination *");
+
+    const [form, results, recent] = [".route-params-card", ".trip-planner__results", ".trip-recent"].map((s) => document.querySelector(s));
+    expect(form.compareDocumentPosition(results) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(results.compareDocumentPosition(recent) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
