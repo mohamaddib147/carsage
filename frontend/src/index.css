@@ -819,15 +819,11 @@ textarea:focus {
   font-weight: 600;
 }
 
-.profile-page {
-  max-width: 720px;
-}
-
 /* Mentor feedback (no Jira task): the car switcher and "default car"
    control on Car Profile. */
 .car-profile__switcher {
   max-width: 320px;
-  margin-bottom: 16px;
+  margin-top: 24px;
 }
 
 .car-profile__default {
@@ -1065,8 +1061,13 @@ textarea:focus {
   margin-top: 0;
 }
 
+.car-profile__group-title {
+  margin: 24px 0 0;
+  font-size: 1rem;
+}
+
 .car-profile__fields {
-  margin: 16px 0 0;
+  margin: 8px 0 0;
 }
 
 /* CAR-72: a row is <div><dt/><dd/></div>, the only structure a <dl> allows. The
@@ -1076,6 +1077,7 @@ textarea:focus {
   display: grid;
   grid-template-columns: 36px minmax(0, 1fr);
   align-items: start;
+  align-content: start;
   column-gap: 16px;
   padding: 12px 0;
   border-bottom: 1px solid var(--color-border);
@@ -1118,6 +1120,29 @@ textarea:focus {
   font-size: 1.0625rem;
 }
 
+/* No value: quieter than a real one, still 4.5:1 on white. */
+.car-profile__blank {
+  color: var(--color-text-muted);
+  font-style: italic;
+}
+
+/* Two columns from 860 px; the odd last row of a group spans both. DOM order is the reading order. */
+@media (min-width: 860px) {
+  .car-profile__fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 48px;
+  }
+
+  .car-profile__field:nth-last-child(2):nth-child(odd) {
+    border-bottom: none;
+  }
+
+  .car-profile__field:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+
 .car-profile__actions {
   display: flex;
   gap: 16px;
@@ -1125,22 +1150,57 @@ textarea:focus {
   margin-top: 24px;
 }
 
-.profile-delete-trigger {
-  display: block;
-  margin: 24px auto 0;
-  background: none;
-  border: none;
-  color: var(--color-danger);
-  font-size: 0.875rem;
-  text-decoration: underline;
-}
-
-.profile-delete-confirm {
-  margin-top: 24px;
-  padding: 20px;
-  background-color: var(--color-surface);
+/* The delete controls live in their own bordered area at the end of the page. */
+.profile-danger {
+  margin-top: 40px;
+  padding: 24px;
   border: 1px solid var(--color-danger);
   border-radius: var(--radius-lg);
+}
+
+.profile-danger__title {
+  margin: 0;
+  font-size: 1.125rem;
+  color: var(--color-danger);
+}
+
+.profile-danger__text {
+  max-width: 60ch;
+  margin: 8px 0 16px;
+}
+
+.profile-delete-trigger {
+  min-height: 44px;
+  padding: 8px 20px;
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-danger);
+  border-radius: var(--radius-base);
+  color: var(--color-danger);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.profile-delete-trigger:hover {
+  background-color: var(--color-danger);
+  color: #ffffff;
+}
+
+/* The confirm step reads as the destructive step: its button is red, not the brand colour. */
+.profile-delete-confirm {
+  margin-top: 8px;
+}
+
+.profile-delete-confirm .car-profile__actions {
+  flex-wrap: wrap;
+  gap: 16px 56px;
+}
+
+.profile-delete-confirm .btn-primary {
+  background-color: var(--color-danger);
+}
+
+.profile-delete-confirm .btn-primary:hover {
+  opacity: 0.9;
 }
 
 .profile-delete-confirm p {

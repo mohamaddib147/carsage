@@ -20,6 +20,7 @@
 // no photo at all).
 
 import { useEffect, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useScrollToAlert } from "../lib/scrollToAlert.js";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import PageShell from "../components/PageShell.jsx";
@@ -34,6 +35,7 @@ import {
 } from "../lib/limits.js";
 import { deleteCarPhoto, getCarPhotoError, getCarPhotoUrl, uploadCarPhoto } from "../lib/carPhoto.js";
 import { getTankCapacityError } from "../lib/tankCapacity.js";
+import { formatDrivetrain, formatTransmission } from "../lib/carFormat.js";
 import { GASOLINE_GRADES, priceBucketForFuelType } from "../lib/fuelLog.js";
 import { useActiveCar } from "../theme/useActiveCar.js";
 import BrandBadge from "../theme/BrandBadge.jsx";
@@ -97,6 +99,14 @@ const FIELD_ICONS = {
   vin: Hash,
 };
 
+// The spec rows, grouped (Blueprint spec sheet). Each group is its own <dl> under a heading, in the order the
+// page reads, so the two-column layout on a wide screen keeps DOM order equal to visual order.
+const SPEC_GROUPS = [
+  { title: "Identity", fields: ["make", "model", "year", "license_plate", "vin"] },
+  { title: "Engine and drive", fields: ["engine_type", "cylinders", "drivetrain", "transmission"] },
+  { title: "Fuel", fields: ["fuel_type", "preferred_fuel_grade", "fuel_efficiency", "fuel_tank_capacity_liters"] },
+];
+
 /**
  * The gasoline grade a car uses, as shown ("Gasoline 98"), or null for a car whose fuel type has no grade to choose
  * (Diesel, Electric, or none yet).
@@ -106,6 +116,23 @@ const FIELD_ICONS = {
  */
 function gradeLabel(fuelType, preferred = null) {
   return fuelType ? GASOLINE_GRADES[priceBucketForFuelType(fuelType, preferred)] ?? null : null;
+}
+
+/**
+ * The text shown for one spec row: drivetrain and transmission go through the shared display formatters, the rest is
+ * shown as stored. A value of 0 (cylinders, say) is a value, not a blank.
+ * @param {keyof typeof FIELD_LABELS} field
+ * @param {object} car - a `cars` row.
+ * @returns {string | null} the text, or null when the car has nothing set for this spec.
+ */
+function specText(field, car) {
+  const value =
+    field === "preferred_fuel_grade" ? gradeLabel(car.fuel_type, car.preferred_fuel_grade)
+    : field === "drivetrain" ? formatDrivetrain(car.drivetrain)
+    : field === "transmission" ? formatTransmission(car.transmission)
+    : car[field];
+  const text = String(value ?? "").trim();
+  return text === "" ? null : text;
 }
 
 /** Converts a car row into edit-form string values (never null, for controlled inputs). */
@@ -312,6 +339,9 @@ function CarProfilePage() {
     }
 
     async function loadCar() {
+      // Any other way the shown car changes (a link to another /cars/:id, the user changing) also closes the delete step.
+      setConfirmingDelete(false);
+      setDeleteError("");
       setLoading(true);
       setNotFound(false);
       setProblem("");
@@ -427,6 +457,9 @@ function CarProfilePage() {
   /** Switching cars navigates to that car's own profile URL. */
   function handleSwitchCar(event) {
     const nextId = event.target.value;
+    // An open delete confirmation belongs to the car it was opened for, so it closes when the car changes.
+    setConfirmingDelete(false);
+    setDeleteError("");
     if (nextId) navigate(`/cars/${nextId}`);
   }
 
@@ -448,6 +481,8 @@ function CarProfilePage() {
   }
 
   function startEditing() {
+    setConfirmingDelete(false);
+    setDeleteError("");
     setForm(toFormValues(car));
     setFieldErrors({});
     setSaveError("");
@@ -784,7 +819,7 @@ function CarProfilePage() {
             <button className="btn-primary" type="submit" disabled={saving}>
               Save
             </button>
-            <button type="button" onClick={cancelEditing} disabled={saving}>
+            <button className="btn-secondary" type="button" onClick={cancelEditing} disabled={saving}>
               Cancel
             </button>
           </div>
@@ -799,20 +834,6 @@ function CarProfilePage() {
   return (
     <PageShell art="04-car-profile">
     <div className="profile-page">
-      {allCars.length > 1 && (
-        <div className="form-field car-profile__switcher">
-          <label htmlFor="carProfileSwitcher">Car</label>
-          <select id="carProfileSwitcher" value={car.id} onChange={handleSwitchCar}>
-            {allCars.map((option) => (
-              <option key={option.id} value={option.id}>
-                {[option.year, option.make, option.model].filter(Boolean).join(" ")}
-                {option.id === defaultCarId ? " (Default)" : ""}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
-
       {photoError && (
         <p role="alert" className="auth-form__error">
           {photoError}
@@ -894,72 +915,118 @@ function CarProfilePage() {
         </button>
       </div>
 
+      {allCars.length > 1 && (
+        <div className="form-field car-profile__switcher">
+          <label htmlFor="carProfileSwitcher">Car</label>
+          <select id="carProfileSwitcher" value={car.id} onChange={handleSwitchCar}>
+            {allCars.map((option) => (
+              <option key={option.id} value={option.id}>
+                {[option.year, option.make, option.model].filter(Boolean).join(" ")}
+                {option.id === defaultCarId ? " (Default)" : ""}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       <div className="profile-specs-card">
         <h2 className="profile-specs-card__title">Vehicle Specifications</h2>
-        <dl className="car-profile__fields">
-          {Object.entries(FIELD_LABELS).map(([field, label]) => {
-            const FieldIcon = FIELD_ICONS[field];
-            // CAR-72/76: a <dl> row is a <div> holding only its <dt> and <dd> (so every
-            // term/value pair is valid). The icon sits inside the <dt>, hidden from
-            // assistive tech, and CSS places it beside the row.
-            return (
-              <div key={field} className="car-profile__field">
-                <dt>
-                  <span className="car-profile__field-icon" aria-hidden="true">
-                    <FieldIcon size={20} />
-                  </span>
-                  {label}
-                </dt>
-                <dd>
-                  {field === "preferred_fuel_grade"
-                    ? gradeLabel(car.fuel_type, car.preferred_fuel_grade) ?? "-"
-                    : car[field] == null || car[field] === "" ? "-" : car[field]}
-                </dd>
-              </div>
-            );
-          })}
-        </dl>
+        {SPEC_GROUPS.map((group) => {
+          // The grade row only applies to a gasoline-type car; for Diesel or Electric it would read "Not set" for
+          // something that cannot be set, so it is left out.
+          const fields = group.fields.filter((field) => field !== "preferred_fuel_grade" || gradeLabel(car.fuel_type, car.preferred_fuel_grade));
+          return (
+            <div key={group.title} className="car-profile__group">
+              <h3 className="car-profile__group-title">{group.title}</h3>
+              <dl className="car-profile__fields">
+                {fields.map((field) => {
+                  const FieldIcon = FIELD_ICONS[field];
+                  const text = specText(field, car);
+                  // CAR-72/76: a <dl> row is a <div> holding only its <dt> and <dd> (so every
+                  // term/value pair is valid). The icon sits inside the <dt>, hidden from
+                  // assistive tech, and CSS places it beside the row.
+                  return (
+                    <div key={field} className="car-profile__field">
+                      <dt>
+                        <span className="car-profile__field-icon" aria-hidden="true">
+                          <FieldIcon size={20} />
+                        </span>
+                        {FIELD_LABELS[field]}
+                      </dt>
+                      <dd className={text === null ? "car-profile__blank" : undefined}>{text ?? "Not set"}</dd>
+                    </div>
+                  );
+                })}
+              </dl>
+            </div>
+          );
+        })}
       </div>
 
-      {confirmingDelete ? (
-        <div className="profile-delete-confirm">
-          <p role="alert">
-            Delete this car? This also permanently deletes its trips, fuel log
-            entries, maintenance items and their history, expenses, and photos.
-            Your AI Advisor conversations are kept. This can't be undone.
-          </p>
-          {deleteError && (
-            <p role="alert" className="auth-form__error">
-              {deleteError}
+      <section className="profile-danger" aria-labelledby="profileDangerTitle">
+        <h2 id="profileDangerTitle" className="profile-danger__title">Danger zone</h2>
+        {confirmingDelete ? (
+          <div className="profile-delete-confirm">
+            <p role="alert">
+              Delete this car? This also permanently deletes its trips, fuel log
+              entries, maintenance items and their history, expenses, and photos.
+              Your AI Advisor conversations are not deleted, but you can no longer open them in the app. This can't be undone.
             </p>
-          )}
-          <div className="car-profile__actions">
-            <button
-              className="btn-primary"
-              type="button"
-              onClick={handleDelete}
-              disabled={deleting}
-            >
-              {deleting ? "Deleting..." : "Yes, Delete"}
-            </button>
-            <button
-              type="button"
-              onClick={() => setConfirmingDelete(false)}
-              disabled={deleting}
-            >
-              Cancel
-            </button>
+            {deleteError && (
+              <p role="alert" className="auth-form__error">
+                {deleteError}
+              </p>
+            )}
+            <div className="car-profile__actions">
+              {/* Focus starts on the safe choice, which comes first: Yes appears where Delete Car was, so a double click on
+                  Delete Car must not reach it. Cancel hands focus back to the Delete Car button. */}
+              <button
+                className="btn-secondary"
+                type="button"
+                autoFocus
+                onClick={(event) => {
+                  const zone = event.currentTarget.closest("section");
+                  setDeleteError("");
+                  flushSync(() => setConfirmingDelete(false));
+                  zone.querySelector("button").focus();
+                }}
+                disabled={deleting}
+              >
+                Cancel
+              </button>
+              {/* A mouse click that is the 2nd or later of a quick run (detail > 1) is the tail of a double click on
+                  Delete Car, whatever is under the pointer. Keyboard activation has detail 0. */}
+              <button
+                className="btn-primary"
+                type="button"
+                onClick={(event) => {
+                  if (event.detail > 1) return;
+                  handleDelete();
+                }}
+                disabled={deleting}
+              >
+                {deleting ? "Deleting..." : "Yes, Delete"}
+              </button>
+            </div>
           </div>
-        </div>
-      ) : (
-        <button
-          className="profile-delete-trigger"
-          type="button"
-          onClick={() => setConfirmingDelete(true)}
-        >
-          Delete Car
-        </button>
-      )}
+        ) : (
+          <>
+            {/* What a car delete really removes: the cascades in docs/db_migrations (trips, fuel logs, maintenance items
+                and their records and photos, expenses and receipts) and the car's own photo; Advisor chats are kept (SET NULL). */}
+            <p className="profile-danger__text">
+              Deleting this car permanently removes its trips, fuel log entries, maintenance items and history, expenses
+              and photos. Your AI Advisor conversations are not deleted, but you can no longer open them in the app.
+            </p>
+            <button
+              className="profile-delete-trigger"
+              type="button"
+              onClick={() => setConfirmingDelete(true)}
+            >
+              Delete Car
+            </button>
+          </>
+        )}
+      </section>
     </div>
     </PageShell>
   );

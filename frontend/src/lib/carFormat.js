@@ -14,6 +14,9 @@ const DRIVETRAIN_CODES = new Map([
 
 /** Known transmission words shown in their usual casing; anything else is capitalised as a word. */
 const TRANSMISSION_WORDS = new Map([
+  // The car-spec lookup (API Ninjas) stores a single letter: "a" automatic, "m" manual.
+  ["a", "Automatic"],
+  ["m", "Manual"],
   ["automatic", "Automatic"],
   ["manual", "Manual"],
   ["cvt", "CVT"],
