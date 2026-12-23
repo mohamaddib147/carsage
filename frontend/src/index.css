@@ -748,6 +748,16 @@ textarea:focus {
   border: 0;
 }
 
+/* The photo and scan pickers hide their file input (.sr-only), so keyboard focus shows on its label instead (PLAN-20).
+   The label is either just before the input, or inside the .car-photo that starts with it (Car Onboarding). The
+   surface-coloured gap keeps the ring readable where the label sits on a photo. A mouse click does not match :focus-visible. */
+label:has(+ input[type="file"]:focus-visible),
+.car-photo:has(> input[type="file"]:focus-visible) label {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--color-surface);
+}
+
 .logo {
   display: inline-block;
 }
