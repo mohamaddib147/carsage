@@ -185,6 +185,20 @@ function isRealDate(text) {
 }
 
 /**
+ * The message for an amount as typed, mirroring the car_expenses CHECK constraint.
+ * @param {string | null | undefined} amount
+ * @returns {string | null} null when it is a usable amount.
+ */
+export function getAmountError(amount) {
+  const text = String(amount ?? "").trim();
+  const number = Number(text);
+  if (text === "") return "Amount is required.";
+  if (!Number.isFinite(number) || number <= 0) return "Amount must be a number greater than 0.";
+  if (number > LIMITS.MAX_FILL_COST) return "That amount is too large.";
+  return null;
+}
+
+/**
  * Validates the add-an-expense form. Mirrors the car_expenses CHECK constraints, plus
  * the one rule the database can't check: the date can't be in the future (Beirut).
  * @param {{ date: string, category: string, amount: string, note: string }} values
@@ -201,11 +215,8 @@ export function getExpenseErrors({ date, category, amount, note }, today) {
   if (!category) errors.category = "Choose a category.";
   else if (!CATEGORY_KEYS.has(category)) errors.category = "Choose one of the listed categories.";
 
-  const amountText = String(amount ?? "").trim();
-  const amountNumber = Number(amountText);
-  if (amountText === "") errors.amount = "Amount is required.";
-  else if (!Number.isFinite(amountNumber) || amountNumber <= 0) errors.amount = "Amount must be a number greater than 0.";
-  else if (amountNumber > LIMITS.MAX_FILL_COST) errors.amount = "That amount is too large.";
+  const amountError = getAmountError(amount);
+  if (amountError) errors.amount = amountError;
 
   if (String(note ?? "").length > LIMITS.EXPENSE_NOTE) {
     errors.note = `Keep the note to ${LIMITS.EXPENSE_NOTE} characters.`;

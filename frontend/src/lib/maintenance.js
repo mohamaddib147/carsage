@@ -24,6 +24,7 @@
 // date arithmetic is on calendar dates (no times), so there is no daylight-saving or
 // midnight-UTC off-by-one.
 
+import { getAmountError } from "./costs.js";
 import { LIMITS } from "./limits.js";
 import { formatFillDate } from "./fuelLog.js";
 import { formatKm, latestOdometer } from "./odometer.js";
@@ -59,6 +60,21 @@ export const PRESETS = [
   { name: "Vehicle inspection", intervalKm: null, intervalMonths: 12 },
   { name: "Insurance renewal", intervalKm: null, intervalMonths: 12 },
 ];
+
+/** Presets whose cost is not "maintenance" in Expenses; every other item's is. */
+const PRESET_EXPENSE_CATEGORIES = new Map([
+  ["Vehicle inspection", "registration"],
+  ["Insurance renewal", "insurance"],
+]);
+
+/**
+ * The Expenses category for the cost of completing an item.
+ * @param {string} itemName
+ * @returns {string} a car_expenses category key.
+ */
+export function expenseCategoryFor(itemName) {
+  return PRESET_EXPENSE_CATEGORIES.get(itemName) ?? "maintenance";
+}
 
 /**
  * Today's date in Beirut as YYYY-MM-DD, whatever time zone the browser is in.
@@ -345,6 +361,12 @@ export function getCompletionErrors(values, today, kmBased) {
   } else {
     const message = odometerError(odometer);
     if (message) errors.odometer = message;
+  }
+
+  // Optional; when given it becomes an expense, so it follows the expense rule.
+  if (String(values.cost ?? "").trim() !== "") {
+    const costError = getAmountError(values.cost);
+    if (costError) errors.cost = costError;
   }
 
   if (String(values.note ?? "").length > LIMITS.MAINTENANCE_NOTES) {

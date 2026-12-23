@@ -211,7 +211,7 @@ describe("one shared rate (source-scan guard, like CAR-54's)", () => {
 });
 
 describe("expenses are never created automatically (source-scan guard)", () => {
-  it("only the Expenses page inserts into car_expenses (not the Fuel Log, Maintenance or anything else)", () => {
+  it("only Expenses and the cost typed on Maintenance insert into car_expenses (not the Fuel Log or anything else)", () => {
     const sources = import.meta.glob("/src/**/*.{js,jsx}", { query: "?raw", import: "default", eager: true });
     const inserting = Object.entries(sources)
       .filter(([path]) => !/\.test\.jsx?$/.test(path))
@@ -220,6 +220,6 @@ describe("expenses are never created automatically (source-scan guard)", () => {
       .map(([path]) => path);
 
     expect(Object.keys(sources).length).toBeGreaterThan(20); // it scanned the real source
-    expect(inserting).toEqual(["/src/pages/ExpensesPage.jsx"]);
+    expect(inserting.sort()).toEqual(["/src/pages/ExpensesPage.jsx", "/src/pages/MaintenancePage.jsx"]);
   });
 });
