@@ -423,7 +423,7 @@ describe("SiteNav 'Manage car' menu (CAR-62)", () => {
 // --- CAR-74: the narrow-screen Menu button and panel ---------------------------
 // jsdom has no media queries, so these test the behaviour and the markup (one
 // panel element holds every link on both widths); the CSS that shows the panel
-// as a dropdown at 860 px and below, and as the plain bar above it, is checked
+// as a dropdown at 58em and below, and as the plain bar above it, is checked
 // in src/headerCss.test.js, and in a real browser at 1280, 1024, 768, 390 and 320 px.
 describe("SiteNav narrow-screen menu (CAR-74)", () => {
   function renderAt(path, session = { user: LOGGED_IN_USER }) {
