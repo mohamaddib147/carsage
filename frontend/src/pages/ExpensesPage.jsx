@@ -8,7 +8,7 @@
 // USD/LBP, sane date, note length) are the server-side validation. Expenses are never
 // edited (there is no UPDATE); a mistake is deleted, after a confirmation, and re-added.
 // The one rule the database can't check, a date in the future (Beirut), is checked here.
-// Nothing is created automatically from fill-ups or maintenance completions.
+// Nothing is created automatically from fill-ups. A cost typed on Maintenance's "Mark as done" is saved here too.
 //
 // The month summary and the chart combine this car's fill-up costs (fuel_logs) with
 // its expenses, every amount converted through lib/currency.js's one rate (see

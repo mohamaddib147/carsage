@@ -12,6 +12,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import MaintenancePage from "./MaintenancePage.jsx";
 import { AuthProvider } from "../auth/AuthContext.jsx";
+import { CurrencyProvider } from "../currency/CurrencyContext.jsx";
 import { addPhoto } from "../lib/recordPhotos.js";
 import { scanPhoto } from "../lib/scanPhoto.js";
 import { supabase } from "../lib/supabaseClient.js";
@@ -62,8 +63,8 @@ function reading(carId, km, date = "2026-10-10") {
  * `readingsByCar[carId]` are the replies for that car; `writeError` makes every write
  * fail. Returns the recorded calls.
  */
-function mockDatabase({ cars = [CAR_1], itemsByCar = {}, readingsByCar = {}, itemsError = null, writeError = null } = {}) {
-  const calls = { itemQueries: [], readingQueries: [], itemInserts: [], itemUpdates: [], itemDeletes: [], recordInserts: [], recordDeletes: [] };
+function mockDatabase({ cars = [CAR_1], itemsByCar = {}, readingsByCar = {}, itemsError = null, writeError = null, expenseError = null } = {}) {
+  const calls = { itemQueries: [], readingQueries: [], itemInserts: [], itemUpdates: [], itemDeletes: [], recordInserts: [], recordDeletes: [], expenseInserts: [] };
   const reply = { error: writeError };
 
   supabase.from.mockImplementation((table) => {
@@ -124,6 +125,14 @@ function mockDatabase({ cars = [CAR_1], itemsByCar = {}, readingsByCar = {}, ite
         })),
       };
     }
+    if (table === "car_expenses") {
+      return {
+        insert: vi.fn((row) => {
+          calls.expenseInserts.push(row);
+          return Promise.resolve({ error: expenseError });
+        }),
+      };
+    }
     throw new Error(`unexpected table ${table}`);
   });
   return calls;
@@ -133,10 +142,12 @@ function renderPage(path = "/maintenance") {
   return render(
     <MemoryRouter initialEntries={[path]}>
       <AuthProvider>
-        <Routes>
-          <Route path="/maintenance" element={<MaintenancePage />} />
-          <Route path="/cars/new" element={<p>Car onboarding placeholder</p>} />
-        </Routes>
+        <CurrencyProvider>
+          <Routes>
+            <Route path="/maintenance" element={<MaintenancePage />} />
+            <Route path="/cars/new" element={<p>Car onboarding placeholder</p>} />
+          </Routes>
+        </CurrencyProvider>
       </AuthProvider>
     </MemoryRouter>,
   );
@@ -439,6 +450,83 @@ describe("MaintenancePage — Mark as done", () => {
     await user.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(calls.recordInserts).toHaveLength(1));
     expect(calls.recordInserts[0]).toMatchObject({ item_id: "item-2", odometer_km: null });
+  });
+});
+
+describe("MaintenancePage — a cost on Mark as done", () => {
+  /** Opens "Mark as done" for the one item, types the cost and saves. */
+  async function markDone(user, cost, currency) {
+    await user.click(await screen.findByRole("button", { name: "Mark as done" }));
+    if (cost) await user.type(screen.getByLabelText("Cost"), cost);
+    if (currency) await user.selectOptions(screen.getByLabelText("Currency of the cost"), currency);
+    await user.click(screen.getByRole("button", { name: "Save" }));
+  }
+  const dateItem = (name) => item({ name, interval_km: null });
+
+  it("saves one expense on the item's car, dated the day it was done, exactly as typed", async () => {
+    const user = userEvent.setup();
+    const calls = mockDatabase({ itemsByCar: { "car-1": [dateItem("Oil change")] } });
+    renderPage();
+    await markDone(user, "45.5", "USD");
+
+    expect(await screen.findByRole("status")).toHaveTextContent("Oil change marked as done, and its cost added to Expenses.");
+    expect(calls.recordInserts).toHaveLength(1);
+    expect(calls.expenseInserts).toEqual([
+      { user_id: "user-123", car_id: "car-1", spent_on: TODAY, category: "maintenance", amount: 45.5, currency: "USD", note: "Oil change" },
+    ]);
+  });
+
+  it.each([["Insurance renewal", "insurance"], ["Vehicle inspection", "registration"], ["constructor", "maintenance"]])(
+    "%s goes to the %s category, in LBP when chosen",
+    async (name, category) => {
+      const user = userEvent.setup();
+      const calls = mockDatabase({ itemsByCar: { "car-1": [dateItem(name)] } });
+      renderPage();
+      await markDone(user, "3000000", "LBP");
+      await waitFor(() => expect(calls.expenseInserts).toEqual([expect.objectContaining({ category, amount: 3000000, currency: "LBP" })]));
+    },
+  );
+
+  it("adds no expense when the cost is left empty", async () => {
+    const user = userEvent.setup();
+    const calls = mockDatabase({ itemsByCar: { "car-1": [dateItem("Oil change")] } });
+    renderPage();
+    await markDone(user);
+    expect(await screen.findByRole("status")).toHaveTextContent("Oil change marked as done.");
+    expect(calls.expenseInserts).toEqual([]);
+  });
+
+  it.each([["0", "Amount must be a number greater than 0."], ["-5", "Amount must be a number greater than 0."], ["2000000000000", "That amount is too large."]])(
+    "refuses a cost of %s and saves nothing",
+    async (cost, message) => {
+      const user = userEvent.setup();
+      const calls = mockDatabase({ itemsByCar: { "car-1": [dateItem("Oil change")] } });
+      renderPage();
+      await markDone(user, cost);
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(calls.recordInserts).toEqual([]);
+      expect(calls.expenseInserts).toEqual([]);
+    },
+  );
+
+  it("adds no expense when the completion itself fails", async () => {
+    const user = userEvent.setup();
+    const calls = mockDatabase({ itemsByCar: { "car-1": [dateItem("Oil change")] }, writeError: { code: "XX000", message: "boom" } });
+    renderPage();
+    await markDone(user, "45");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Could not save.");
+    expect(calls.expenseInserts).toEqual([]);
+  });
+
+  it("keeps the completion and says so plainly when only the cost fails", async () => {
+    const user = userEvent.setup();
+    const calls = mockDatabase({ itemsByCar: { "car-1": [dateItem("Oil change")] }, expenseError: { code: "XX000", message: "boom" } });
+    renderPage();
+    await markDone(user, "45");
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "Oil change marked as done. The cost couldn't be saved. You can add it on the Expenses page.",
+    );
+    expect(calls.recordInserts).toHaveLength(1);
   });
 });
 

@@ -11,6 +11,8 @@
 // insert into maintenance_records: the item itself isn't changed, its schedule simply
 // restarts from its latest completion, so history is never overwritten. A mistaken
 // completion can be undone (deleted, after a confirmation); completions are never edited.
+// An optional cost on "Mark as done" is saved as an ordinary car_expenses row, after the completion; the two are
+// not linked, so undoing the completion leaves the expense for the user to delete in Expenses.
 // Presets only fill the form; nothing is saved until the user presses Save. Dates can't
 // be in the future, judged by today's date in Beirut.
 //
@@ -27,6 +29,8 @@ import PageShell from "../components/PageShell.jsx";
 import PendingPhotos from "../components/PendingPhotos.jsx";
 import RecordPhotos from "../components/RecordPhotos.jsx";
 import { useAuth } from "../auth/useAuth.js";
+import { useCurrency } from "../currency/useCurrency.js";
+import { CURRENCIES } from "../lib/currency.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { describeActionError, describeSaveError, LIMITS } from "../lib/limits.js";
 import { formatFillDate } from "../lib/fuelLog.js";
@@ -35,6 +39,7 @@ import { addPhoto, MAX_MAINTENANCE_PHOTOS } from "../lib/recordPhotos.js";
 import {
   describeDue,
   describeRemaining,
+  expenseCategoryFor,
   getCompletionErrors,
   getMaintenanceItemErrors,
   itemAnchorId,
@@ -208,6 +213,7 @@ function ItemFields({ idPrefix, values, errors, onChange, today }) {
 function MaintenancePage() {
   const { user } = useAuth();
   const { setActiveCarId, selectInitialCar } = useActiveCar();
+  const { currency: primaryCurrency } = useCurrency();
   const [searchParams] = useSearchParams();
   const { hash } = useLocation();
   const today = todayInBeirut();
@@ -404,7 +410,7 @@ function MaintenancePage() {
     if (panel && panel.itemId === item.id && panel.kind === kind) return; // toggle closed
     setPanel({ itemId: item.id, kind });
     if (kind === "done") {
-      setPanelValues({ doneOn: today, odometer: asText(currentKm), note: "" });
+      setPanelValues({ doneOn: today, odometer: asText(currentKm), cost: "", costCurrency: primaryCurrency, note: "" });
     } else if (kind === "edit") {
       setPanelValues({
         name: item.name,
@@ -491,6 +497,22 @@ function MaintenancePage() {
         return;
       }
 
+      // The cost comes second and never undoes the completion: if it fails, the notice says to add it in Expenses.
+      const cost = String(panelValues.cost ?? "").trim();
+      let costFailed = false;
+      if (cost !== "") {
+        const { error: costError } = await supabase.from("car_expenses").insert({
+          user_id: user.id,
+          car_id: item.car_id,
+          spent_on: panelValues.doneOn,
+          category: expenseCategoryFor(item.name),
+          amount: Number(cost),
+          currency: panelValues.costCurrency,
+          note: item.name,
+        });
+        costFailed = Boolean(costError);
+      }
+
       // Photos attach only AFTER the completion is saved (row first, then file). A photo that
       // fails never undoes the completion: it stays saved, and the notice says so.
       let failed = 0;
@@ -504,10 +526,14 @@ function MaintenancePage() {
 
       await reload(selectedCarId);
       resetPanels();
+      const saved = cost !== "" && !costFailed ? `${item.name} marked as done, and its cost added to Expenses.` : `${item.name} marked as done.`;
       setNotice(
-        failed === 0
-          ? `${item.name} marked as done.`
-          : `Saved, but ${failed === 1 ? "1 photo couldn't" : `${failed} photos couldn't`} be attached. You can add ${failed === 1 ? "it" : "them"} from History.`,
+        [
+          failed === 0
+            ? saved
+            : `Saved, but ${failed === 1 ? "1 photo couldn't" : `${failed} photos couldn't`} be attached. You can add ${failed === 1 ? "it" : "them"} from History.`,
+          costFailed && "The cost couldn't be saved. You can add it on the Expenses page.",
+        ].filter(Boolean).join(" "),
       );
     } finally {
       markingRef.current = false;
@@ -744,6 +770,36 @@ function MaintenancePage() {
                         </div>
                       </div>
                       <div className="form-field">
+                        <label htmlFor={`done-cost-${item.id}`}>Cost</label>
+                        <div className="fuel-log-cost-row">
+                          <input
+                            id={`done-cost-${item.id}`}
+                            type="number"
+                            inputMode="decimal"
+                            step="any"
+                            min="0"
+                            placeholder="e.g. 45"
+                            value={panelValues.cost ?? ""}
+                            aria-invalid={panelErrors.cost ? "true" : undefined}
+                            aria-describedby={`done-cost-hint-${item.id}`}
+                            onChange={(event) => setPanelField("cost", event.target.value)}
+                          />
+                          <select
+                            aria-label="Currency of the cost"
+                            value={panelValues.costCurrency}
+                            onChange={(event) => setPanelField("costCurrency", event.target.value)}
+                          >
+                            {CURRENCIES.map((code) => (
+                              <option key={code} value={code}>
+                                {code}
+                              </option>
+                            ))}
+                          </select>
+                        </div>
+                        <p id={`done-cost-hint-${item.id}`} className="form-hint">Optional. It is added to Expenses for you.</p>
+                        {panelErrors.cost && <p role="alert" className="auth-form__error">{panelErrors.cost}</p>}
+                      </div>
+                      <div className="form-field">
                         <label htmlFor={`done-note-${item.id}`}>Note</label>
                         <input
                           id={`done-note-${item.id}`}
@@ -827,7 +883,7 @@ function MaintenancePage() {
                                 </span>
                                 {confirmUndoId === record.id ? (
                                   <span role="alert" className="maintenance-history__confirm">
-                                    Undo this completion? The schedule goes back to the one before.{" "}
+                                    Undo this completion? The schedule goes back to the one before. A cost you added stays in Expenses.{" "}
                                     <button type="button" className="maintenance-danger-btn" disabled={busy} onClick={() => handleUndo(record, item)}>
                                       Undo
                                     </button>{" "}
