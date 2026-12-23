@@ -257,6 +257,7 @@ The FastAPI service is used by the frontend; it is not meant to be called by han
 | `POST /ai-advisor/classify` | Sends a described problem to the AI Advisor and saves the conversation. `"language": "ar"` gets the answer in Arabic. |
 | `POST /fuel-log/scan-pump` | Reads a photographed fuel pump display and extracts liters, total price and currency. |
 | `POST /fuel-log/scan-odometer` | Reads a photographed odometer display and extracts the reading. |
+| `POST /expenses/scan-receipt` | Reads a photographed receipt and extracts the total, its currency and the date. |
 | `POST /ai-advisor/scan-photo` | Looks at a photo of a dashboard light, a lamp or a visible car problem and returns a sentence for you to edit before sending (from a fixed list, or a short cleaned description), or a plain message. |
 
 Errors are always short, plain messages; the service never returns stack traces or internal details.

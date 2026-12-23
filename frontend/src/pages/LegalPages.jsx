@@ -14,7 +14,7 @@ import { language } from "../i18n/index.js";
 // The legal text itself is not translated: a translation needs a person to check it.
 const ENGLISH_ONLY = "هذه الصفحة متوفرة بالإنجليزية فقط.";
 const LAST_UPDATED = "September 2026";
-const PRIVACY_LAST_UPDATED = "21 October 2026";
+const PRIVACY_LAST_UPDATED = "23 December 2026";
 
 /**
  * Terms of Service page.
@@ -199,6 +199,10 @@ export function PrivacyPage() {
           <li>
             <strong>Odometer photo</strong> (Fuel Log and Maintenance): to read your
             car&apos;s total distance.
+          </li>
+          <li>
+            <strong>Receipt photo</strong> (Expenses, Scan a receipt): to read the
+            total, its currency and the date.
           </li>
           <li>
             <strong>Photo of a dashboard light, lamp or visible car problem</strong> (AI
