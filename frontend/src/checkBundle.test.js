@@ -2,7 +2,7 @@
 // rejects a build made without the Supabase variables (PLAN-02).
 // @vitest-environment node
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -42,6 +42,14 @@ describe("check-bundle Supabase marker", () => {
 
   it("fails with a clear message when the client is missing", () => {
     const { status, out } = check(fakeBuild("empty", "console.log(1)"));
+    expect(status).toBe(1);
+    expect(out).toContain("without the Supabase variables");
+  });
+
+  // The real source, so rewording its error without updating the marker turns this red.
+  it("fails when the client is bundled but the app stops at its missing-variables error", () => {
+    const source = readFileSync("src/lib/supabaseClient.js", "utf8");
+    const { status, out } = check(fakeBuild("novars", "`sb-x-auth-token`" + source));
     expect(status).toBe(1);
     expect(out).toContain("without the Supabase variables");
   });

@@ -1,13 +1,14 @@
 // Bundle budget guard (CAR-67): after `vite build`, fails (exit 1) if the
 // JS every first visit downloads is over budget, or if Recharts has crept
-// back into it, or if the Supabase client is missing from it. "Initial JS" is the entry chunk plus the chunks index.html
+// back into it, or if the build was made without the Supabase variables. "Initial JS" is the entry chunk plus the chunks index.html
 // preloads with it (<link rel="modulepreload">). Sizes use Vite's units
 // (1 kB = 1000 bytes) so they match the build log.
 //
 // Why the Supabase check: Vite bakes VITE_* variables in at build time. Without
-// VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY the client is left out and the
-// entry chunk drops to about half its size, so every budget passes while
-// measuring a different app. Failing here stops that build being trusted.
+// VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY the app stops at the missing-variables error in
+// lib/supabaseClient.js and the entry chunk is about 22 kB smaller, so every budget can pass while
+// measuring a different app. The client code is bundled either way, so it is the error text, which
+// the build keeps only when a variable is missing, that gives the build away.
 // Run: node scripts/check-bundle.mjs [buildDir]   (buildDir defaults to dist)
 
 import { readFileSync } from "node:fs";
@@ -43,6 +44,11 @@ const RECHARTS_MARKER = "recharts-wrapper";
 // it back, so supabase-js keeps it stable across versions.
 const SUPABASE_MARKER = "-auth-token";
 
+// Start of the error lib/supabaseClient.js throws when a variable is missing. With both variables set the build
+// removes that branch, so the text is in the bundle only when the app cannot start. checkBundle.test.js reads
+// the real source, so rewording the error turns it red.
+const MISSING_VARS_MARKER = "Missing VITE_SUPABASE_";
+
 const buildDir = process.argv[2] ?? "dist";
 const html = readFileSync(join(buildDir, "index.html"), "utf8");
 const entryPath = /<script[^>]+type="module"[^>]+src="\/?([^"]+)"/.exec(html)?.[1];
@@ -52,14 +58,15 @@ if (!entryPath) {
 }
 const preloadPaths = [...html.matchAll(/<link[^>]+rel="modulepreload"[^>]+href="\/?([^"]+)"/g)].map((m) => m[1]);
 
-/** Min and gzip size in kB (1000 bytes) of the given build files, and whether any bundles Recharts or the Supabase client. */
+/** Min and gzip size in kB (1000 bytes) of the given build files, and whether any bundles Recharts, the Supabase client or the missing-variables error. */
 function measure(paths) {
   const files = paths.map((path) => readFileSync(join(buildDir, path)));
   const bytes = files.reduce((sum, file) => sum + file.length, 0);
   const gzipBytes = files.reduce((sum, file) => sum + gzipSync(file).length, 0);
   const hasRecharts = files.some((file) => file.toString("utf8").includes(RECHARTS_MARKER));
   const hasSupabase = files.some((file) => file.toString("utf8").includes(SUPABASE_MARKER));
-  return { minKB: bytes / 1000, gzipKB: gzipBytes / 1000, hasRecharts, hasSupabase };
+  const missingVars = files.some((file) => file.toString("utf8").includes(MISSING_VARS_MARKER));
+  return { minKB: bytes / 1000, gzipKB: gzipBytes / 1000, hasRecharts, hasSupabase, missingVars };
 }
 
 const cssPaths = [...html.matchAll(/<link[^>]+rel="stylesheet"[^>]+href="\/?([^"]+)"/g)].map((m) => m[1]);
@@ -78,8 +85,8 @@ for (const [name, size] of Object.entries(sizes)) {
   if (size.gzipKB > budget.gzipKB) problems.push(`${name} gzip ${size.gzipKB.toFixed(2)} kB > ${budget.gzipKB} kB`);
 }
 if (sizes.initial.hasRecharts) problems.push("Recharts is in the initial JS");
-if (!sizes.initial.hasSupabase) {
-  problems.push("the Supabase client is missing from the initial JS: this build was made without the Supabase variables, so its sizes mean nothing");
+if (!sizes.initial.hasSupabase || sizes.initial.missingVars) {
+  problems.push("this build was made without the Supabase variables (the client is missing from the initial JS, or the app stops at its missing-variables error), so its sizes mean nothing");
 }
 
 if (problems.length) {
