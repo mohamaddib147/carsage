@@ -791,6 +791,7 @@ describe("ExpensesPage — double tap guard (PLAN-07)", () => {
     await open();
     await user.click(screen.getByRole("button", { name: "Delete" })); // fails
     await waitFor(() => expect(screen.getAllByRole("alert")).toHaveLength(2)); // the open confirm and the error
+    expect(screen.getByText("Could not delete this expense. Please try again.")).toBeInTheDocument();
 
     await twice(fireEvent.click, screen.getByRole("button", { name: "Delete" }));
     expect(calls.deletes).toHaveLength(2);

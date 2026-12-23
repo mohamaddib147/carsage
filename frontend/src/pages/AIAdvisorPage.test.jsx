@@ -888,6 +888,18 @@ describe("AIAdvisorPage — verdict banner (PLAN-23)", () => {
     expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(["Check the cap.", "Tighten it."]);
   });
 
+  it.each([
+    ["numbers on one line", "1. Check the cap. 2. Tighten it. 3. Drive again.", ["Check the cap.", "Tighten it.", "Drive again."]],
+    ["numbers on their own lines, no full stops", "1) Check the cap\n2) Tighten it", ["Check the cap", "Tighten it"]],
+    ["a sentence ending in a number", "Fill the tyre to 32. Check the cap. Use fuse no. 5. Then drive.", ["Fill the tyre to 32.", "Check the cap.", "Use fuse no.", "5.", "Then drive."]],
+  ])("numbers the steps once and loses no other number: %s", async (_case, guidance, steps) => {
+    history([reply("m1", "diy", guidance)]);
+    renderPage();
+
+    await screen.findByText(steps[0]);
+    expect(screen.getAllByRole("listitem").map((item) => item.textContent)).toEqual(steps);
+  });
+
   it("keeps every word when the note marker appears twice (edge case)", async () => {
     history([reply("m1", "diy", "Tighten the cap. (Note: NHTSA first.) (Note: NHTSA second.) Then drive.")]);
     renderPage();

@@ -779,7 +779,7 @@ label:has(+ input[type="file"]:focus-visible),
   gap: 8px;
 }
 
-.btn-secondary:hover {
+.btn-secondary:hover:not(:disabled) {
   background-color: color-mix(in srgb, var(--brand-primary) 8%, transparent);
 }
 
@@ -2880,6 +2880,7 @@ label:has(+ input[type="file"]:focus-visible),
 }
 
 .site-nav__logout[aria-disabled="true"],
+.btn-secondary:disabled,
 .advisor-header__car-select select:disabled,
 .advisor-fix-feedback__btn:disabled,
 .fuel-log-order-warning__btn:disabled {

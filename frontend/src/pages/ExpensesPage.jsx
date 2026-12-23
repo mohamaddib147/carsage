@@ -324,7 +324,7 @@ function ExpensesPage() {
     try {
       const { error } = await supabase.from("car_expenses").delete().eq("id", expense.id);
       if (error) {
-        setActionError(describeSaveError(error));
+        setActionError(describeActionError(error, "Could not delete this expense. Please try again."));
         scrollToAlert();
         return;
       }
