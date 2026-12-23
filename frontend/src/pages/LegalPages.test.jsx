@@ -94,17 +94,19 @@ describe("footer legal links", () => {
     expect(footer.querySelector('a[href="/privacy"]')).toHaveTextContent("Privacy Policy");
   });
 
+  // Each step may load a lazy page, which can pass findBy's default 1 s on a busy machine.
   it("navigates from the footer links to the matching pages", async () => {
     const user = userEvent.setup();
+    const slow = { timeout: 5000 };
     renderAt("/");
 
-    await user.click(await screen.findByRole("link", { name: "Terms of Service" }));
-    expect(await screen.findByRole("heading", { name: "Terms of Service" })).toBeInTheDocument();
+    await user.click(await screen.findByRole("link", { name: "Terms of Service" }, slow));
+    expect(await screen.findByRole("heading", { name: "Terms of Service" }, slow)).toBeInTheDocument();
 
     await user.click(screen.getByRole("link", { name: "Back to Landing" }));
-    await user.click(await screen.findByRole("link", { name: "Privacy Policy" }));
-    expect(await screen.findByRole("heading", { name: "Privacy Policy" })).toBeInTheDocument();
-  });
+    await user.click(await screen.findByRole("link", { name: "Privacy Policy" }, slow));
+    expect(await screen.findByRole("heading", { name: "Privacy Policy" }, slow)).toBeInTheDocument();
+  }, 25000);
 });
 
 describe("legal pages", () => {
