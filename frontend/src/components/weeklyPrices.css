@@ -236,7 +236,7 @@
 }
 
 .pump-insights > div + div {
-  border-left: 1px solid var(--color-border);
+  border-inline-start: 1px solid var(--color-border);
 }
 
 .pump-insights > div > span:first-child {
@@ -262,7 +262,7 @@
   .pump-quote > .price {
     grid-column: 2;
     grid-row: 1 / 3;
-    text-align: right;
+    text-align: end;
   }
 
   .pump-quote .pump-row {
@@ -296,6 +296,6 @@
   }
 
   .pump-quote > .price {
-    text-align: left;
+    text-align: start;
   }
 }

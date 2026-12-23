@@ -53,6 +53,7 @@ import {
 } from "../lib/maintenance.js";
 import { useActiveCar } from "../theme/useActiveCar.js";
 import StatusBadge from "../components/StatusBadge.jsx";
+import { keepOrder, rich, t } from "../i18n/index.js";
 
 const ITEM_COLUMNS =
   "id, car_id, name, interval_km, interval_months, baseline_date, baseline_km, notes, created_at, " +
@@ -63,7 +64,7 @@ const EMPTY_ITEM_FORM = { name: "", intervalKm: "", intervalMonths: "", baseline
 
 /** "2005 Mercedes-Benz C230" — the car as the user knows it. */
 function carLabel(car) {
-  return [car.year, car.make, car.model].filter(Boolean).join(" ");
+  return keepOrder([car.year, car.make, car.model].filter(Boolean).join(" "));
 }
 
 /**
@@ -81,7 +82,7 @@ async function fetchCarData(carId) {
       carId,
       items: [],
       readings: [],
-      error: describeActionError(itemsReply.error, "Could not load your maintenance items. Please try again."),
+      error: describeActionError(itemsReply.error, t("Could not load your maintenance items. Please try again.")),
     };
   }
   return {
@@ -110,12 +111,12 @@ function ItemFields({ idPrefix, values, errors, onChange, today }) {
   return (
     <>
       <div className="form-field">
-        <label htmlFor={field("name")}>Name *</label>
+        <label htmlFor={field("name")}>{t("Name *")}</label>
         <input
           id={field("name")}
           type="text"
           maxLength={LIMITS.MAINTENANCE_NAME}
-          placeholder="e.g. Oil change"
+          placeholder={t("e.g. Oil change")}
           value={values.name}
           aria-invalid={errors.name ? "true" : undefined}
           onChange={(event) => onChange("name", event.target.value)}
@@ -124,13 +125,13 @@ function ItemFields({ idPrefix, values, errors, onChange, today }) {
       </div>
 
       <fieldset className="maintenance-interval">
-        <legend>How often (km, months, or both: whichever comes first) *</legend>
+        <legend>{t("How often (km, months, or both: whichever comes first) *")}</legend>
         <div className="maintenance-interval__row">
           <div className="form-field">
-            <label htmlFor={field("intervalKm")}>Every (km)</label>
+            <label htmlFor={field("intervalKm")}>{t("Every (km)")}</label>
             <FormattedNumberInput
               id={field("intervalKm")}
-              placeholder="e.g. 5,000"
+              placeholder={t("e.g. 5,000")}
               value={values.intervalKm}
               aria-invalid={errors.intervalKm ? "true" : undefined}
               onChange={(raw) => onChange("intervalKm", raw)}
@@ -138,10 +139,10 @@ function ItemFields({ idPrefix, values, errors, onChange, today }) {
             {errorFor("intervalKm")}
           </div>
           <div className="form-field">
-            <label htmlFor={field("intervalMonths")}>Every (months)</label>
+            <label htmlFor={field("intervalMonths")}>{t("Every (months)")}</label>
             <FormattedNumberInput
               id={field("intervalMonths")}
-              placeholder="e.g. 6"
+              placeholder={t("e.g. 6")}
               value={values.intervalMonths}
               aria-invalid={errors.intervalMonths ? "true" : undefined}
               onChange={(raw) => onChange("intervalMonths", raw)}
@@ -154,7 +155,7 @@ function ItemFields({ idPrefix, values, errors, onChange, today }) {
 
       <div className="maintenance-interval__row">
         <div className="form-field">
-          <label htmlFor={field("baselineDate")}>Last done on *</label>
+          <label htmlFor={field("baselineDate")}>{t("Last done on *")}</label>
           <input
             id={field("baselineDate")}
             type="date"
@@ -167,10 +168,10 @@ function ItemFields({ idPrefix, values, errors, onChange, today }) {
           {errorFor("baselineDate")}
         </div>
         <div className="form-field">
-          <label htmlFor={field("baselineKm")}>Odometer when last done (km)</label>
+          <label htmlFor={field("baselineKm")}>{t("Odometer when last done (km)")}</label>
           <FormattedNumberInput
             id={field("baselineKm")}
-            placeholder="e.g. 84,250"
+            placeholder={t("e.g. 84,250")}
             value={values.baselineKm}
             aria-invalid={errors.baselineKm ? "true" : undefined}
             onChange={(raw) => onChange("baselineKm", raw)}
@@ -178,22 +179,22 @@ function ItemFields({ idPrefix, values, errors, onChange, today }) {
           {errorFor("baselineKm")}
           <OdometerScanButton
             id={field("baselineKmScan")}
-            label="the last-done reading"
+            label={t("the last-done reading")}
             onReading={(km) => onChange("baselineKm", km)}
           />
         </div>
       </div>
       <p className="form-hint">
-        Not sure when it was last done? Use today and your current reading; the schedule starts from there.
+        {t("Not sure when it was last done? Use today and your current reading; the schedule starts from there.")}
       </p>
 
       <div className="form-field">
-        <label htmlFor={field("notes")}>Notes</label>
+        <label htmlFor={field("notes")}>{t("Notes")}</label>
         <textarea
           id={field("notes")}
           rows={2}
           maxLength={LIMITS.MAINTENANCE_NOTES}
-          placeholder="e.g. 5W-30 synthetic, done at the Hamra garage"
+          placeholder={t("e.g. 5W-30 synthetic, done at the Hamra garage")}
           value={values.notes}
           aria-invalid={errors.notes ? "true" : undefined}
           onChange={(event) => onChange("notes", event.target.value)}
@@ -394,7 +395,7 @@ function MaintenancePage() {
       await reload(selectedCarId);
       setAdding(false);
       setAddValues(EMPTY_ITEM_FORM);
-      setNotice(`${addValues.name.trim()} added.`);
+      setNotice(t`${addValues.name.trim()} added.`);
     } finally {
       addingRef.current = false;
       setBusy(false);
@@ -526,13 +527,13 @@ function MaintenancePage() {
 
       await reload(selectedCarId);
       resetPanels();
-      const saved = cost !== "" && !costFailed ? `${item.name} marked as done, and its cost added to Expenses.` : `${item.name} marked as done.`;
+      const saved = cost !== "" && !costFailed ? t`${t(item.name)} marked as done, and its cost added to Expenses.` : t`${t(item.name)} marked as done.`;
       setNotice(
         [
           failed === 0
             ? saved
-            : `Saved, but ${failed === 1 ? "1 photo couldn't" : `${failed} photos couldn't`} be attached. You can add ${failed === 1 ? "it" : "them"} from History.`,
-          costFailed && "The cost couldn't be saved. You can add it on the Expenses page.",
+            : t`Saved, but ${failed === 1 ? t("1 photo couldn't") : t`${failed} photos couldn't`} be attached. You can add ${failed === 1 ? "it" : "them"} from History.`,
+          costFailed && t("The cost couldn't be saved. You can add it on the Expenses page."),
         ].filter(Boolean).join(" "),
       );
     } finally {
@@ -552,28 +553,28 @@ function MaintenancePage() {
     // Only the editable columns are sent (the database allows no others).
     await runWrite(
       () => supabase.from("maintenance_items").update(itemFromForm(panelValues)).eq("id", item.id),
-      `${panelValues.name.trim()} updated.`,
+      t`${panelValues.name.trim()} updated.`,
     );
   }
 
   async function handleDelete(item) {
     await runWrite(
       () => supabase.from("maintenance_items").delete().eq("id", item.id),
-      `${item.name} deleted.`,
+      t`${t(item.name)} deleted.`,
     );
   }
 
   async function handleUndo(record, item) {
     await runWrite(
       () => supabase.from("maintenance_records").delete().eq("id", record.id),
-      `Completion of ${item.name} on ${formatFillDate(record.done_on)} undone.`,
+      t`Completion of ${t(item.name)} on ${formatFillDate(record.done_on)} undone.`,
     );
   }
 
   if (loadingCars) {
     return (
       <PageShell art="07-maintenance">
-        <p role="status" className="sr-only">Loading your cars...</p>
+        <p role="status" className="sr-only">{t("Loading your cars...")}</p>
         <div className="skeleton-stack" aria-hidden="true">
           <div className="skeleton-bar skeleton-bar--w-40 skeleton-bar--h-md" />
           <div className="skeleton-bar skeleton-bar--card" />
@@ -584,9 +585,9 @@ function MaintenancePage() {
 
   if (cars.length === 0) {
     return (
-      <PageShell art="07-maintenance" description="Add a car before tracking its maintenance.">
+      <PageShell art="07-maintenance" description={t("Add a car before tracking its maintenance.")}>
         <Link className="btn-primary" to="/cars/new">
-          Add Your Car
+          {t("Add Your Car")}
         </Link>
       </PageShell>
     );
@@ -601,7 +602,7 @@ function MaintenancePage() {
       <div className="maintenance-toolbar">
         {cars.length > 1 ? (
           <div className="form-field maintenance-toolbar__car">
-            <label htmlFor="maintenanceCarId">Car</label>
+            <label htmlFor="maintenanceCarId">{t("Car")}</label>
             <select id="maintenanceCarId" value={selectedCarId} onChange={(event) => handleCarChange(event.target.value)}>
               {cars.map((car) => (
                 <option key={car.id} value={car.id}>
@@ -616,41 +617,40 @@ function MaintenancePage() {
         {items && (
           <p className="maintenance-toolbar__reading">
             {reading
-              ? `Latest odometer: ${formatKm(reading.km)} (${formatFillDate(reading.filledAt)}, from your Fuel Log)`
-              : "No odometer reading yet for this car."}
+              ? t`Latest odometer: ${formatKm(reading.km)} (${formatFillDate(reading.filledAt)}, from your Fuel Log)`
+              : t("No odometer reading yet for this car.")}
           </p>
         )}
       </div>
 
       {anyKmItemWithoutReading && (
         <p className="maintenance-notice">
-          Items tracked by km need a current reading. Add an odometer reading with your next fill-up in
-          the <Link to="/fuel-log">Fuel Log</Link>.
+          {rich("Items tracked by km need a current reading. Add an odometer reading with your next fill-up in the <0>Fuel Log</0>.", <Link to="/fuel-log" />)}
         </p>
       )}
 
       {notice && <p role="status" className="fuel-log-saved">{notice}</p>}
       {actionError && <p role="alert" className="auth-form__error">{actionError}</p>}
 
-      <section className="route-params-card maintenance-add" aria-label="Add a maintenance item">
+      <section className="route-params-card maintenance-add" aria-label={t("Add a maintenance item")}>
         {!adding ? (
           <>
-            <p className="form-section-label">Add an item</p>
-            <p className="maintenance-add__hint">Start from a suggestion (you can change it before saving) or add your own.</p>
+            <p className="form-section-label">{t("Add an item")}</p>
+            <p className="maintenance-add__hint">{t("Start from a suggestion (you can change it before saving) or add your own.")}</p>
             <div className="maintenance-presets">
               {PRESETS.map((preset) => (
                 <button key={preset.name} type="button" className="maintenance-preset" onClick={() => startAdding(preset)}>
-                  {preset.name}
+                  {t(preset.name)}
                 </button>
               ))}
               <button type="button" className="maintenance-preset maintenance-preset--custom" onClick={() => startAdding(null)}>
-                + Custom item
+                {t("+ Custom item")}
               </button>
             </div>
           </>
         ) : (
           <form onSubmit={handleAdd} noValidate className="car-form">
-            <p className="form-section-label">Add an item</p>
+            <p className="form-section-label">{t("Add an item")}</p>
             <ItemFields
               idPrefix="add"
               values={addValues}
@@ -660,27 +660,27 @@ function MaintenancePage() {
             />
             <div className="maintenance-form-actions">
               <button className="btn-primary" type="submit" disabled={busy}>
-                {busy ? "Saving..." : "Save item"}
+                {busy ? t("Saving...") : t("Save item")}
               </button>
               <button type="button" className="maintenance-link-btn" onClick={() => setAdding(false)}>
-                Cancel
+                {t("Cancel")}
               </button>
             </div>
           </form>
         )}
       </section>
 
-      <section className="dashboard-section" aria-label="Maintenance items">
-        <h2>Maintenance{label ? ` for ${label}` : ""}</h2>
+      <section className="dashboard-section" aria-label={t("Maintenance items")}>
+        <h2>{rich("Maintenance{0}", label ? t` for ${label}` : "")}</h2>
 
         {items === null ? (
-          <p>Loading maintenance items...</p>
+          <p>{t("Loading maintenance items...")}</p>
         ) : loadError ? (
           <p role="alert" className="auth-form__error">{loadError}</p>
         ) : rows.length === 0 ? (
           <div className="fuel-log-empty">
-            <p className="fuel-log-empty__title">Nothing tracked yet</p>
-            <p>Pick a suggestion above, such as an oil change, to start getting reminders of what&apos;s due.</p>
+            <p className="fuel-log-empty__title">{t("Nothing tracked yet")}</p>
+            <p>{t("Pick a suggestion above, such as an oil change, to start getting reminders of what's due.")}</p>
           </div>
         ) : (
           <ul className="maintenance-list">
@@ -691,7 +691,7 @@ function MaintenancePage() {
               return (
                 <li key={item.id} id={itemAnchorId(item.id)} className="maintenance-card">
                   <div className="maintenance-card__header">
-                    <h3>{item.name}</h3>
+                    <h3>{t(item.name)}</h3>
                     <StatusBadge status={status.status} />
                   </div>
                   <p className="maintenance-card__due">
@@ -700,34 +700,34 @@ function MaintenancePage() {
                   </p>
                   <p className="maintenance-card__last">
                     {last
-                      ? `Last done ${formatFillDate(last.done_on)}${last.odometer_km != null ? ` at ${formatKm(last.odometer_km)}` : ""}`
-                      : `Tracking since ${formatFillDate(item.baseline_date)}${item.baseline_km != null ? ` at ${formatKm(item.baseline_km)}` : ""}`}
+                      ? t`Last done ${formatFillDate(last.done_on)}${last.odometer_km != null ? t` at ${formatKm(last.odometer_km)}` : ""}`
+                      : t`Tracking since ${formatFillDate(item.baseline_date)}${item.baseline_km != null ? t` at ${formatKm(item.baseline_km)}` : ""}`}
                   </p>
                   {status.needsReading && status.status !== STATUS.NEEDS_READING && (
-                    <p className="maintenance-card__note">Add an odometer reading to also track this by km.</p>
+                    <p className="maintenance-card__note">{t("Add an odometer reading to also track this by km.")}</p>
                   )}
-                  {item.notes && <p className="maintenance-card__notes">{item.notes}</p>}
+                  {item.notes && <p className="maintenance-card__notes"><bdi>{item.notes}</bdi></p>}
 
                   <div className="maintenance-card__actions">
                     <button type="button" className="btn-primary maintenance-card__done" onClick={() => openPanel(item, "done")}>
-                      Mark as done
+                      {t("Mark as done")}
                     </button>
                     <button type="button" className="maintenance-link-btn" aria-expanded={panelFor(item, "history")} onClick={() => openPanel(item, "history")}>
-                      History ({records.length})
+                      {rich("History ({0})", records.length)}
                     </button>
                     <button type="button" className="maintenance-link-btn" onClick={() => openPanel(item, "edit")}>
-                      Edit
+                      {t("Edit")}
                     </button>
                     <button type="button" className="maintenance-link-btn maintenance-link-btn--danger" onClick={() => openPanel(item, "delete")}>
-                      Delete
+                      {t("Delete")}
                     </button>
                   </div>
 
                   {panelFor(item, "done") && (
-                    <form className="maintenance-panel" noValidate onSubmit={(event) => handleMarkDone(event, item)} aria-label={`Mark ${item.name} as done`}>
+                    <form className="maintenance-panel" noValidate onSubmit={(event) => handleMarkDone(event, item)} aria-label={t`Mark ${t(item.name)} as done`}>
                       <div className="maintenance-interval__row">
                         <div className="form-field">
-                          <label htmlFor={`done-on-${item.id}`}>Done on *</label>
+                          <label htmlFor={`done-on-${item.id}`}>{t("Done on *")}</label>
                           <input
                             id={`done-on-${item.id}`}
                             type="date"
@@ -740,10 +740,10 @@ function MaintenancePage() {
                           {panelErrors.doneOn && <p role="alert" className="auth-form__error">{panelErrors.doneOn}</p>}
                         </div>
                         <div className="form-field">
-                          <label htmlFor={`done-km-${item.id}`}>Odometer (km){item.interval_km != null ? " *" : ""}</label>
+                          <label htmlFor={`done-km-${item.id}`}>{rich("Odometer (km){0}", item.interval_km != null ? " *" : "")}</label>
                           <FormattedNumberInput
                             id={`done-km-${item.id}`}
-                            placeholder="e.g. 89,100"
+                            placeholder={t("e.g. 89,100")}
                             value={panelValues.odometer ?? ""}
                             aria-invalid={panelErrors.odometer ? "true" : undefined}
                             onChange={(raw) => setPanelField("odometer", raw)}
@@ -758,19 +758,19 @@ function MaintenancePage() {
                                 disabled={busy}
                                 onClick={(event) => handleMarkDone(event, item, { confirmedOrder: true })}
                               >
-                                Save anyway
+                                {t("Save anyway")}
                               </button>
                             </div>
                           )}
                           <OdometerScanButton
                             id={`done-km-scan-${item.id}`}
-                            label={item.name}
+                            label={t(item.name)}
                             onReading={(km) => setPanelField("odometer", km)}
                           />
                         </div>
                       </div>
                       <div className="form-field">
-                        <label htmlFor={`done-cost-${item.id}`}>Cost</label>
+                        <label htmlFor={`done-cost-${item.id}`}>{t("Cost")}</label>
                         <div className="fuel-log-cost-row">
                           <input
                             id={`done-cost-${item.id}`}
@@ -778,14 +778,14 @@ function MaintenancePage() {
                             inputMode="decimal"
                             step="any"
                             min="0"
-                            placeholder="e.g. 45"
+                            placeholder={t("e.g. 45")}
                             value={panelValues.cost ?? ""}
                             aria-invalid={panelErrors.cost ? "true" : undefined}
                             aria-describedby={`done-cost-hint-${item.id}`}
                             onChange={(event) => setPanelField("cost", event.target.value)}
                           />
                           <select
-                            aria-label="Currency of the cost"
+                            aria-label={t("Currency of the cost")}
                             value={panelValues.costCurrency}
                             onChange={(event) => setPanelField("costCurrency", event.target.value)}
                           >
@@ -796,16 +796,16 @@ function MaintenancePage() {
                             ))}
                           </select>
                         </div>
-                        <p id={`done-cost-hint-${item.id}`} className="form-hint">Optional. It is added to Expenses for you.</p>
+                        <p id={`done-cost-hint-${item.id}`} className="form-hint">{t("Optional. It is added to Expenses for you.")}</p>
                         {panelErrors.cost && <p role="alert" className="auth-form__error">{panelErrors.cost}</p>}
                       </div>
                       <div className="form-field">
-                        <label htmlFor={`done-note-${item.id}`}>Note</label>
+                        <label htmlFor={`done-note-${item.id}`}>{t("Note")}</label>
                         <input
                           id={`done-note-${item.id}`}
                           type="text"
                           maxLength={LIMITS.MAINTENANCE_NOTES}
-                          placeholder="e.g. Replaced the oil filter too"
+                          placeholder={t("e.g. Replaced the oil filter too")}
                           value={panelValues.note ?? ""}
                           onChange={(event) => setPanelField("note", event.target.value)}
                         />
@@ -813,7 +813,7 @@ function MaintenancePage() {
                       </div>
                       <PendingPhotos
                         id={`done-photos-${item.id}`}
-                        label={item.name}
+                        label={t(item.name)}
                         files={pendingPhotos}
                         max={MAX_MAINTENANCE_PHOTOS}
                         disabled={busy}
@@ -821,29 +821,29 @@ function MaintenancePage() {
                       />
                       <div className="maintenance-form-actions">
                         <button className="btn-primary" type="submit" disabled={busy}>
-                          {busy ? "Saving..." : "Save"}
+                          {busy ? t("Saving...") : t("Save")}
                         </button>
                         <button type="button" className="maintenance-link-btn" onClick={resetPanels}>
-                          Cancel
+                          {t("Cancel")}
                         </button>
                       </div>
                     </form>
                   )}
 
                   {panelFor(item, "edit") && (
-                    <form className="maintenance-panel car-form" noValidate onSubmit={(event) => handleEdit(event, item)} aria-label={`Edit ${item.name}`}>
+                    <form className="maintenance-panel car-form" noValidate onSubmit={(event) => handleEdit(event, item)} aria-label={t`Edit ${t(item.name)}`}>
                       <ItemFields idPrefix={`edit-${item.id}`} values={panelValues} errors={panelErrors} today={today} onChange={setPanelField} />
                       {records.length > 0 && (
                         <p className="form-hint">
-                          The schedule now runs from the latest completion; &quot;last done&quot; above only matters if all completions are undone.
+                          {t("The schedule now runs from the latest completion; \"last done\" above only matters if all completions are undone.")}
                         </p>
                       )}
                       <div className="maintenance-form-actions">
                         <button className="btn-primary" type="submit" disabled={busy}>
-                          {busy ? "Saving..." : "Save changes"}
+                          {busy ? t("Saving...") : t("Save changes")}
                         </button>
                         <button type="button" className="maintenance-link-btn" onClick={resetPanels}>
-                          Cancel
+                          {t("Cancel")}
                         </button>
                       </div>
                     </form>
@@ -852,15 +852,14 @@ function MaintenancePage() {
                   {panelFor(item, "delete") && (
                     <div role="alert" className="maintenance-confirm">
                       <p>
-                        Delete {item.name} and its history ({records.length} {records.length === 1 ? "completion" : "completions"})?
-                        This can&apos;t be undone.
+                        {rich("Delete {0} and its history ({1} {2})? This can't be undone.", t(item.name), records.length, records.length === 1 ? "completion" : "completions")}
                       </p>
                       <div className="maintenance-form-actions">
                         <button type="button" className="maintenance-danger-btn" disabled={busy} onClick={() => handleDelete(item)}>
-                          Delete
+                          {t("Delete")}
                         </button>
                         <button type="button" className="maintenance-link-btn" onClick={resetPanels}>
-                          Keep it
+                          {t("Keep it")}
                         </button>
                       </div>
                     </div>
@@ -869,43 +868,37 @@ function MaintenancePage() {
                   {panelFor(item, "history") && (
                     <div className="maintenance-panel">
                       {records.length === 0 ? (
-                        <p className="maintenance-history__empty">No completions yet. Use Mark as done after the next service.</p>
+                        <p className="maintenance-history__empty">{t("No completions yet. Use Mark as done after the next service.")}</p>
                       ) : (
-                        <ul className="maintenance-history" aria-label={`${item.name} history`}>
+                        <ul className="maintenance-history" aria-label={t`${t(item.name)} history`}>
                           {[...records]
                             .sort((a, b) => b.done_on.localeCompare(a.done_on) || String(b.created_at ?? "").localeCompare(String(a.created_at ?? "")))
                             .map((record) => (
                               <li key={record.id} className="maintenance-history__row">
                                 <span>
                                   {formatFillDate(record.done_on)}
-                                  {record.odometer_km != null && ` at ${formatKm(record.odometer_km)}`}
-                                  {record.note && <span className="maintenance-history__note"> ({record.note})</span>}
+                                  {record.odometer_km != null && t` at ${formatKm(record.odometer_km)}`}
+                                  {record.note && <span className="maintenance-history__note"> (<bdi>{record.note}</bdi>)</span>}
                                 </span>
                                 {confirmUndoId === record.id ? (
                                   <span role="alert" className="maintenance-history__confirm">
-                                    Undo this completion? The schedule goes back to the one before. A cost you added stays in Expenses.{" "}
-                                    <button type="button" className="maintenance-danger-btn" disabled={busy} onClick={() => handleUndo(record, item)}>
-                                      Undo
-                                    </button>{" "}
-                                    <button type="button" className="maintenance-link-btn" onClick={() => setConfirmUndoId(null)}>
-                                      Keep it
-                                    </button>
+                                    {rich("Undo this completion? The schedule goes back to the one before. A cost you added stays in Expenses. <0>Undo</0> <1>Keep it</1>", <button type="button" className="maintenance-danger-btn" disabled={busy} onClick={() => handleUndo(record, item)} />, <button type="button" className="maintenance-link-btn" onClick={() => setConfirmUndoId(null)} />)}
                                   </span>
                                 ) : (
                                   <button
                                     type="button"
                                     className="maintenance-link-btn"
-                                    aria-label={`Undo the completion on ${formatFillDate(record.done_on)}`}
+                                    aria-label={t`Undo the completion on ${formatFillDate(record.done_on)}`}
                                     onClick={() => setConfirmUndoId(record.id)}
                                   >
-                                    Undo
+                                    {t("Undo")}
                                   </button>
                                 )}
                                 <RecordPhotos
                                   kind="maintenance"
                                   parentId={record.id}
                                   userId={user.id}
-                                  label={`the ${item.name} completion on ${formatFillDate(record.done_on)}`}
+                                  label={t`the ${t(item.name)} completion on ${formatFillDate(record.done_on)}`}
                                 />
                               </li>
                             ))}

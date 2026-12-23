@@ -7,6 +7,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getPhotoFileError } from "../lib/photoReencode.js";
+import { rich, t } from "../i18n/index.js";
 
 /**
  * Lets the user pick, preview and remove the files to attach once the record is saved.
@@ -20,7 +21,7 @@ import { getPhotoFileError } from "../lib/photoReencode.js";
 function PendingPhotos({ kind = "maintenance", id, label, files, max, disabled = false, onChange }) {
   const isReceipt = kind === "receipt";
   const noun = isReceipt ? "receipt" : "photo";
-  const addText = files.length === 0 ? `Add a ${noun}` : `Add another ${noun}`;
+  const addText = files.length === 0 ? t`Add a ${noun}` : t`Add another ${noun}`;
   const [error, setError] = useState("");
   const inputRef = useRef(null);
 
@@ -48,22 +49,21 @@ function PendingPhotos({ kind = "maintenance", id, label, files, max, disabled =
 
   return (
     <div className="pending-photos">
-      <p className="pending-photos__label" id={`${id}-label`}>
-        {isReceipt ? "Receipts" : "Photos or receipt"} (optional, up to {max})
+      <p className="pending-photos__label" id={`${id}-label`}>{rich("{0} (optional, up to {1})", isReceipt ? t("Receipts") : t("Photos or receipt"), max)}
       </p>
       {files.length > 0 && (
         <ul className="attached-photos__list" aria-labelledby={`${id}-label`}>
           {files.map((file, index) => (
             <li key={`${file.name}-${file.size}-${file.lastModified}-${index}`} className="attached-photos__item">
-              {urls[index] && <img className="attached-photos__img" src={urls[index]} alt={`${isReceipt ? "Receipt" : "Photo"} ${index + 1} to attach to ${label}`} />}
+              {urls[index] && <img className="attached-photos__img" src={urls[index]} alt={t`${isReceipt ? t("Receipt") : t("Photo")} ${index + 1} to attach to ${label}`} />}
               <button
                 type="button"
                 className="maintenance-link-btn maintenance-link-btn--danger"
                 disabled={disabled}
-                aria-label={`Remove ${noun} ${index + 1} for ${label}`}
+                aria-label={t`Remove ${noun} ${index + 1} for ${label}`}
                 onClick={() => handleRemove(index)}
               >
-                Remove
+                {t("Remove")}
               </button>
             </li>
           ))}
@@ -81,12 +81,12 @@ function PendingPhotos({ kind = "maintenance", id, label, files, max, disabled =
             type="file"
             accept="image/*"
             disabled={disabled}
-            aria-label={`${isReceipt ? addText : "Add a photo"} for ${label}`}
+            aria-label={t`${isReceipt ? addText : t("Add a photo")} for ${label}`}
             onChange={handleFile}
           />
         </>
       )}
-      <p className="form-hint">Kept in your private storage with this {isReceipt ? "expense" : "completion"}. Never sent to Google.</p>
+      <p className="form-hint">{rich("Kept in your private storage with this {0}. Never sent to Google.", isReceipt ? "expense" : "completion")}</p>
       {error && (
         <p role="alert" className="auth-form__error">
           {error}

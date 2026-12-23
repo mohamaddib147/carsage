@@ -6,7 +6,7 @@
   content: "Scroll sideways to see more columns.";
   content: "Scroll sideways to see more columns." / "";
   position: sticky;
-  left: 0;
+  inset-inline-start: 0;
   display: block;
   padding: 12px 16px 0;
   color: var(--color-text-muted);
@@ -133,4 +133,9 @@
     min-width: 44px;
     min-height: 44px;
   }
+}
+
+[dir="rtl"] .fill-ups[data-scrolls]::before {
+  content: "مرّر أفقيًا لرؤية بقية الأعمدة.";
+  content: "مرّر أفقيًا لرؤية بقية الأعمدة." / "";
 }

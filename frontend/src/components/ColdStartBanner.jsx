@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from "react";
 import { onColdStartChange } from "../lib/coldStart.js";
+import { t } from "../i18n/index.js";
 
 /**
  * Shows a friendly "waking up the server" message while lib/coldStart.js
@@ -22,8 +23,7 @@ function ColdStartBanner() {
   return (
     <div className="cold-start-banner" role="status">
       <span className="cold-start-banner__spinner" aria-hidden="true" />
-      Waking up the server, this can take up to a minute on the first
-      request after a while. Thanks for your patience.
+      {t("Waking up the server, this can take up to a minute on the first request after a while. Thanks for your patience.")}
     </div>
   );
 }

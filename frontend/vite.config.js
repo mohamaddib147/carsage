@@ -7,7 +7,10 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: { rolldownOptions: { output: { codeSplitting: { groups: [
-    { name: "supabase", test: /node_modules\/@supabase\// },
+    { name: "supabase", test: /node_modules\/@supabase\//, priority: 1 },
+    // App.jsx with everything it imports up front, as one file. Without this, the await in i18n/index.js makes the
+    // bundler cut the start-up code into 14 small files, 4 kB more to download.
+    { name: "app", test: /src\/App\.jsx$/ },
   ] } } } },
   resolve: { alias: { '@': path.resolve(import.meta.dirname, './src') } },
   test: {

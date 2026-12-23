@@ -665,16 +665,16 @@ describe("ExpensesPage — category icons (CAR-83)", () => {
   // renaming a <Bar name="..."> without renaming its LEGEND_ICONS key would drop the icon and fail nothing else.
   it("every chart series name has a legend icon", () => {
     const source = readFileSync("src/pages/ExpensesPage.jsx", "utf8");
-    const seriesNames = [...source.matchAll(/<Bar [^>]*\bname="([^"]+)"/g)].map((match) => match[1]);
+    const seriesNames = [...source.matchAll(/<Bar [^>]*\bname=\{t\("([^"]+)"\)\}/g)].map((match) => match[1]);
     const iconKeys = /const LEGEND_ICONS = \{([^}]*)\}/.exec(source)[1];
     expect(seriesNames).toEqual(["Fuel", "Other costs"]);
-    for (const name of seriesNames) expect(iconKeys).toMatch(new RegExp(`(^|[\\s,{])"?${name}"?\\s*[:,}]`));
+    for (const name of seriesNames) expect(iconKeys).toMatch(new RegExp(`\\[t\\("${name}"\\)\\]:`));
   });
 
   // jsdom applies no stylesheet, so the layout rules that keep the select from changing width are checked on the CSS text.
   it("the select keeps its icon room whether or not a category is chosen (no shift when one is picked)", () => {
     const css = readFileSync("src/index.css", "utf8");
-    expect(css).toMatch(/\.category-select select \{\s*padding-left: calc\(var\(--spacing-unit\) \* 4\.5\);/);
+    expect(css).toMatch(/\.category-select select \{\s*padding-inline-start: calc\(var\(--spacing-unit\) \* 4\.5\);/);
     expect(css).toMatch(/\.category-select__icon \{[^}]*position: absolute;[^}]*pointer-events: none;/);
     expect(css).toMatch(/\.category-name \.icon,\s*\.category-select__icon \{[^}]*color: var\(--color-accent-text\);/);
   });

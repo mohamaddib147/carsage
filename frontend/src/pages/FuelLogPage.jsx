@@ -100,9 +100,10 @@ import {
 import { useActiveCar } from "../theme/useActiveCar.js";
 import { Camera } from "../components/iconsMore.jsx";
 import "./fuelLogHistory.css";
+import { dateLocale, keepOrder, rich, t } from "../i18n/index.js";
 
 const ENTRY_COLUMNS = "id, filled_at, liters, cost_amount, cost_currency, created_at, full_tank, odometer_km";
-const DELETE_FAILED = "Could not delete this fill-up. Please try again.";
+const DELETE_FAILED = t("Could not delete this fill-up. Please try again.");
 
 /**
  * Callback ref for the history's scroll box: while its table is wider than it, the node carries `data-scrolls`, and
@@ -148,41 +149,38 @@ function RealAverageLine({ real, ratedKmPerLiter, tankLiters, lbpPerLiter, estim
   // (L/100 km vs rated, range, cost per km) wait for the same floors, so a single interval never drives them.
   const trusted = real && meetsTripPlannerFloor(real);
   const tank = Number(tankLiters);
-  const intervals = real && `${real.intervalCount} measured ${real.intervalCount === 1 ? "interval" : "intervals"}`;
+  const intervals = real && t`${real.intervalCount} measured ${real.intervalCount === 1 ? "interval" : "intervals"}`;
   const difference = trusted && hasRated ? (rated / real.kmPerLiter - 1) * 100 : null;
   return (
     <div className="fuel-log-real-average">
       {real && (
         <>
           <p className="fuel-log-real-average__figure">
-            Your real average: <strong>{formatKmPerLiter(real.kmPerLiter)} km/L</strong>
-            {hasRated ? ` (rated: ${formatKmPerLiter(rated)} km/L)` : " (no rated figure set for this car)"}
+            {rich("Your real average: {0}{1}", <strong>{rich("{0} km/L", formatKmPerLiter(real.kmPerLiter))}</strong>, hasRated ? t` (rated: ${formatKmPerLiter(rated)} km/L)` : t(" (no rated figure set for this car)"))}
           </p>
           <p className="fuel-log-real-average__note">
             {trusted
-              ? `Based on ${intervals} over ${formatKm(real.distanceKm)}. Trip Planner uses it for your cost estimates.`
-              : `Based on ${intervals} over ${formatKm(real.distanceKm)}. Trip Planner starts using it after ${MIN_INTERVALS_FOR_TRIP_PLANNER} full-to-full intervals and ${formatKm(MIN_DISTANCE_FOR_TRIP_PLANNER)}.`}
+              ? t`Based on ${intervals} over ${formatKm(real.distanceKm)}. Trip Planner uses it for your cost estimates.`
+              : t`Based on ${intervals} over ${formatKm(real.distanceKm)}. Trip Planner starts using it after ${MIN_INTERVALS_FOR_TRIP_PLANNER} full-to-full intervals and ${formatKm(MIN_DISTANCE_FOR_TRIP_PLANNER)}.`}
           </p>
         </>
       )}
       {difference !== null && Math.abs(difference) >= 1 && (
         <p className="fuel-log-real-average__note">
-          You use {(100 / real.kmPerLiter).toFixed(1)} L/100 km against the rated {(100 / rated).toFixed(1)} L/100 km,{" "}
-          {Math.abs(difference).toFixed(0)}% {difference > 0 ? "more" : "less"} fuel.
+          {rich("You use {0} L/100 km against the rated {1} L/100 km, {2}% {3} fuel.", (100 / real.kmPerLiter).toFixed(1), (100 / rated).toFixed(1), Math.abs(difference).toFixed(0), difference > 0 ? "more" : "less")}
         </p>
       )}
       {trusted && tank > 0 && (
-        <p className="fuel-log-real-average__note">Full-tank range: about {formatKm(tank * real.kmPerLiter)}.</p>
+        <p className="fuel-log-real-average__note">{rich("Full-tank range: about {0}.", formatKm(tank * real.kmPerLiter))}</p>
       )}
       {trusted && lbpPerLiter > 0 && (
         <p className="fuel-log-real-average__note">
-          Fuel cost per km at this week's price: <Price amount={lbpPerLiter / real.kmPerLiter} currency="LBP" suffix="/km" />
+          {t("Fuel cost per km at this week's price:")} <Price amount={lbpPerLiter / real.kmPerLiter} currency="LBP" suffix="/km" />
         </p>
       )}
       {estimate && (
         <p className="fuel-log-real-average__note">
-          Estimated monthly fuel cost: <strong><Price amount={estimate.amount} currency={currency} /></strong>, from{" "}
-          {estimate.fillUps} fill-ups over {Math.round(estimate.days)} days.
+          {rich("Estimated monthly fuel cost: {0}, from {1} fill-ups over {2} days.", <strong><Price amount={estimate.amount} currency={currency} /></strong>, estimate.fillUps, Math.round(estimate.days))}
         </p>
       )}
     </div>
@@ -202,7 +200,7 @@ function FillUpTooltip({ active, payload, currency }) {
   return (
     <div className="fuel-log-chart__tooltip">
       <p className="fuel-log-chart__tooltip-date">{formatFillDate(point.date)}</p>
-      <p>{formatLiters(point.liters)} L</p>
+      <p>{t`${formatLiters(point.liters)} L`}</p>
       <p>{formatMoney(point.cost, currency)}</p>
     </div>
   );
@@ -210,7 +208,7 @@ function FillUpTooltip({ active, payload, currency }) {
 
 /** "2005 Mercedes-Benz C230 Kompressor" — the car as the user knows it. */
 function carLabel(car) {
-  return [car.year, car.make, car.model].filter(Boolean).join(" ");
+  return keepOrder([car.year, car.make, car.model].filter(Boolean).join(" "));
 }
 
 /**
@@ -390,7 +388,7 @@ function FuelLogPage() {
         setLoaded({
           carId: selectedCarId,
           entries: [],
-          error: describeActionError(error, "Could not load your fill-ups. Please try again."),
+          error: describeActionError(error, t("Could not load your fill-ups. Please try again.")),
         });
         return;
       }
@@ -511,7 +509,7 @@ function FuelLogPage() {
             : previous,
         );
         setConfirmDeleteId(null);
-        setDeleteNotice(`Fill-up of ${formatFillDate(entry.filled_at)} deleted.`);
+        setDeleteNotice(t`Fill-up of ${formatFillDate(entry.filled_at)} deleted.`);
       });
       deleteNoticeRef.current?.focus();
     } finally {
@@ -549,13 +547,13 @@ function FuelLogPage() {
       setSaved(false);
 
       const errors = getFillUpErrors({ date, liters, cost });
-      if (fullTank && !odometer) errors.odometer = "Enter the odometer reading for a full tank.";
+      if (fullTank && !odometer) errors.odometer = t("Enter the odometer reading for a full tank.");
       if (odometer !== "") {
         // A reading is checked against this car's other readings; until they've
         // loaded, there is nothing to check it against, so don't save blind.
         const odometerError =
           entries === null
-            ? "Still loading this car's fill-ups. Try again in a moment."
+            ? t("Still loading this car's fill-ups. Try again in a moment.")
             : getOdometerError(odometer);
         if (odometerError) errors.odometer = odometerError;
       }
@@ -630,7 +628,7 @@ function FuelLogPage() {
       const { data, error } = await mutation.select(ENTRY_COLUMNS).single();
 
       if (error || !data) {
-        setSaveError(error ? describeSaveError(error) : "Could not save this fill-up. Reload and try again.");
+        setSaveError(error ? describeSaveError(error) : t("Could not save this fill-up. Reload and try again."));
         scrollToAlert(formRef.current);
         return;
       }
@@ -653,7 +651,7 @@ function FuelLogPage() {
         setHistoryMonth("");
         setDate(todayLocal());
       }
-      setSaved(editingId ? "Fill-up updated." : "Fill-up added.");
+      setSaved(editingId ? t("Fill-up updated.") : t("Fill-up added."));
       panelRef.current?.close();
     } finally {
       savingRef.current = false;
@@ -687,7 +685,7 @@ function FuelLogPage() {
       const result = await scanPhoto("/fuel-log/scan-pump", file, sessionRef.current?.access_token);
 
       if (!result.readable) {
-        setScanPumpError("Couldn't read that as a pump display. Try a clearer photo, or enter it manually below.");
+        setScanPumpError(t("Couldn't read that as a pump display. Try a clearer photo, or enter it manually below."));
         return;
       }
 
@@ -730,7 +728,7 @@ function FuelLogPage() {
       const result = await scanPhoto("/fuel-log/scan-odometer", file, sessionRef.current?.access_token);
 
       if (!result.readable) {
-        setScanOdometerError("Couldn't read that as an odometer display. Try a clearer photo, or enter it manually below.");
+        setScanOdometerError(t("Couldn't read that as an odometer display. Try a clearer photo, or enter it manually below."));
         return;
       }
 
@@ -749,7 +747,7 @@ function FuelLogPage() {
   if (loadingCars) {
     return (
       <PageShell art="06-fuel-log">
-        <p role="status" className="sr-only">Loading your cars...</p>
+        <p role="status" className="sr-only">{t("Loading your cars...")}</p>
         <div className="skeleton-stack" aria-hidden="true">
           <div className="skeleton-bar skeleton-bar--w-40 skeleton-bar--h-md" />
           <div className="skeleton-bar skeleton-bar--card" />
@@ -760,9 +758,9 @@ function FuelLogPage() {
 
   if (cars.length === 0) {
     return (
-      <PageShell art="06-fuel-log" description="Add a car before logging fill-ups. Each fill-up belongs to one car.">
+      <PageShell art="06-fuel-log" description={t("Add a car before logging fill-ups. Each fill-up belongs to one car.")}>
         <Link className="btn-primary" to="/cars/new">
-          Add Your Car
+          {t("Add Your Car")}
         </Link>
         <WeeklyPrices data={fuelPrices} />
       </PageShell>
@@ -776,7 +774,7 @@ function FuelLogPage() {
       <div className="fuel-vehicle">
         {cars.length > 1 ? (
           <div className="form-field">
-            <label htmlFor="fuelLogCarId">Car</label>
+            <label htmlFor="fuelLogCarId">{t("Car")}</label>
             <select
               id="fuelLogCarId"
               disabled={Boolean(editingId) && saving}
@@ -793,7 +791,7 @@ function FuelLogPage() {
         ) : (
           <p className="fuel-log-car-name">{label}</p>
         )}
-        <button type="button" className="btn-primary" onClick={() => openPanel()}>Log a fill-up</button>
+        <button type="button" className="btn-primary" onClick={() => openPanel()}>{t("Log a fill-up")}</button>
       </div>
       {saved && (
         <p role="status" className="fuel-log-saved">{saved}</p>
@@ -820,16 +818,16 @@ function FuelLogPage() {
       <div className="route-params-card">
         <div className="fuel-panel__head">
           <h2 id="fuelPanelTitle" className="form-section-label">
-            {editingId ? "Edit fill-up" : "Log a fill-up"}{label ? ` · ${label}` : ""}
+            {editingId ? t("Edit fill-up") : t("Log a fill-up")}{label ? ` · ${label}` : ""}
           </h2>
           <button type="button" className="maintenance-link-btn" disabled={saving} onClick={closePanel}>
-            Close
+            {t("Close")}
           </button>
         </div>
 
         <form ref={formRef} onSubmit={handleSubmit} noValidate className="car-form">
           <div className="form-field">
-            <label htmlFor="fillDate">Date *</label>
+            <label htmlFor="fillDate">{t("Date *")}</label>
             <input
               id="fillDate"
               type="date"
@@ -848,14 +846,14 @@ function FuelLogPage() {
           </div>
 
           <div className="form-field">
-            <label htmlFor="fillLiters">Liters *</label>
+            <label htmlFor="fillLiters">{t("Liters *")}</label>
             <input
               id="fillLiters"
               type="number"
               inputMode="decimal"
               step="0.01"
               min="0"
-              placeholder="e.g. 19.6"
+              placeholder={t("e.g. 19.6")}
               value={liters}
               aria-invalid={fieldErrors.liters ? "true" : undefined}
               onChange={(event) => {
@@ -876,14 +874,14 @@ function FuelLogPage() {
                   disabled={saving}
                   onClick={() => save({ confirmedPrice: true, confirmedTank: true })}
                 >
-                  Save anyway
+                  {t("Save anyway")}
                 </button>
               </div>
             )}
           </div>
 
           <div className="form-field">
-            <label htmlFor="fillCost">Cost *</label>
+            <label htmlFor="fillCost">{t("Cost *")}</label>
             <div className="fuel-log-cost-row">
               <input
                 id="fillCost"
@@ -891,7 +889,7 @@ function FuelLogPage() {
                 inputMode="decimal"
                 step="any"
                 min="0"
-                placeholder="e.g. 30"
+                placeholder={t("e.g. 30")}
                 value={cost}
                 aria-invalid={fieldErrors.cost ? "true" : undefined}
                 onChange={(event) => {
@@ -900,7 +898,7 @@ function FuelLogPage() {
                 }}
               />
               <select
-                aria-label="Currency of the cost"
+                aria-label={t("Currency of the cost")}
                 value={currency}
                 onChange={(event) => {
                   setChosenCurrency(event.target.value);
@@ -919,13 +917,11 @@ function FuelLogPage() {
             )}
             {suggestion && (
               <p className="form-hint">
-                At the published {GASOLINE_GRADES[grade] ?? "diesel"} price for {formatFillDate(quote.date)}:{" "}
-                <strong>
+                {rich("At the published {0} price for {1}: {2}. {3}", GASOLINE_GRADES[grade] ?? t("diesel"), formatFillDate(quote.date), <strong>
                   {suggestion.field === "cost"
                     ? <Price amount={Number(suggestion.value)} currency={currency} />
-                    : `${formatLiters(suggestion.value)} L`}
-                </strong>.{" "}
-                <button
+                    : t`${formatLiters(suggestion.value)} L`}
+                </strong>, <button
                   type="button"
                   className="maintenance-link-btn"
                   onClick={() => {
@@ -934,8 +930,8 @@ function FuelLogPage() {
                     setTankWarning("");
                   }}
                 >
-                  Fill in {suggestion.field}
-                </button>
+                  {rich("Fill in {0}", suggestion.field)}
+                </button>)}
               </p>
             )}
             {priceWarning && (
@@ -947,7 +943,7 @@ function FuelLogPage() {
                   disabled={saving}
                   onClick={() => save({ confirmedPrice: true })}
                 >
-                  Save anyway
+                  {t("Save anyway")}
                 </button>
               </div>
             )}
@@ -959,12 +955,12 @@ function FuelLogPage() {
           <div className="scan-card scan-card--compact">
             <span className="scan-card__icon" aria-hidden="true"><Camera size={22} /></span>
             <div className="scan-card__text">
-              <p className="scan-card__title">Scan the Pump</p>
-              <p className="scan-card__desc">Fills in Liters and Cost from a photo of the pump's display.</p>
+              <p className="scan-card__title">{t("Scan the Pump")}</p>
+              <p className="scan-card__desc">{t("Fills in Liters and Cost from a photo of the pump's display.")}</p>
               {scanPumpLoading && (
                 <p role="status" className="spec-loading">
                   <span className="spec-loading__spinner" aria-hidden="true" />
-                  Reading pump photo…
+                  {t("Reading pump photo…")}
                 </p>
               )}
               {scanPumpError && <p role="alert" className="auth-form__error">{scanPumpError}</p>}
@@ -973,7 +969,7 @@ function FuelLogPage() {
               className={`btn-accent scan-card__button${scanPumpLoading ? " btn-accent--loading" : ""}`}
               htmlFor="scanPumpFile"
             >
-              {scanPumpLoading ? "Reading…" : "Scan Pump"}
+              {scanPumpLoading ? t("Reading…") : t("Scan Pump")}
             </label>
             <input
               id="scanPumpFile"
@@ -991,13 +987,13 @@ function FuelLogPage() {
           <div className="form-field">
             <label className="fuel-full">
               <input type="checkbox" checked={fullTank} onChange={event => setFullTank(event.target.checked)} />
-              Filled to full
+              {t("Filled to full")}
             </label>
-            <p className="form-field__hint">Mark only a full tank. Log every top-up between full tanks for accurate km/L.</p>
-            <label htmlFor="fillOdometer">Odometer (km)</label>
+            <p className="form-field__hint">{t("Mark only a full tank. Log every top-up between full tanks for accurate km/L.")}</p>
+            <label htmlFor="fillOdometer">{t("Odometer (km)")}</label>
             <FormattedNumberInput
               id="fillOdometer"
-              placeholder="e.g. 84,250 (optional)"
+              placeholder={t("e.g. 84,250 (optional)")}
               value={odometer}
               aria-invalid={fieldErrors.odometer ? "true" : undefined}
               aria-describedby="fillOdometerHint"
@@ -1017,12 +1013,12 @@ function FuelLogPage() {
                   disabled={saving}
                   onClick={() => save({ confirmedPrice: true, confirmedTank: true, confirmedOrder: true })}
                 >
-                  Save anyway
+                  {t("Save anyway")}
                 </button>
               </div>
             ) : skipWarning ? (
               <div ref={skipPromptRef} role="alert" className="fuel-log-order-warning">
-                <p>Skip the odometer? Fuel economy and service reminders need it.</p>
+                <p>{t("Skip the odometer? Fuel economy and service reminders need it.")}</p>
                 {/* Every earlier check already passed or was confirmed for these exact values (see skipKey). */}
                 <button
                   type="button"
@@ -1032,7 +1028,7 @@ function FuelLogPage() {
                     confirmedPrice: true, confirmedTank: true, confirmedOrder: true, confirmedDuplicate: true, confirmedSkip: true,
                   })}
                 >
-                  Save without odometer
+                  {t("Save without odometer")}
                 </button>
               </div>
             ) : sinceLast ? (
@@ -1040,13 +1036,12 @@ function FuelLogPage() {
                 id="fillOdometerHint"
                 className={`form-hint${sinceLast.implausible ? " form-hint--warning" : ""}`}
               >
-                +{formatKm(sinceLast.distanceKm)} since your last reading ({formatKm(sinceLast.previousKm)}).
-                {sinceLast.implausible &&
-                  " That doesn't look like a realistic distance for these liters. Check the reading or correct the earlier entry with Edit."}
+                {rich("+{0} since your last reading ({1}).{2}", formatKm(sinceLast.distanceKm), formatKm(sinceLast.previousKm), sinceLast.implausible &&
+                  t(" That doesn't look like a realistic distance for these liters. Check the reading or correct the earlier entry with Edit."))}
               </p>
             ) : (
               <p id="fillOdometerHint" className="form-hint">
-                Optional, but fuel economy and service reminders need it. The total km on your dashboard.
+                {t("Optional, but fuel economy and service reminders need it. The total km on your dashboard.")}
               </p>
             )}
           </div>
@@ -1054,12 +1049,12 @@ function FuelLogPage() {
           <div className="scan-card scan-card--compact">
             <span className="scan-card__icon" aria-hidden="true"><Camera size={22} /></span>
             <div className="scan-card__text">
-              <p className="scan-card__title">Scan the Odometer</p>
-              <p className="scan-card__desc">Fills in the Odometer field from a photo of your dashboard.</p>
+              <p className="scan-card__title">{t("Scan the Odometer")}</p>
+              <p className="scan-card__desc">{t("Fills in the Odometer field from a photo of your dashboard.")}</p>
               {scanOdometerLoading && (
                 <p role="status" className="spec-loading">
                   <span className="spec-loading__spinner" aria-hidden="true" />
-                  Reading odometer photo…
+                  {t("Reading odometer photo…")}
                 </p>
               )}
               {scanOdometerError && <p role="alert" className="auth-form__error">{scanOdometerError}</p>}
@@ -1068,7 +1063,7 @@ function FuelLogPage() {
               className={`btn-accent scan-card__button${scanOdometerLoading ? " btn-accent--loading" : ""}`}
               htmlFor="scanOdometerFile"
             >
-              {scanOdometerLoading ? "Reading…" : "Scan Odometer"}
+              {scanOdometerLoading ? t("Reading…") : t("Scan Odometer")}
             </label>
             <input
               id="scanOdometerFile"
@@ -1085,14 +1080,14 @@ function FuelLogPage() {
 
           {duplicateWarning && (
             <div role="alert" className="fuel-log-order-warning">
-              <p>Already logged? This car has a fill-up on {formatFillDate(date)} with the same liters and cost.</p>
+              <p>{rich("Already logged? This car has a fill-up on {0} with the same liters and cost.", formatFillDate(date))}</p>
               <button
                 type="button"
                 className="fuel-log-order-warning__btn"
                 disabled={saving}
                 onClick={() => save({ confirmedPrice: true, confirmedTank: true, confirmedOrder: true, confirmedDuplicate: true })}
               >
-                Save anyway
+                {t("Save anyway")}
               </button>
             </div>
           )}
@@ -1101,11 +1096,11 @@ function FuelLogPage() {
           )}
 
           <button className="btn-primary btn-block" type="submit" disabled={saving}>
-            {saving ? "Saving..." : editingId ? "Save changes" : "Add Fill-Up"}
+            {saving ? t("Saving...") : editingId ? t("Save changes") : t("Add Fill-Up")}
           </button>
           {editingId && (
             <button type="button" className="maintenance-link-btn" disabled={saving || scanPumpLoading || scanOdometerLoading} onClick={closePanel}>
-              Cancel edit
+              {t("Cancel edit")}
             </button>
           )}
         </form>
@@ -1122,10 +1117,9 @@ function FuelLogPage() {
         currency={primaryCurrency}
       />
       {entries?.length > 0 && (
-        <section className="dashboard-section fuel-month" aria-label="Monthly fuel summary">
+        <section className="dashboard-section fuel-month" aria-label={t("Monthly fuel summary")}>
           <label className="form-field">
-            History month
-            <select value={month} onChange={event => {
+            {rich("History month{0}", <select value={month} onChange={event => {
               setHistoryMonth(event.target.value);
               setConfirmDeleteId(null);
               setDeleteError("");
@@ -1133,41 +1127,41 @@ function FuelLogPage() {
             }}>
               {months.map(key => (
                 <option key={key} value={key}>
-                  {new Date(key + "-01T12:00:00Z").toLocaleDateString("en-US", { month: "long", year: "numeric", timeZone: "UTC" })}
+                  {new Date(key + "-01T12:00:00Z").toLocaleDateString(dateLocale("en-US"), { month: "long", year: "numeric", timeZone: "UTC" })}
                 </option>
               ))}
-            </select>
+            </select>)}
           </label>
-          <div><small>Fill-ups</small><strong>{visible.length}</strong></div>
-          <div><small>Volume</small><strong>{formatLiters(volume)} L</strong></div>
-          <div><small>Spent</small><strong><Price amount={spent} currency={primaryCurrency} /></strong></div>
+          <div><small>{t("Fill-ups")}</small><strong>{visible.length}</strong></div>
+          <div><small>{t("Volume")}</small><strong>{t`${formatLiters(volume)} L`}</strong></div>
+          <div><small>{t("Spent")}</small><strong><Price amount={spent} currency={primaryCurrency} /></strong></div>
           {priorSpend > 0 && (
             <div>
-              <small>{month === currentMonth ? "Month to date vs" : "Change vs"} {previousMonth.toLocaleDateString("en-GB", {
+              <small>{month === currentMonth ? t("Month to date vs") : t("Change vs")} {previousMonth.toLocaleDateString(dateLocale("en-GB"), {
                 timeZone: "UTC", month: "short", year: "numeric",
               })}</small>
-              <strong>{((spent / priorSpend - 1) * 100).toFixed(1)}% · <Price amount={Math.abs(spent - priorSpend)} currency={primaryCurrency} /> {spent > priorSpend ? "more" : spent < priorSpend ? "less" : "change"}</strong>
+              <strong>{((spent / priorSpend - 1) * 100).toFixed(1)}% · <Price amount={Math.abs(spent - priorSpend)} currency={primaryCurrency} /> {spent > priorSpend ? t("more") : spent < priorSpend ? t("less") : t("change")}</strong>
             </div>
           )}
           {trend && (
             <div>
-              <small>Latest interval · {formatFillDate(trend.date)}</small>
-              <strong>{trend.current.toFixed(1)} L/100 km</strong>
-              {change !== null && <span>{change > 0 ? "+" : ""}{change.toFixed(1)}% vs previous 3 intervals</span>}
-              {change >= 20 && <p className="auth-form__error">Higher consumption than usual. Check for missing top-ups or incorrect readings.</p>}
+              <small>{rich("Latest interval · {0}", formatFillDate(trend.date))}</small>
+              <strong>{rich("{0} L/100 km", trend.current.toFixed(1))}</strong>
+              {change !== null && <span>{rich("{0}{1}% vs previous 3 intervals", change > 0 ? "+" : "", change.toFixed(1))}</span>}
+              {change >= 20 && <p className="auth-form__error">{t("Higher consumption than usual. Check for missing top-ups or incorrect readings.")}</p>}
             </div>
           )}
-          {volume > 0 && <div><small>Average price</small><strong><Price amount={spent / volume} currency={primaryCurrency} suffix="/L" /></strong></div>}
+          {volume > 0 && <div><small>{t("Average price")}</small><strong><Price amount={spent / volume} currency={primaryCurrency} suffix="/L" /></strong></div>}
         </section>
       )}
       {chartPoints.length > 0 && (
-        <section className="dashboard-section fuel-log-chart" aria-label="Fill-up history chart">
-          <h2>Fill-Up History{label ? ` for ${label}` : ""}</h2>
+        <section className="dashboard-section fuel-log-chart" aria-label={t("Fill-up history chart")}>
+          <h2>{rich("Fill-Up History{0}", label ? t` for ${label}` : "")}</h2>
           <p className="fuel-log-chart__caption">
-            Liters filled at each fill-up. Hover or tap a bar for the date, liters and cost, in {primaryCurrency}.
+            {rich("Liters filled at each fill-up. Hover or tap a bar for the date, liters and cost, in {0}.", primaryCurrency)}
           </p>
           <div className="fuel-log-chart__wrap">
-            <ResponsiveContainer width="100%" height={220}>
+            <ResponsiveContainer style={{ direction: "ltr" }} width="100%" height={220}>
               <BarChart data={chartPoints} margin={{ top: 8, right: 16, left: 0, bottom: 0 }}>
                 <CartesianGrid strokeDasharray="3 3" stroke="var(--color-border)" />
                 <XAxis
@@ -1176,7 +1170,7 @@ function FuelLogPage() {
                   tick={{ fontSize: 12, fill: "var(--color-text-muted)" }}
                 />
                 <YAxis
-                  tickFormatter={(value) => `${formatLiters(value)} L`}
+                  tickFormatter={(value) => `${t`${formatLiters(value)} L`}`}
                   width={60}
                   tick={{ fontSize: 12, fill: "var(--color-text-muted)" }}
                 />
@@ -1192,48 +1186,47 @@ function FuelLogPage() {
         </section>
       )}
 
-      <section className="dashboard-section" aria-label="Fill-up history" ref={historyRef}>
+      <section className="dashboard-section" aria-label={t("Fill-up history")} ref={historyRef}>
         {deleteError && <p role="alert" className="auth-form__error">{deleteError}</p>}
         {deleteNotice && <p role="status" className="fuel-log-saved" tabIndex={-1} ref={deleteNoticeRef}>{deleteNotice}</p>}
 
         {entries === null ? (
-          <p>Loading fill-ups...</p>
+          <p>{t("Loading fill-ups...")}</p>
         ) : loadError ? (
           <p role="alert" className="auth-form__error">{loadError}</p>
         ) : entries.length === 0 ? (
           <div className="fuel-log-empty">
-            <p className="fuel-log-empty__title">No fill-ups logged yet</p>
+            <p className="fuel-log-empty__title">{t("No fill-ups logged yet")}</p>
             <p>
-              Every time you fill up, log the date, liters and cost to
-              see what you really pay per liter.
+              {t("Every time you fill up, log the date, liters and cost to see what you really pay per liter.")}
             </p>
             <button
               type="button"
               className="btn-primary"
               onClick={() => openPanel("fillLiters")}
             >
-              Add your first fill-up
+              {t("Add your first fill-up")}
             </button>
           </div>
         ) : !visible.length ? (
-          <p className="fuel-log-empty">No fill-ups this month. Choose another month to view earlier records.</p>
+          <p className="fuel-log-empty">{t("No fill-ups this month. Choose another month to view earlier records.")}</p>
         ) : (
           // CAR-72: a scrolling region must be reachable by keyboard, with a name
           // (not "Fill-up history": the section around it already has that one).
-          <div className="fuel-log-table-wrap fill-ups" role="region" aria-label="Fill-up history table" tabIndex={0} ref={watchOverflow}>
+          <div className="fuel-log-table-wrap fill-ups" role="region" aria-label={t("Fill-up history table")} tabIndex={0} ref={watchOverflow}>
             {/* The explicit roles keep the table semantics where the phone layout changes the elements' display (fuelLogHistory.css). */}
             <table className="fuel-log-table" role="table">
-              <caption className="sr-only">Fill-ups{label ? ` for ${label}` : ""}, newest first</caption>
+              <caption className="sr-only">{rich("Fill-ups{0}, newest first", label ? t` for ${label}` : "")}</caption>
               <thead role="rowgroup">
                 <tr role="row">
-                  <th scope="col" role="columnheader">Date</th>
-                  <th scope="col" role="columnheader">Liters</th>
-                  <th scope="col" role="columnheader">Cost</th>
-                  <th scope="col" role="columnheader">Price per liter</th>
-                  <th scope="col" role="columnheader">Price per 20 L</th>
-                  <th scope="col" role="columnheader">Odometer</th>
-                  <th scope="col" role="columnheader">km/L</th>
-                  <th scope="col" role="columnheader"><span className="sr-only">Actions</span></th>
+                  <th scope="col" role="columnheader">{t("Date")}</th>
+                  <th scope="col" role="columnheader">{t("Liters")}</th>
+                  <th scope="col" role="columnheader">{t("Cost")}</th>
+                  <th scope="col" role="columnheader">{t("Price per liter")}</th>
+                  <th scope="col" role="columnheader">{t("Price per 20 L")}</th>
+                  <th scope="col" role="columnheader">{t("Odometer")}</th>
+                  <th scope="col" role="columnheader">{t("km/L")}</th>
+                  <th scope="col" role="columnheader"><span className="sr-only">{t("Actions")}</span></th>
                 </tr>
               </thead>
               <tbody role="rowgroup">
@@ -1244,27 +1237,27 @@ function FuelLogPage() {
                   const interval = efficiencies.get(entry.id);
                   return (
                     <tr key={entry.id} role="row">
-                      <td role="cell" data-label="Date">{formatFillDate(entry.filled_at)}</td>
-                      <td role="cell" data-label="Liters">{formatLiters(entry.liters)} L</td>
-                      <td role="cell" data-label="Cost">
+                      <td role="cell" data-label={t("Date")}>{formatFillDate(entry.filled_at)}</td>
+                      <td role="cell" data-label={t("Liters")}>{t`${formatLiters(entry.liters)} L`}</td>
+                      <td role="cell" data-label={t("Cost")}>
                         <Price amount={Number(entry.cost_amount)} currency={entry.cost_currency} />
                       </td>
-                      <td role="cell" data-label="Price per liter" className={perLiter == null ? "fuel-log-table__none" : undefined}>
+                      <td role="cell" data-label={t("Price per liter")} className={perLiter == null ? "fuel-log-table__none" : undefined}>
                         {perLiter == null ? (
                           "-"
                         ) : (
                           <Price amount={perLiter} currency={entry.cost_currency} suffix="/L" />
                         )}
                       </td>
-                      <td role="cell" data-label="Price per 20 L" className={per20Liters == null ? "fuel-log-table__none" : undefined}>
+                      <td role="cell" data-label={t("Price per 20 L")} className={per20Liters == null ? "fuel-log-table__none" : undefined}>
                         {per20Liters == null ? (
                           "-"
                         ) : (
                           <Price amount={per20Liters} currency={entry.cost_currency} suffix="/20 L" />
                         )}
                       </td>
-                      <td role="cell" data-label="Odometer" className={reading == null ? "fuel-log-table__none" : undefined}>{reading == null ? "-" : formatKm(reading)}</td>
-                      <td role="cell" data-label="km/L">
+                      <td role="cell" data-label={t("Odometer")} className={reading == null ? "fuel-log-table__none" : undefined}>{reading == null ? "-" : formatKm(reading)}</td>
+                      <td role="cell" data-label={t("km/L")}>
                         {!interval ? (
                           "-"
                         ) : interval.status === STEP_STATUS.IN_RANGE ? (
@@ -1272,38 +1265,30 @@ function FuelLogPage() {
                         ) : interval.status === STEP_STATUS.MERGED ? (
                           <span
                             className="fuel-log-merged-step"
-                            title="Counted as part of a partial fill in your average."
+                            title={t("Counted as part of a partial fill in your average.")}
                           >
                             -
                           </span>
                         ) : (
                           <span
                             className="fuel-log-check-reading"
-                            title="Outside a realistic range (2 to 40 km/L). Check these odometer readings; this one isn't counted in your average."
+                            title={t("Outside a realistic range (2 to 40 km/L). Check these odometer readings; this one isn't counted in your average.")}
                           >
-                            - (check reading)
+                            {t("- (check reading)")}
                           </span>
                         )}
                       </td>
                       <td role="cell">
                         {confirmDeleteId === entry.id ? (
                           <span role="alert" className="costs-confirm">
-                            Delete this fill-up?{" "}
-                            {/* A mouse click that is the 2nd or later of a quick run (detail > 1) is the tail of a double
-                                click on the row's Delete, whatever is under the pointer. Keyboard activation has detail 0. */}
-                            <button
+                            {rich("Delete this fill-up? <0>Delete</0> <1>Keep it</1>", <button
                               type="button"
                               className="maintenance-danger-btn"
                               disabled={deleting}
                               onClick={(event) => {
                                 if (event.detail > 1) return;
                                 handleDelete(entry);
-                              }}
-                            >
-                              Delete
-                            </button>{" "}
-                            {/* Focus starts on the safe choice; "Keep it" hands it back to this row's Delete button. */}
-                            <button
+                              }} />, <button
                               type="button"
                               className="maintenance-link-btn"
                               autoFocus
@@ -1311,26 +1296,23 @@ function FuelLogPage() {
                                 const cell = event.currentTarget.closest("td");
                                 flushSync(() => setConfirmDeleteId(null));
                                 cell.querySelector(".maintenance-link-btn--danger")?.focus();
-                              }}
-                            >
-                              Keep it
-                            </button>
+                              }} />)}
                           </span>
                         ) : (
                           <>
-                          {entry.full_tank && <small>Full tank<span aria-hidden="true" className="fuel-log-table__dot"> ·</span> </small>}
+                          {entry.full_tank && <small>{rich("Full tank{0}", <span aria-hidden="true" className="fuel-log-table__dot"> ·</span>)} </small>}
                           <button type="button" className="maintenance-link-btn"
                             disabled={Boolean(editingId) || deleting || saving || scanPumpLoading || scanOdometerLoading}
-                            aria-label={`Edit the fill-up of ${formatFillDate(entry.filled_at)}`}
-                            onClick={() => loadForm(entry)}>Edit</button>{" "}
+                            aria-label={t`Edit the fill-up of ${formatFillDate(entry.filled_at)}`}
+                            onClick={() => loadForm(entry)}>{t("Edit")}</button>{" "}
                           <button
                             type="button"
                             disabled={Boolean(editingId) || saving}
                             className="maintenance-link-btn maintenance-link-btn--danger"
-                            aria-label={`Delete the fill-up of ${formatFillDate(entry.filled_at)}`}
+                            aria-label={t`Delete the fill-up of ${formatFillDate(entry.filled_at)}`}
                             onClick={() => setConfirmDeleteId(entry.id)}
                           >
-                            Delete
+                            {t("Delete")}
                           </button>
                           </>
                         )}
@@ -1341,8 +1323,7 @@ function FuelLogPage() {
               </tbody>
             </table>
             <p className="fuel-log-table__caption">
-              Each km/L figure covers the distance since the previous confirmed full tank,
-              including all top-ups. The average uses completed intervals across all months.
+              {t("Each km/L figure covers the distance since the previous confirmed full tank, including all top-ups. The average uses completed intervals across all months.")}
             </p>
           </div>
         )}

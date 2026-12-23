@@ -9,6 +9,7 @@ import { Link } from "react-router-dom";
 import { useAuthStatus } from "../auth/useAuth.js";
 import BlueprintHero from "../components/BlueprintHero.jsx";
 import { ArrowRight } from "../components/icons.jsx";
+import { t } from "../i18n/index.js";
 
 /**
  * 404 fallback page.
@@ -21,15 +22,15 @@ function NotFoundPage() {
       <div className="bp-hero__actions">
         {status === "signedIn" ? (
           <Link className="bp-button" to="/dashboard">
-            Go to Dashboard <ArrowRight size={18} />
+            {t("Go to Dashboard")} <ArrowRight size={18} />
           </Link>
         ) : status === "signedOut" ? (
           <Link className="bp-button" to="/">
-            Back to home <ArrowRight size={18} />
+            {t("Back to home")} <ArrowRight size={18} />
           </Link>
         ) : (
           <span className="bp-button" aria-hidden="true" style={{ visibility: "hidden" }}>
-            Go to Dashboard
+            {t("Go to Dashboard")}
           </span>
         )}
       </div>

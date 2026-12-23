@@ -12,8 +12,9 @@ import { describeApiFetchError } from "../lib/limits.js";
 import { GEMINI_PRIVACY_NOTICE } from "../lib/geminiPrivacyNotice.js";
 import { getPhotoFileError } from "../lib/photoReencode.js";
 import { scanPhoto } from "../lib/scanPhoto.js";
+import { t } from "../i18n/index.js";
 
-const UNREADABLE = "Couldn't read that as an odometer display. Try a clearer photo, or enter it manually.";
+const UNREADABLE = t("Couldn't read that as an odometer display. Try a clearer photo, or enter it manually.");
 
 /**
  * The scan button, its status and error lines, and the Google notice. The file input's accessible name
@@ -68,7 +69,7 @@ function OdometerScanButton({ id, label = "", onReading }) {
   return (
     <div className="odometer-scan">
       <label className="maintenance-link-btn odometer-scan__btn" htmlFor={id}>
-        {loading ? "Reading..." : "Scan odometer"}
+        {loading ? t("Reading...") : t("Scan odometer")}
       </label>
       <input
         id={id}
@@ -78,13 +79,13 @@ function OdometerScanButton({ id, label = "", onReading }) {
         accept="image/*"
         capture="environment"
         disabled={loading}
-        aria-label={`Scan odometer${label ? ` for ${label}` : ""}`}
+        aria-label={t`Scan odometer${label ? t` for ${label}` : ""}`}
         aria-describedby={`${id}-notice`}
         onChange={handleFile}
       />
       {loading && (
         <p role="status" className="form-hint">
-          Reading odometer photo...
+          {t("Reading odometer photo...")}
         </p>
       )}
       {error && (

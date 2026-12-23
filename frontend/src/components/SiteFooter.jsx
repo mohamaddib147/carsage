@@ -6,6 +6,7 @@
 
 import { Link } from "react-router-dom";
 import Logo from "./Logo.jsx";
+import { rich, t } from "../i18n/index.js";
 
 /**
  * The shared footer: brand mark, Terms/Privacy links, and the copyright line.
@@ -16,10 +17,10 @@ function SiteFooter() {
     <footer className="site-footer">
       <Logo />
       <div className="site-footer__links">
-        <Link to="/terms">Terms of Service</Link>
-        <Link to="/privacy">Privacy Policy</Link>
+        <Link to="/terms">{t("Terms of Service")}</Link>
+        <Link to="/privacy">{t("Privacy Policy")}</Link>
       </div>
-      <p className="site-footer__copyright">© {new Date().getFullYear()} CarSage. Built for a calmer commute.</p>
+      <p className="site-footer__copyright">{rich("© {0} CarSage. Built for a calmer commute.", new Date().getFullYear())}</p>
     </footer>
   );
 }

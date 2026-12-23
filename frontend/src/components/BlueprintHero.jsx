@@ -5,6 +5,7 @@
 // form card in `aside` sits on the right), "not-found" (copy and a way home, no panel).
 
 import { HEROES } from "../lib/heroes.js";
+import { t } from "../i18n/index.js";
 
 /**
  * Renders one view's hero.
@@ -23,13 +24,13 @@ import { HEROES } from "../lib/heroes.js";
  */
 function BlueprintHero({ art, heading, description, children, aside }) {
   const hero = HEROES[art];
-  const text = description ?? hero.description;
+  const text = description ?? t(hero.description);
   return (
     <section className={`bp-hero bp-hero--${hero.layout}`}>
       <div className="bp-hero__frame">
         <div className="bp-hero__intro">
-          <p className="bp-hero__eyebrow">{hero.eyebrow}</p>
-          <h1 className="bp-hero__title">{heading ?? hero.heading}</h1>
+          <p className="bp-hero__eyebrow">{t(hero.eyebrow)}</p>
+          <h1 className="bp-hero__title">{heading ?? t(hero.heading)}</h1>
           {text && <p className="bp-hero__text">{text}</p>}
           {children}
         </div>

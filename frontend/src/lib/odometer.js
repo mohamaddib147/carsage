@@ -1,6 +1,7 @@
 // Only confirmed full tanks bound measured spans. See backend/app/services/real_efficiency.py.
 import { LIMITS } from "./limits.js";
 import { formatFillDate, sortFillUps } from "./fuelLog.js";
+import { t } from "../i18n/index.js";
 
 export const MIN_PLAUSIBLE_KM_PER_L = 2;
 export const MAX_PLAUSIBLE_KM_PER_L = 40;
@@ -32,7 +33,7 @@ function chronological(entries) {
 
 /** "84250" -> "84,250 km". */
 export function formatKm(km) {
-  return `${Math.round(Number(km)).toLocaleString("en-US")} km`;
+  return t`${Math.round(Number(km)).toLocaleString("en-US")} km`;
 }
 
 /** 9 -> "9.0", 16.666 -> "16.7". */
@@ -84,11 +85,11 @@ function neighbourReadings(date, entries, createdAt) {
 export function getOdometerError(text) {
   const raw = String(text ?? "").replace(/,/g, "").trim();
   if (raw === "") return undefined;
-  if (!/^\d+$/.test(raw)) return "Enter the odometer as a whole number of km.";
+  if (!/^\d+$/.test(raw)) return t("Enter the odometer as a whole number of km.");
   const km = Number(raw);
-  if (km < 1) return "The odometer reading must be greater than 0.";
+  if (km < 1) return t("The odometer reading must be greater than 0.");
   if (km > LIMITS.MAX_ODOMETER_KM) {
-    return `That reading is too large (the limit is ${formatKm(LIMITS.MAX_ODOMETER_KM)}). Check for an extra digit.`;
+    return t`That reading is too large (the limit is ${formatKm(LIMITS.MAX_ODOMETER_KM)}). Check for an extra digit.`;
   }
   return undefined;
 }
@@ -118,10 +119,10 @@ export function getOdometerOrderWarning(text, date, entries, { allowEqual = fals
 
   const { previous, next } = neighbourReadings(date, entries, createdAt);
   if (previous && (allowEqual ? km < previous.km : km <= previous.km)) {
-    return `This isn't higher than your previous reading of ${formatKm(previous.km)} (${formatFillDate(previous.date)}). Odometers only go up, so check it for a typo.`;
+    return t`This isn't higher than your previous reading of ${formatKm(previous.km)} (${formatFillDate(previous.date)}). Odometers only go up, so check it for a typo.`;
   }
   if (next && (allowEqual ? km > next.km : km >= next.km)) {
-    return `This isn't lower than your later reading of ${formatKm(next.km)} (${formatFillDate(next.date)}). Check the reading and the date.`;
+    return t`This isn't lower than your later reading of ${formatKm(next.km)} (${formatFillDate(next.date)}). Check the reading and the date.`;
   }
   return undefined;
 }

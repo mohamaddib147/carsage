@@ -50,18 +50,19 @@ import { supabase } from "../lib/supabaseClient.js";
 import { useActiveCar } from "../theme/useActiveCar.js";
 import { Check } from "../components/icons.jsx";
 import { MapPin, Play, TriangleAlert, Wrench } from "../components/iconsMore.jsx";
+import { keepOrder, language, rich, t } from "../i18n/index.js";
 
 const EXAMPLE_PROMPTS = [
-  "Squeaking brakes at low speed",
-  "Check engine light is on",
-  "AC is blowing warm air",
-  "Steering wheel vibrates at highway speed",
+  t("Squeaking brakes at low speed"),
+  t("Check engine light is on"),
+  t("AC is blowing warm air"),
+  t("Steering wheel vibrates at highway speed"),
 ];
 
 /** The two verdicts a reply can carry. Any other saved value (the column may be null) shows no verdict at all. */
 const VERDICTS = {
-  diy: { label: "DIY fixable", VerdictIcon: Wrench },
-  mechanic: { label: "See a mechanic", VerdictIcon: TriangleAlert },
+  diy: { label: t("DIY fixable"), VerdictIcon: Wrench },
+  mechanic: { label: t("See a mechanic"), VerdictIcon: TriangleAlert },
 };
 
 /**
@@ -103,7 +104,7 @@ function guidanceSteps(guidance) {
       next += 1;
       return `${before}\n`;
     })
-    .split(/(?<=[.!?])\s+|\s*\n\s*/)
+    .split(/(?<=[.!?؟])\s+|\s*\n\s*/)
     .map((sentence) => sentence.trim())
     .filter(Boolean);
 }
@@ -115,15 +116,15 @@ function guidanceSteps(guidance) {
  * @returns {JSX.Element}
  */
 function DiyGuidance({ guidance }) {
-  const [advice, ...notes] = guidance.split(/\s+(?=\(Note: NHTSA )/);
+  const [advice, ...notes] = guidance.split(/\s+(?=\((?:Note: NHTSA|ملاحظة:) )/);
   return (
     <>
-      <ol className="advisor-steps">
+      <ol className="advisor-steps" dir="auto">
         {guidanceSteps(advice).map((step, index) => (
           <li key={index}>{step}</li>
         ))}
       </ol>
-      {notes.length > 0 && <p className="advisor-guidance-text">{notes.join(" ")}</p>}
+      {notes.length > 0 && <p className="advisor-guidance-text" dir="auto">{notes.join(" ")}</p>}
     </>
   );
 }
@@ -336,6 +337,7 @@ function AIAdvisorPage() {
           description: trimmed,
           conversation_id: conversationIdRef.current ?? undefined,
           photo,
+          language: language === "ar" ? "ar" : undefined,
         },
       });
       if (shownCarIdRef.current !== selectedCarId) return;
@@ -354,7 +356,7 @@ function AIAdvisorPage() {
         },
       ]);
       const verdict = verdictFor(result.recommendation);
-      setAnnouncement(verdict ? `Advisor replied: ${verdict.label}.` : "Advisor replied.");
+      setAnnouncement(verdict ? t`Advisor replied: ${verdict.label}.` : t("Advisor replied."));
     } catch (submitError) {
       if (shownCarIdRef.current === selectedCarId) setError(submitError.message);
     } finally {
@@ -399,7 +401,7 @@ function AIAdvisorPage() {
               markingFixed: false,
               editingFixed: false,
               markedFixed: updateError ? message.markedFixed : fixed,
-              markFixedError: updateError ? "Couldn't save that, try again." : "",
+              markFixedError: updateError ? t("Couldn't save that, try again.") : "",
             }
           : message,
       ),
@@ -434,7 +436,7 @@ function AIAdvisorPage() {
   if (loadingCars) {
     return (
       <PageShell art="09-advisor">
-        <p role="status" className="sr-only">Loading your car...</p>
+        <p role="status" className="sr-only">{t("Loading your car...")}</p>
         <div className="skeleton-stack" aria-hidden="true">
           <div className="skeleton-bar skeleton-bar--w-40 skeleton-bar--h-md" />
           <div className="skeleton-bar skeleton-bar--card" />
@@ -445,9 +447,9 @@ function AIAdvisorPage() {
 
   if (cars.length === 0) {
     return (
-      <PageShell art="09-advisor" description="Add a car before describing an issue. Guidance is tailored to your vehicle.">
+      <PageShell art="09-advisor" description={t("Add a car before describing an issue. Guidance is tailored to your vehicle.")}>
         <Link className="btn-primary" to="/cars/new">
-          Add Your Car
+          {t("Add Your Car")}
         </Link>
       </PageShell>
     );
@@ -461,7 +463,7 @@ function AIAdvisorPage() {
         <div className="advisor-header__actions">
           {cars.length > 1 && (
             <div className="form-field advisor-header__car-select">
-              <label htmlFor="advisorCarId">Car</label>
+              <label htmlFor="advisorCarId">{t("Car")}</label>
               <select
                 id="advisorCarId"
                 value={selectedCarId}
@@ -474,7 +476,7 @@ function AIAdvisorPage() {
               >
                 {cars.map((car) => (
                   <option key={car.id} value={car.id}>
-                    {[car.year, car.make, car.model].filter(Boolean).join(" ")}
+                    {keepOrder([car.year, car.make, car.model].filter(Boolean).join(" "))}
                   </option>
                 ))}
               </select>
@@ -487,22 +489,20 @@ function AIAdvisorPage() {
               onClick={handleNewConversation}
               disabled={submitting}
             >
-              + New Conversation
+              {t("+ New Conversation")}
             </button>
           )}
         </div>
       </div>
 
       {loadingHistory && (
-        <p className="advisor-header__subtitle">Loading this car&apos;s conversation...</p>
+        <p className="advisor-header__subtitle">{t("Loading this car's conversation...")}</p>
       )}
 
       {!loadingHistory && messages.length === 0 && (
         <div className="advisor-welcome">
           <p>
-            Describe any noise, warning light, or issue in plain language.
-            We&apos;ll tell you whether it&apos;s safe to check yourself or
-            worth a mechanic&apos;s visit.
+            {t("Describe any noise, warning light, or issue in plain language. We'll tell you whether it's safe to check yourself or worth a mechanic's visit.")}
           </p>
           <div className="advisor-examples">
             {EXAMPLE_PROMPTS.map((prompt) => (
@@ -526,6 +526,7 @@ function AIAdvisorPage() {
             <div
               key={message.id}
               className="advisor-bubble advisor-bubble--user"
+              dir="auto"
             >
               {message.text}
             </div>
@@ -538,7 +539,7 @@ function AIAdvisorPage() {
               {message.recommendation === "diy" ? (
                 <DiyGuidance guidance={message.guidance} />
               ) : (
-                <p className="advisor-guidance-text">{message.guidance}</p>
+                <p className="advisor-guidance-text" dir="auto">{message.guidance}</p>
               )}
               {message.recommendation === "mechanic" && (
                 <a
@@ -548,7 +549,7 @@ function AIAdvisorPage() {
                   rel="noopener noreferrer"
                 >
                   <PinIcon />
-                  Find a mechanic near me
+                  {t("Find a mechanic near me")}
                 </a>
               )}
               {youtubeVideoId(message.videoUrl) && (
@@ -574,7 +575,7 @@ function AIAdvisorPage() {
                     </span>
                     <span className="advisor-video-card__cta">
                       <Play size={12} />
-                      Watch on YouTube
+                      {t("Watch on YouTube")}
                     </span>
                   </span>
                 </a>
@@ -584,7 +585,7 @@ function AIAdvisorPage() {
                   {message.markedFixed == null || message.editingFixed ? (
                     <>
                       <span className="advisor-fix-feedback__prompt">
-                        Did this fix it?
+                        {t("Did this fix it?")}
                       </span>
                       <button
                         type="button"
@@ -592,7 +593,7 @@ function AIAdvisorPage() {
                         disabled={message.markingFixed}
                         onClick={() => handleMarkFixed(message.id, message.dbId, true)}
                       >
-                        Yes
+                        {t("Yes")}
                       </button>
                       <button
                         type="button"
@@ -600,24 +601,24 @@ function AIAdvisorPage() {
                         disabled={message.markingFixed}
                         onClick={() => handleMarkFixed(message.id, message.dbId, false)}
                       >
-                        No
+                        {t("No")}
                       </button>
                     </>
                   ) : (
                     <span className="advisor-fix-feedback__answered">
                       {message.markedFixed ? (
                         <>
-                          <Check size={14} /> You said this fixed it
+                          <Check size={14} /> {t("You said this fixed it")}
                         </>
                       ) : (
-                        "You said this didn't fix it"
+                        t("You said this didn't fix it")
                       )}{" "}
                       <button
                         type="button"
                         className="advisor-fix-feedback__change"
                         onClick={() => handleEditMarkFixed(message.id)}
                       >
-                        Change
+                        {t("Change")}
                       </button>
                     </span>
                   )}
@@ -632,13 +633,11 @@ function AIAdvisorPage() {
           ),
         )}
         {submitting && (
-          <div className="advisor-bubble advisor-bubble--assistant advisor-bubble--loading">
-            <span className="advisor-typing" aria-hidden="true">
+          <div className="advisor-bubble advisor-bubble--assistant advisor-bubble--loading">{rich("{0}Thinking…", <span className="advisor-typing" aria-hidden="true">
               <span />
               <span />
               <span />
-            </span>
-            Thinking&hellip;
+            </span>)}
           </div>
         )}
         {error && (
@@ -652,7 +651,7 @@ function AIAdvisorPage() {
         <input
           ref={inputRef}
           type="text"
-          placeholder="Describe your issue, e.g. grinding noise when braking"
+          placeholder={t("Describe your issue, e.g. grinding noise when braking")}
           // Same cap as the backend (MAX_DESCRIPTION_CHARS in ai_advisor.py).
           maxLength={1000}
           value={description}
@@ -665,16 +664,15 @@ function AIAdvisorPage() {
           type="submit"
           disabled={submitting || !description.trim()}
         >
-          Send
+          {t("Send")}
         </button>
       </form>
       <p id="advisorInputHint" className="form-hint">
-        Don&apos;t include personal details such as names, license plates or phone numbers.
+        {t("Don't include personal details such as names, license plates or phone numbers.")}
       </p>
       <PhotoScan onFinding={handleFinding} disabled={submitting} />
       <p className="advisor-disclaimer">
-        AI-generated guidance, not a substitute for a professional
-        inspection.
+        {t("AI-generated guidance, not a substitute for a professional inspection.")}
       </p>
     </div>
     </PageShell>

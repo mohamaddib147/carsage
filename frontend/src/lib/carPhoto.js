@@ -7,6 +7,7 @@
 // URL — every read goes through a short-lived signed URL instead.
 
 import { supabase } from "./supabaseClient.js";
+import { t } from "../i18n/index.js";
 
 const SIGNED_URL_TTL_SECONDS = 60 * 60; // 1 hour
 
@@ -38,13 +39,13 @@ const EXTENSION_BY_TYPE = {
  */
 export function getCarPhotoError(file) {
   if (!ALLOWED_CAR_PHOTO_TYPES.has(file.type)) {
-    return "Please choose a JPEG, PNG, WEBP or HEIC photo.";
+    return t("Please choose a JPEG, PNG, WEBP or HEIC photo.");
   }
   if (file.size > MAX_CAR_PHOTO_BYTES) {
-    return "That image is too large. Please use a photo under 8 MB.";
+    return t("That image is too large. Please use a photo under 8 MB.");
   }
   if (file.size === 0) {
-    return "That image appears to be empty. Please try again.";
+    return t("That image appears to be empty. Please try again.");
   }
   return "";
 }

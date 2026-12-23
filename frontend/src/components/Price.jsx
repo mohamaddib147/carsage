@@ -6,6 +6,7 @@
 
 import { useCurrency } from "../currency/useCurrency.js";
 import { convertAmount, formatMoney, otherCurrency } from "../lib/currency.js";
+import { t } from "../i18n/index.js";
 
 /**
  * @param {{
@@ -21,16 +22,17 @@ import { convertAmount, formatMoney, otherCurrency } from "../lib/currency.js";
 function Price({ amount, currency, suffix = "" }) {
   const { currency: primary } = useCurrency();
   const secondary = otherCurrency(primary);
+  const unit = t(suffix);
 
   return (
     <span className="price" data-primary={primary}>
       <strong className="price__primary">
         {formatMoney(convertAmount(amount, currency, primary), primary)}
-        {suffix}
+        {unit}
       </strong>{" "}
       <span className="price__secondary">
         ({formatMoney(convertAmount(amount, currency, secondary), secondary)}
-        {suffix})
+        {unit})
       </span>
     </span>
   );

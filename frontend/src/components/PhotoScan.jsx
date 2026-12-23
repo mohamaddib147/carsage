@@ -18,10 +18,11 @@ import { describeApiFetchError } from "../lib/limits.js";
 import { GEMINI_PRIVACY_NOTICE } from "../lib/geminiPrivacyNotice.js";
 import { getPhotoFileError } from "../lib/photoReencode.js";
 import { scanPhoto } from "../lib/scanPhoto.js";
+import { t } from "../i18n/index.js";
 
-export const PHOTO_SCAN_HINT = "Photograph only the part with the problem: no people, license plates, VINs or documents.";
-export const PHOTO_SCAN_GUESS_NOTE = "The result is a guess. Edit it before you send.";
-export const LOW_CONFIDENCE_NOTE = "Low confidence: check this sentence carefully before you send it.";
+const PHOTO_SCAN_HINT = t("Photograph only the part with the problem: no people, license plates, VINs or documents.");
+const PHOTO_SCAN_GUESS_NOTE = t("The result is a guess. Edit it before you send.");
+const LOW_CONFIDENCE_NOTE = t("Low confidence: check this sentence carefully before you send it.");
 
 /**
  * @param {{ onFinding: (finding: { sentence: string, kind: "listed" | "other", confidence: "low" | "medium" | "high" }) => void,
@@ -62,11 +63,11 @@ function PhotoScan({ onFinding, disabled = false }) {
       const result = await scanPhoto("/ai-advisor/scan-photo", file, session?.access_token);
       if (!mountedRef.current) return;
       if ((result.kind === "listed" || result.kind === "other") && result.sentence) {
-        onFinding({ sentence: result.sentence, kind: result.kind, confidence: result.confidence ?? "low" });
+        onFinding({ sentence: t(result.sentence), kind: result.kind, confidence: result.confidence ?? "low" });
         if ((result.confidence ?? "low") === "low") setNote(LOW_CONFIDENCE_NOTE);
         return;
       }
-      setNote(result.message || "Couldn't tell what that is. Describe it in words instead.");
+      setNote(t(result.message ?? "") || t("Couldn't tell what that is. Describe it in words instead."));
     } catch (caught) {
       if (mountedRef.current) setError(describeApiFetchError(caught));
     } finally {
@@ -81,7 +82,7 @@ function PhotoScan({ onFinding, disabled = false }) {
         className={`btn-secondary advisor-scan__btn${unavailable ? " advisor-scan__btn--disabled" : ""}`}
         htmlFor="scanPhotoFile"
       >
-        {loading ? "Reading..." : "Scan a photo"}
+        {loading ? t("Reading...") : t("Scan a photo")}
       </label>
       <input
         id="scanPhotoFile"
@@ -95,7 +96,7 @@ function PhotoScan({ onFinding, disabled = false }) {
       />
       {loading && (
         <p role="status" className="form-hint">
-          Reading the photo...
+          {t("Reading the photo...")}
         </p>
       )}
       {error && (

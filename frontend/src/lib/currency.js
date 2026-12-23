@@ -7,6 +7,8 @@
 // for the USD figures in its API replies; backend/tests/test_currency_rate.py fails
 // if the two ever differ, so change them together.
 
+import { keepOrder, t } from "../i18n/index.js";
+
 /** The fixed conversion rate: 1 US dollar = 89,700 Lebanese pounds. The only place this number is written in the frontend. */
 export const DEFAULT_LBP_PER_USD = 89_700;
 export const LBP_PER_USD = Number(import.meta.env.VITE_LBP_PER_USD || DEFAULT_LBP_PER_USD);
@@ -58,8 +60,8 @@ export function convertAmount(amount, from, to) {
  * @returns {string}
  */
 export function formatMoney(amount, currency) {
-  if (currency === "LBP") return `${Math.round(amount).toLocaleString("en-US")} LBP`;
-  return `$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  if (currency === "LBP") return t`${Math.round(amount).toLocaleString("en-US")} LBP`;
+  return keepOrder(`$${amount.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`);
 }
 
 /** The browser's localStorage, or null where it is blocked (some private modes throw on access). */

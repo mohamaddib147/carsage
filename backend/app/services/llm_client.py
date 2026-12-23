@@ -345,7 +345,24 @@ PHOTO_CAUTION = (
 )
 
 
-def classify_issue(description: str, car_context: dict, from_photo: bool = False) -> dict:
+# Added when the page is in Arabic. issue_en lets the NHTSA recall check and the video search, which only
+# know English words, work on an Arabic description too.
+ARABIC_REPLY = (
+    "\n\nThe owner uses the app in Arabic. Write \"guidance\" in clear, simple Modern Standard Arabic, using car "
+    "terms known in Lebanon. Keep \"recommendation\" exactly \"diy\" or \"mechanic\". Add a third field, "
+    "\"issue_en\": the described problem in plain English, at most 15 words, naming the car part involved and adding "
+    "nothing the owner did not say."
+)
+MAX_ISSUE_EN_CHARS = 200
+
+DEFAULT_GUIDANCE_AR = (
+    "لم نتمكن من تقييم هذه المشكلة بثقة من الوصف المكتوب، لذا يُرجى عرض السيارة على ميكانيكي احتياطًا."
+)
+
+
+def classify_issue(
+    description: str, car_context: dict, from_photo: bool = False, language: str = "en"
+) -> dict:
     """
     Classifies a described car issue as DIY-fixable or needing a
     mechanic, using Gemini as the primary provider and Groq as an
@@ -357,6 +374,8 @@ def classify_issue(description: str, car_context: dict, from_photo: bool = False
             car in question — included in the prompt for better context.
         from_photo: True when the text came from a photo scan (an AI guess);
             adds an instruction to prefer a mechanic unless clearly low-risk.
+        language: "ar" for guidance in Arabic, plus "issue_en" (the problem in
+            English, or None) in the result; anything else is English.
 
     Returns:
         {"recommendation": "diy" | "mechanic", "guidance": str}. Falls
@@ -370,16 +389,28 @@ def classify_issue(description: str, car_context: dict, from_photo: bool = False
     """
     prompt = _build_prompt(description, car_context)
 
+    system_prompt = SYSTEM_PROMPT
+    if from_photo:
+        system_prompt += PHOTO_CAUTION
+    if language == "ar":
+        system_prompt += ARABIC_REPLY
+
     raw_text, provider = _complete(
         prompt,
-        SYSTEM_PROMPT + PHOTO_CAUTION if from_photo else SYSTEM_PROMPT,
+        system_prompt,
         failure_message="Could not get advice right now. Please try again.",
     )
 
     # Logged for debugging/demo purposes only — never exposed to the client.
     logger.info("AI Advisor classification served by %s", provider)
 
-    return _parse_response(raw_text)
+    result = _parse_response(raw_text)
+    if language != "ar":
+        return result
+    if result is DEFAULT_RESULT:
+        return {**result, "guidance": DEFAULT_GUIDANCE_AR, "issue_en": None}
+    issue = json.loads(_strip_code_fence(raw_text)).get("issue_en")  # _parse_response proved this is an object
+    return {**result, "issue_en": issue[:MAX_ISSUE_EN_CHARS] if isinstance(issue, str) else None}
 
 
 def _parse_tank_response(text: str) -> float | None:

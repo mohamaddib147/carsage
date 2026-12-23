@@ -3,6 +3,7 @@
 
 import { trackRequest } from "./coldStart.js";
 import { GENERIC_ERROR_MESSAGE, NETWORK_ERROR_MESSAGE } from "./limits.js";
+import { translateServerMessage } from "../i18n/index.js";
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -53,7 +54,7 @@ export async function apiFetch(path, { method = "GET", body, accessToken, trackC
     // those itself (validation errors, whose `detail` is a list, and a
     // server crash, which has no JSON body, both fall through to the
     // generic sentence).
-    const message = data?.detail;
+    const message = typeof data?.detail === "string" ? translateServerMessage(data.detail) : data?.detail;
     throw new Error(typeof message === "string" ? message : GENERIC_ERROR_MESSAGE);
   }
 

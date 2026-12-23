@@ -44,6 +44,7 @@ import { getCarPhotoError, uploadCarPhoto } from "../lib/carPhoto.js";
 import { getTankCapacityError } from "../lib/tankCapacity.js";
 import { ArrowRight, Check } from "../components/icons.jsx";
 import { Camera, Trash2 } from "../components/iconsMore.jsx";
+import { t } from "../i18n/index.js";
 
 // How long to wait after the user stops typing Make/Model/Year before
 // firing the autofill lookup, so it doesn't fire on every keystroke.
@@ -63,9 +64,9 @@ const FUEL_TYPE_OPTIONS = [
 // from. (A value from API Ninjas needs no note.)
 const TANK_SOURCE_NOTES = {
   auto_data:
-    "Looked up on auto-data.net for this model. It can vary by trim and market, so check it against your car.",
+    t("Looked up on auto-data.net for this model. It can vary by trim and market, so check it against your car."),
   ai_estimate:
-    "Estimated by AI for this model. Please check it against your car.",
+    t("Estimated by AI for this model. Please check it against your car."),
 };
 
 const EMPTY_FORM = {
@@ -93,12 +94,12 @@ const EMPTY_FORM = {
 function validate(form) {
   const errors = {};
 
-  if (!form.make.trim()) errors.make = "Make is required.";
-  if (!form.model.trim()) errors.model = "Model is required.";
-  if (!form.fuelType) errors.fuelType = "Fuel type is required.";
+  if (!form.make.trim()) errors.make = t("Make is required.");
+  if (!form.model.trim()) errors.model = t("Model is required.");
+  if (!form.fuelType) errors.fuelType = t("Fuel type is required.");
 
   if (!form.year.trim()) {
-    errors.year = "Year is required.";
+    errors.year = t("Year is required.");
   } else {
     const yearNumber = Number(form.year);
     if (
@@ -106,7 +107,7 @@ function validate(form) {
       yearNumber < 1900 ||
       yearNumber > CURRENT_YEAR + 1
     ) {
-      errors.year = `Enter a valid year between 1900 and ${CURRENT_YEAR + 1}.`;
+      errors.year = t`Enter a valid year between 1900 and ${CURRENT_YEAR + 1}.`;
     }
   }
 
@@ -132,8 +133,8 @@ function validate(form) {
  */
 function AutoFilledTag() {
   return (
-    <span className="autofill-tag" title="Filled in automatically, feel free to edit it">
-      <Check size={14} /> Auto-filled
+    <span className="autofill-tag" title={t("Filled in automatically, feel free to edit it")}>
+      <Check size={14} /> {t("Auto-filled")}
     </span>
   );
 }
@@ -351,7 +352,7 @@ function CarOnboardingPage() {
           suggestions.transmission ||
           suggestions.fuel_tank_capacity_liters != null
         ) {
-          setSpecNotice("Some specs were auto-filled below, feel free to edit them.");
+          setSpecNotice(t("Some specs were auto-filled below, feel free to edit them."));
         }
       } catch {
         // Best-effort autofill only — a failed lookup just leaves manual
@@ -449,24 +450,24 @@ function CarOnboardingPage() {
   return (
     <PageShell art="03-add-car">
       <form onSubmit={handleSubmit} noValidate className="car-form">
-        <p className="form-legend">* Required</p>
-        <p className="form-section-label">Core Specifications</p>
+        <p className="form-legend">{t("* Required")}</p>
+        <p className="form-section-label">{t("Core Specifications")}</p>
         {specNotice && <p className="form-hint">{specNotice}</p>}
 
         <section className="form-subsection" aria-labelledby="basic-info-title">
           <h3 id="basic-info-title" className="form-subsection__title">
-            Basic Info
+            {t("Basic Info")}
           </h3>
           <div className="form-grid">
             <div className="form-field">
               <LabelRow htmlFor="make">
-                Make *
+                {t("Make *")}
               </LabelRow>
               <input
                 id="make"
                 name="make"
                 type="text" maxLength={LIMITS.MAKE_MODEL}
-                placeholder="e.g. Toyota"
+                placeholder={t("e.g. Toyota")}
                 aria-invalid={invalid("make")}
                 value={form.make}
                 onChange={handleChange("make")}
@@ -476,13 +477,13 @@ function CarOnboardingPage() {
 
             <div className="form-field">
               <LabelRow htmlFor="model">
-                Model *
+                {t("Model *")}
               </LabelRow>
               <input
                 id="model"
                 name="model"
                 type="text" maxLength={LIMITS.MAKE_MODEL}
-                placeholder="e.g. Corolla"
+                placeholder={t("e.g. Corolla")}
                 aria-invalid={invalid("model")}
                 value={form.model}
                 onChange={handleChange("model")}
@@ -492,13 +493,13 @@ function CarOnboardingPage() {
 
             <div className="form-field">
               <LabelRow htmlFor="year">
-                Year *
+                {t("Year *")}
               </LabelRow>
               <input
                 id="year"
                 name="year"
                 type="number"
-                placeholder="e.g. 2020"
+                placeholder={t("e.g. 2020")}
                 aria-invalid={invalid("year")}
                 value={form.year}
                 onChange={handleChange("year")}
@@ -507,7 +508,7 @@ function CarOnboardingPage() {
             </div>
 
             <div className="form-field">
-              <label htmlFor="fuelType">Fuel Type *</label>
+              <label htmlFor="fuelType">{t("Fuel Type *")}</label>
               <select
                 id="fuelType"
                 name="fuelType"
@@ -515,10 +516,10 @@ function CarOnboardingPage() {
                 value={form.fuelType}
                 onChange={handleChange("fuelType")}
               >
-                <option value="">Select a fuel type</option>
+                <option value="">{t("Select a fuel type")}</option>
                 {FUEL_TYPE_OPTIONS.map((option) => (
                   <option key={option} value={option}>
-                    {option}
+                    {t(option)}
                   </option>
                 ))}
               </select>
@@ -529,24 +530,24 @@ function CarOnboardingPage() {
 
         <section className="form-subsection" aria-labelledby="performance-title">
           <h3 id="performance-title" className="form-subsection__title">
-            Performance
+            {t("Performance")}
           </h3>
           {specLoading && (
             <p role="status" className="spec-loading">
               <span className="spec-loading__spinner" aria-hidden="true" />
-              Looking up specs for your car…
+              {t("Looking up specs for your car…")}
             </p>
           )}
           <div className="form-grid">
             <div className="form-field">
               <LabelRow htmlFor="engineType" source={autoFilled.engineType ? "spec" : undefined}>
-                Engine Type
+                {t("Engine Type")}
               </LabelRow>
               <input
                 id="engineType"
                 name="engineType"
                 type="text" maxLength={LIMITS.ENGINE_TYPE}
-                placeholder="e.g. 2.5L Inline-4"
+                placeholder={t("e.g. 2.5L Inline-4")}
                 aria-invalid={invalid("engineType")}
                 value={form.engineType}
                 onChange={handleChange("engineType")}
@@ -556,14 +557,14 @@ function CarOnboardingPage() {
 
             <div className="form-field">
               <LabelRow htmlFor="fuelEfficiency" source={autoFilled.fuelEfficiency ? "spec" : undefined}>
-                Fuel Efficiency (km/L)
+                {t("Fuel Efficiency (km/L)")}
               </LabelRow>
               <input
                 id="fuelEfficiency"
                 name="fuelEfficiency"
                 type="number" max={LIMITS.MAX_FUEL_EFFICIENCY}
                 step="0.1"
-                placeholder="e.g. 11.5 (auto-filled if available)"
+                placeholder={t("e.g. 11.5 (auto-filled if available)")}
                 aria-invalid={invalid("fuelEfficiency")}
                 value={form.fuelEfficiency}
                 onChange={handleChange("fuelEfficiency")}
@@ -573,13 +574,13 @@ function CarOnboardingPage() {
 
             <div className="form-field">
               <LabelRow htmlFor="cylinders" source={autoFilled.cylinders ? "spec" : undefined}>
-                Cylinders
+                {t("Cylinders")}
               </LabelRow>
               <input
                 id="cylinders"
                 name="cylinders"
                 type="number" min={LIMITS.MIN_CYLINDERS} max={LIMITS.MAX_CYLINDERS}
-                placeholder="e.g. 4 (auto-filled if available)"
+                placeholder={t("e.g. 4 (auto-filled if available)")}
                 aria-invalid={invalid("cylinders")}
                 value={form.cylinders}
                 onChange={handleChange("cylinders")}
@@ -589,13 +590,13 @@ function CarOnboardingPage() {
 
             <div className="form-field">
               <LabelRow htmlFor="drivetrain" source={autoFilled.drivetrain ? "spec" : undefined}>
-                Drivetrain
+                {t("Drivetrain")}
               </LabelRow>
               <input
                 id="drivetrain"
                 name="drivetrain"
                 type="text" maxLength={LIMITS.DRIVETRAIN}
-                placeholder="e.g. fwd, rwd, awd"
+                placeholder={t("e.g. fwd, rwd, awd")}
                 aria-invalid={invalid("drivetrain")}
                 value={form.drivetrain}
                 onChange={handleChange("drivetrain")}
@@ -605,13 +606,13 @@ function CarOnboardingPage() {
 
             <div className="form-field">
               <LabelRow htmlFor="transmission" source={autoFilled.transmission ? "spec" : undefined}>
-                Transmission
+                {t("Transmission")}
               </LabelRow>
               <input
                 id="transmission"
                 name="transmission"
                 type="text" maxLength={LIMITS.TRANSMISSION}
-                placeholder="e.g. Automatic (auto-filled if available)"
+                placeholder={t("e.g. Automatic (auto-filled if available)")}
                 aria-invalid={invalid("transmission")}
                 value={form.transmission}
                 onChange={handleChange("transmission")}
@@ -621,7 +622,7 @@ function CarOnboardingPage() {
 
             <div className="form-field">
               <LabelRow htmlFor="fuelTankCapacity" source={autoFilled.fuelTankCapacity ? "spec" : undefined}>
-                Fuel Tank Capacity (L)
+                {t("Fuel Tank Capacity (L)")}
               </LabelRow>
               <input
                 id="fuelTankCapacity"
@@ -630,7 +631,7 @@ function CarOnboardingPage() {
                 min="5"
                 max="200"
                 step="0.1"
-                placeholder="e.g. 50 (auto-filled if available)"
+                placeholder={t("e.g. 50 (auto-filled if available)")}
                 aria-invalid={invalid("fuelTankCapacity")}
                 aria-describedby="fuelTankCapacity-caption"
                 value={form.fuelTankCapacity}
@@ -640,7 +641,7 @@ function CarOnboardingPage() {
                 }}
               />
               <p id="fuelTankCapacity-caption" className="form-field__note">
-                Used to estimate Full Tank Cost in Trip Planner
+                {t("Used to estimate Full Tank Cost in Trip Planner")}
               </p>
               {tankSource && form.fuelTankCapacity && (
                 <p className="form-field__note">{TANK_SOURCE_NOTES[tankSource]}</p>
@@ -652,18 +653,18 @@ function CarOnboardingPage() {
 
         <section className="form-subsection" aria-labelledby="identification-title">
           <h3 id="identification-title" className="form-subsection__title">
-            Identification
+            {t("Identification")}
           </h3>
           <div className="form-grid">
             <div className="form-field">
               <LabelRow htmlFor="licensePlate">
-                License Plate
+                {t("License Plate")}
               </LabelRow>
               <input
                 id="licensePlate"
                 name="licensePlate"
                 type="text" maxLength={LIMITS.LICENSE_PLATE}
-                placeholder="e.g. 7XYZ890"
+                placeholder={t("e.g. 7XYZ890")}
                 aria-invalid={invalid("licensePlate")}
                 value={form.licensePlate}
                 onChange={handleChange("licensePlate")}
@@ -673,20 +674,20 @@ function CarOnboardingPage() {
 
             <div className="form-field">
               <LabelRow htmlFor="vin">
-                VIN
+                {t("VIN")}
               </LabelRow>
               <input
                 id="vin"
                 name="vin"
                 type="text"
-                placeholder="e.g. 4S4BSANC8M3801249"
+                placeholder={t("e.g. 4S4BSANC8M3801249")}
                 aria-invalid={invalid("vin")}
                 aria-describedby="vin-caption"
                 value={form.vin}
                 onChange={handleChange("vin")}
               />
               <p id="vin-caption" className="form-field__note">
-                Optional: the identification number on your registration card
+                {t("Optional: the identification number on your registration card")}
               </p>
               {fieldError("vin")}
             </div>
@@ -695,7 +696,7 @@ function CarOnboardingPage() {
 
         <section className="form-subsection" aria-labelledby="photo-title">
           <h3 id="photo-title" className="form-subsection__title">
-            Photo
+            {t("Photo")}
           </h3>
           <div className="car-photo car-photo--onboarding">
             <input
@@ -707,12 +708,12 @@ function CarOnboardingPage() {
             />
             {photoPreviewUrl ? (
               <div className="car-photo__frame">
-                <img className="car-photo__image" src={photoPreviewUrl} alt="Selected car preview" />
+                <img className="car-photo__image" src={photoPreviewUrl} alt={t("Selected car preview")} />
                 <label
                   className="overlay-icon-btn overlay-icon-btn--lg overlay-icon-btn--change"
                   htmlFor="photoFile"
-                  aria-label="Change photo"
-                  title="Change photo"
+                  aria-label={t("Change photo")}
+                  title={t("Change photo")}
                 >
                   <CameraIcon />
                 </label>
@@ -720,8 +721,8 @@ function CarOnboardingPage() {
                   type="button"
                   className="overlay-icon-btn overlay-icon-btn--lg overlay-icon-btn--remove"
                   onClick={handleRemovePhotoFile}
-                  aria-label="Remove photo"
-                  title="Remove photo"
+                  aria-label={t("Remove photo")}
+                  title={t("Remove photo")}
                 >
                   <TrashIcon />
                 </button>
@@ -729,7 +730,7 @@ function CarOnboardingPage() {
             ) : (
               <label className="car-photo__well" htmlFor="photoFile">
                 <CameraIcon className="car-photo__well-icon" />
-                Add a Photo (optional)
+                {t("Add a Photo (optional)")}
               </label>
             )}
             {photoFieldError && (
@@ -748,14 +749,14 @@ function CarOnboardingPage() {
 
         <div className="form-actions">
           <Link className="btn-secondary" to="/dashboard">
-            Cancel
+            {t("Cancel")}
           </Link>
           <button
             className="btn-primary btn-block"
             type="submit"
             disabled={submitting}
           >
-            Add Car
+            {t("Add Car")}
             <ArrowRight size={18} />
           </button>
         </div>

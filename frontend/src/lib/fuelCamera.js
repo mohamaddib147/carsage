@@ -16,6 +16,7 @@
 //     scanned or typed.
 
 import { convertAmount } from "./currency.js";
+import { t } from "../i18n/index.js";
 
 // A scanned price per liter outside this band of today's known price is
 // flagged rather than trusted outright — wide enough that it only ever
@@ -47,7 +48,7 @@ export function getPricePerLiterWarning(liters, costAmount, costCurrency, curren
     pricePerLiter < currentPriceLbpPerLiter * PRICE_WARNING_RATIO_LOW ||
     pricePerLiter > currentPriceLbpPerLiter * PRICE_WARNING_RATIO_HIGH
   ) {
-    return "This price per liter looks far from today's fuel price. Check the scanned amount, or enter it manually.";
+    return t("This price per liter looks far from today's fuel price. Check the scanned amount, or enter it manually.");
   }
   return "";
 }
@@ -66,7 +67,7 @@ export function getTankCapacityWarning(liters, tankCapacityLiters) {
   if (!Number.isFinite(litersNumber) || litersNumber <= 0) return "";
   if (!Number.isFinite(tankNumber) || tankNumber <= 0) return "";
   if (litersNumber > tankNumber) {
-    return `This is more than your car's tank capacity (${tankNumber} L). Check the scanned amount, or enter it manually.`;
+    return t`This is more than your car's tank capacity (${tankNumber} L). Check the scanned amount, or enter it manually.`;
   }
   return "";
 }

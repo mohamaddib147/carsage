@@ -148,7 +148,7 @@ describe("one shared badge component (CAR-81)", () => {
 
   it("the Advisor verdicts carry different icons next to their words", () => {
     const source = readFileSync("src/pages/AIAdvisorPage.jsx", "utf8");
-    expect(source).toMatch(/diy: \{ label: "DIY fixable", VerdictIcon: Wrench \}/);
-    expect(source).toMatch(/mechanic: \{ label: "See a mechanic", VerdictIcon: TriangleAlert \}/);
+    expect(source).toMatch(/diy: \{ label: t\("DIY fixable"\), VerdictIcon: Wrench \}/);
+    expect(source).toMatch(/mechanic: \{ label: t\("See a mechanic"\), VerdictIcon: TriangleAlert \}/);
   });
 });

@@ -11,6 +11,7 @@
 
 import { LIMITS } from "./limits.js";
 import { convertAmount } from "./currency.js";
+import { t } from "../i18n/index.js";
 
 /**
  * Today's date as YYYY-MM-DD in the user's own time zone. (toISOString would
@@ -44,33 +45,33 @@ export function getFillUpErrors({ date, liters, cost }, today = todayLocal()) {
   const errors = {};
 
   if (!date) {
-    errors.date = "Choose the date of the fill-up.";
+    errors.date = t("Choose the date of the fill-up.");
   } else if (!isRealDate(date)) {
-    errors.date = "That isn't a valid date.";
+    errors.date = t("That isn't a valid date.");
   } else if (date > today) {
-    errors.date = "The date can't be in the future.";
+    errors.date = t("The date can't be in the future.");
   } else if (date < LIMITS.MIN_FILL_DATE) {
-    errors.date = "That date is too far in the past.";
+    errors.date = t("That date is too far in the past.");
   }
 
   const litersText = String(liters ?? "").trim();
   const litersNumber = Number(litersText);
   if (litersText === "") {
-    errors.liters = "Liters are required.";
+    errors.liters = t("Liters are required.");
   } else if (!Number.isFinite(litersNumber) || litersNumber <= 0) {
-    errors.liters = "Liters must be a number greater than 0.";
+    errors.liters = t("Liters must be a number greater than 0.");
   } else if (litersNumber > LIMITS.MAX_FILL_LITERS) {
-    errors.liters = `Liters must be ${LIMITS.MAX_FILL_LITERS} or less.`;
+    errors.liters = t`Liters must be ${LIMITS.MAX_FILL_LITERS} or less.`;
   }
 
   const costText = String(cost ?? "").trim();
   const costNumber = Number(costText);
   if (costText === "") {
-    errors.cost = "Cost is required.";
+    errors.cost = t("Cost is required.");
   } else if (!Number.isFinite(costNumber) || costNumber <= 0) {
-    errors.cost = "Cost must be a number greater than 0.";
+    errors.cost = t("Cost must be a number greater than 0.");
   } else if (costNumber > LIMITS.MAX_FILL_COST) {
-    errors.cost = "That cost is too large.";
+    errors.cost = t("That cost is too large.");
   }
 
   return errors;
@@ -231,7 +232,7 @@ export function formatLiters(liters) {
 
 // Fixed month names: Intl's short month differs between browsers and versions
 // ("Sep" vs "Sept"), and a log reads better when every date looks the same.
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS = [t("Jan"), t("Feb"), t("Mar"), t("Apr"), t("May"), t("Jun"), t("Jul"), t("Aug"), t("Sep"), t("Oct"), t("Nov"), t("Dec")];
 
 /**
  * "2026-09-21" -> "21 Sep 2026". Built from the text's own parts, so there is
@@ -259,4 +260,4 @@ export function priceBucketForFuelType(fuelType, preferredGrade = null) {
 }
 
 /** The gasoline grades an owner can choose between (cars.preferred_fuel_grade), with their labels. */
-export const GASOLINE_GRADES = { "95_octane": "Gasoline 95", "98_octane": "Gasoline 98" };
+export const GASOLINE_GRADES = { "95_octane": t("Gasoline 95"), "98_octane": t("Gasoline 98") };

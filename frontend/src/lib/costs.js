@@ -18,18 +18,19 @@
 
 import { convertAmount } from "./currency.js";
 import { LIMITS } from "./limits.js";
+import { language, t } from "../i18n/index.js";
 
 /** The fixed category list, in display order. Keys match the car_expenses CHECK constraint. */
 export const EXPENSE_CATEGORIES = [
-  { key: "repair", label: "Repair" },
-  { key: "maintenance", label: "Maintenance" },
-  { key: "insurance", label: "Insurance" },
-  { key: "registration", label: "Registration / Inspection" },
-  { key: "parking", label: "Parking" },
-  { key: "car_wash", label: "Car wash" },
-  { key: "tolls", label: "Tolls" },
-  { key: "fines", label: "Fines" },
-  { key: "other", label: "Other" },
+  { key: "repair", label: t("Repair") },
+  { key: "maintenance", label: t("Maintenance") },
+  { key: "insurance", label: t("Insurance") },
+  { key: "registration", label: t("Registration / Inspection") },
+  { key: "parking", label: t("Parking") },
+  { key: "car_wash", label: t("Car wash") },
+  { key: "tolls", label: t("Tolls") },
+  { key: "fines", label: t("Fines") },
+  { key: "other", label: t("Other") },
 ];
 
 const CATEGORY_KEYS = new Set(EXPENSE_CATEGORIES.map((category) => category.key));
@@ -37,7 +38,7 @@ const CATEGORY_KEYS = new Set(EXPENSE_CATEGORIES.map((category) => category.key)
 /** How many month slots the chart always shows (ending with the current month). */
 export const CHART_MONTHS = 6;
 
-const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTH_NAMES = [t("January"), t("February"), t("March"), t("April"), t("May"), t("June"), t("July"), t("August"), t("September"), t("October"), t("November"), t("December")];
 
 /** "car_wash" -> "Car wash"; an unknown key is shown as-is (never hidden). */
 export function categoryLabel(key) {
@@ -73,7 +74,7 @@ export function monthsEndingWith(month, count = CHART_MONTHS) {
 export function formatMonth(month, short = false) {
   const [year, monthNumber] = month.split("-").map(Number);
   const name = MONTH_NAMES[monthNumber - 1];
-  return `${short ? name.slice(0, 3) : name} ${year}`;
+  return `${short && language !== "ar" ? name.slice(0, 3) : name} ${year}`;
 }
 
 /** A usable positive amount, or null. */
@@ -167,7 +168,7 @@ export function monthlyChartPoints(fuelLogs, expenses, months, currency) {
  */
 export function formatAxisMoney(value, currency) {
   const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(value);
-  return currency === "USD" ? `$${compact}` : `${compact} LBP`;
+  return currency === "USD" ? `$${compact}` : t`${compact} LBP`;
 }
 
 /** True when any slot has something to draw. */
@@ -192,9 +193,9 @@ function isRealDate(text) {
 export function getAmountError(amount) {
   const text = String(amount ?? "").trim();
   const number = Number(text);
-  if (text === "") return "Amount is required.";
-  if (!Number.isFinite(number) || number <= 0) return "Amount must be a number greater than 0.";
-  if (number > LIMITS.MAX_FILL_COST) return "That amount is too large.";
+  if (text === "") return t("Amount is required.");
+  if (!Number.isFinite(number) || number <= 0) return t("Amount must be a number greater than 0.");
+  if (number > LIMITS.MAX_FILL_COST) return t("That amount is too large.");
   return null;
 }
 
@@ -207,19 +208,19 @@ export function getAmountError(amount) {
  */
 export function getExpenseErrors({ date, category, amount, note }, today) {
   const errors = {};
-  if (!date) errors.date = "Choose the date of the expense.";
-  else if (!isRealDate(date)) errors.date = "That isn't a valid date.";
-  else if (date > today) errors.date = "The date can't be in the future.";
-  else if (date < LIMITS.MIN_FILL_DATE) errors.date = "That date is too far in the past.";
+  if (!date) errors.date = t("Choose the date of the expense.");
+  else if (!isRealDate(date)) errors.date = t("That isn't a valid date.");
+  else if (date > today) errors.date = t("The date can't be in the future.");
+  else if (date < LIMITS.MIN_FILL_DATE) errors.date = t("That date is too far in the past.");
 
-  if (!category) errors.category = "Choose a category.";
-  else if (!CATEGORY_KEYS.has(category)) errors.category = "Choose one of the listed categories.";
+  if (!category) errors.category = t("Choose a category.");
+  else if (!CATEGORY_KEYS.has(category)) errors.category = t("Choose one of the listed categories.");
 
   const amountError = getAmountError(amount);
   if (amountError) errors.amount = amountError;
 
   if (String(note ?? "").length > LIMITS.EXPENSE_NOTE) {
-    errors.note = `Keep the note to ${LIMITS.EXPENSE_NOTE} characters.`;
+    errors.note = t`Keep the note to ${LIMITS.EXPENSE_NOTE} characters.`;
   }
   return errors;
 }

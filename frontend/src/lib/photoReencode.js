@@ -7,6 +7,8 @@
 //   - a canvas keeps only pixels, so EXIF data, including GPS location, is dropped.
 // This module only touches the photo itself: no network, no storage.
 
+import { t } from "../i18n/index.js";
+
 export const MAX_EDGE_PX = 1600;
 export const MAX_UPLOAD_BYTES = 2 * 1024 * 1024;
 // Before re-encoding: a generous cap so a huge file is refused without decoding it.
@@ -14,9 +16,9 @@ export const MAX_SOURCE_BYTES = 25 * 1024 * 1024;
 const JPEG_QUALITIES = [0.85, 0.75, 0.6, 0.45];
 
 export const PHOTO_FILE_ERRORS = {
-  notImage: "Please choose a photo (JPEG, PNG, WEBP or HEIC).",
-  tooBig: "That file is too large. Please choose a photo under 25 MB.",
-  unreadable: "Couldn't read that photo. Please try another one.",
+  notImage: t("Please choose a photo (JPEG, PNG, WEBP or HEIC)."),
+  tooBig: t("That file is too large. Please choose a photo under 25 MB."),
+  unreadable: t("Couldn't read that photo. Please try another one."),
 };
 
 /**

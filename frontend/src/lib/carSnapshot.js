@@ -16,6 +16,7 @@ import { maintenanceStatus, sortByUrgency } from "./maintenance.js";
 import {
   latestOdometer, MAX_PLAUSIBLE_KM_PER_L, meetsTripPlannerFloor, MIN_DISTANCE_FOR_TRIP_PLANNER, readingOf, realEfficiency, STEP_STATUS, stepDispositions,
 } from "./odometer.js";
+import { t } from "../i18n/index.js";
 
 export const ECONOMY_SOURCE = {
   REAL: "real",
@@ -26,10 +27,10 @@ export const ECONOMY_SOURCE = {
 
 /** The words that go with each economy source. */
 export const ECONOMY_LABELS = {
-  [ECONOMY_SOURCE.REAL]: "Real average",
-  [ECONOMY_SOURCE.RATED]: "Rated",
-  [ECONOMY_SOURCE.NONE]: "Not enough data yet",
-  [ECONOMY_SOURCE.UNAVAILABLE]: "Couldn't load your fill-ups",
+  [ECONOMY_SOURCE.REAL]: t("Real average"),
+  [ECONOMY_SOURCE.RATED]: t("Rated"),
+  [ECONOMY_SOURCE.NONE]: t("Not enough data yet"),
+  [ECONOMY_SOURCE.UNAVAILABLE]: t("Couldn't load your fill-ups"),
 };
 
 /** A positive finite number, or null. */
@@ -101,7 +102,7 @@ export function carSnapshot(car, { fuelLogs, maintenanceItems, today }) {
   };
 }
 
-const GRADE_LABELS = { ...GASOLINE_GRADES, diesel: "Diesel" };
+const GRADE_LABELS = { ...GASOLINE_GRADES, diesel: t("Diesel") };
 
 /**
  * The Dashboard's "Cost per km" and "Full tank today" for one car, at this week's published price for the car's grade

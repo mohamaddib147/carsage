@@ -16,6 +16,7 @@ import Logo from "../components/Logo.jsx";
 import { loginDestination } from "../auth/loginDestination.js";
 import { LIMITS, describeAuthError } from "../lib/limits.js";
 import { ArrowRight } from "../components/icons.jsx";
+import { rich, t } from "../i18n/index.js";
 
 /** The standard multi-color Google "G" mark, per Google's own Sign In
  * branding guidelines (developers.google.com/identity/branding-guidelines)
@@ -88,7 +89,7 @@ function AuthPage() {
       // On success the page is about to navigate away to Google, so
       // there's nothing left to reset here.
     } catch {
-      setError("Could not start Google sign-in. Please try again.");
+      setError(t("Could not start Google sign-in. Please try again."));
       setGoogleSubmitting(false);
     }
   }
@@ -100,7 +101,7 @@ function AuthPage() {
     setInfoMessage("");
 
     if (!email.trim()) {
-      setError("Enter your email address.");
+      setError(t("Enter your email address."));
       return;
     }
 
@@ -113,7 +114,7 @@ function AuthPage() {
       }
       // Never confirms whether the address has an account (GoTrue itself
       // doesn't reveal this), so the message is deliberately non-committal.
-      setInfoMessage("If that email has an account, a reset link is on its way.");
+      setInfoMessage(t("If that email has an account, a reset link is on its way."));
     } finally {
       setSubmitting(false);
     }
@@ -126,14 +127,14 @@ function AuthPage() {
     setInfoMessage("");
 
     if (!email.trim() || !password) {
-      setError("Email and password are required.");
+      setError(t("Email and password are required."));
       return;
     }
     // Supabase Auth enforces the same minimum on the server; catching it here
     // just saves a round trip. (Not applied to Log In: an existing account
     // must always be able to try its own password.)
     if (isSignUp && password.length < LIMITS.PASSWORD_MIN) {
-      setError(`Password must be at least ${LIMITS.PASSWORD_MIN} characters.`);
+      setError(t`Password must be at least ${LIMITS.PASSWORD_MIN} characters.`);
       return;
     }
 
@@ -153,7 +154,7 @@ function AuthPage() {
       if (isSignUp && !data.session) {
         // Email confirmation is required before the account can log in.
         setInfoMessage(
-          "Account created. Check your email to confirm it before logging in.",
+          t("Account created. Check your email to confirm it before logging in."),
         );
         return;
       }
@@ -184,7 +185,7 @@ function AuthPage() {
               setInfoMessage("");
             }}
           >
-            Sign Up
+            {t("Sign Up")}
           </Link>
           <Link
             to="/login"
@@ -196,27 +197,27 @@ function AuthPage() {
               setInfoMessage("");
             }}
           >
-            Log In
+            {t("Log In")}
           </Link>
         </div>
 
         {mode === "forgot" ? (
           <>
-            <h2 className="auth-card__title">Reset your password</h2>
+            <h2 className="auth-card__title">{t("Reset your password")}</h2>
             <p className="auth-card__subtitle">
-              Enter your account email and we&apos;ll send you a link to set a new password.
+              {t("Enter your account email and we'll send you a link to set a new password.")}
             </p>
 
             <form onSubmit={handleForgotPasswordSubmit} noValidate className="auth-card__form">
               <div className="form-field">
-                <label htmlFor="forgotEmail">Email</label>
+                <label htmlFor="forgotEmail">{t("Email")}</label>
                 <input
                   id="forgotEmail"
                   name="email"
                   type="email"
                   autoComplete="email"
                   maxLength={LIMITS.EMAIL}
-                  placeholder="e.g. you@example.com"
+                  placeholder={t("e.g. you@example.com")}
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                 />
@@ -234,7 +235,7 @@ function AuthPage() {
               )}
 
               <button className="btn-primary auth-card__submit" type="submit" disabled={submitting}>
-                Send reset link
+                {t("Send reset link")}
                 <ArrowRight size={18} />
               </button>
             </form>
@@ -249,23 +250,22 @@ function AuthPage() {
                   setInfoMessage("");
                 }}
               >
-                Back to Log In
+                {t("Back to Log In")}
               </button>
             </p>
           </>
         ) : (
           <>
-            <h2 className="auth-card__title">{isSignUp ? "Sign Up" : "Log In"}</h2>
+            <h2 className="auth-card__title">{isSignUp ? t("Sign Up") : t("Log In")}</h2>
             <p className="auth-card__subtitle">
               {isSignUp
-                ? "Create your free account to start tracking your cars."
-                : "Welcome back. Log in to see your cars."}
+                ? t("Create your free account to start tracking your cars.")
+                : t("Welcome back. Log in to see your cars.")}
             </p>
 
             {logoutUnconfirmed && !isSignUp && (
               <p role="alert" className="auth-form__info">
-                You are logged out on this device. We couldn&apos;t confirm it with our server, so your other devices
-                may still be logged in.
+                {t("You are logged out on this device. We couldn't confirm it with our server, so your other devices may still be logged in.")}
               </p>
             )}
 
@@ -276,30 +276,30 @@ function AuthPage() {
               disabled={googleSubmitting || submitting}
             >
               <GoogleLogo />
-              {googleSubmitting ? "Redirecting..." : `Continue with Google`}
+              {googleSubmitting ? t("Redirecting...") : t("Continue with Google")}
             </button>
 
             <div className="auth-card__divider">
-              <span>or</span>
+              <span>{t("or")}</span>
             </div>
 
             <form onSubmit={handleSubmit} noValidate className="auth-card__form">
               <div className="form-field">
-                <label htmlFor="email">Email</label>
+                <label htmlFor="email">{t("Email")}</label>
                 <input
                   id="email"
                   name="email"
                   type="email"
                   autoComplete="email"
                   maxLength={LIMITS.EMAIL}
-                  placeholder="e.g. you@example.com"
+                  placeholder={t("e.g. you@example.com")}
                   value={email}
                   onChange={(event) => setEmail(event.target.value)}
                 />
               </div>
               <div className="form-field">
                 <div className="form-field__label-row">
-                  <label htmlFor="password">Password</label>
+                  <label htmlFor="password">{t("Password")}</label>
                   {!isSignUp && (
                     <button
                       type="button"
@@ -310,7 +310,7 @@ function AuthPage() {
                         setInfoMessage("");
                       }}
                     >
-                      Forgot password?
+                      {t("Forgot password?")}
                     </button>
                   )}
                 </div>
@@ -320,7 +320,7 @@ function AuthPage() {
                     name="password"
                     type={showPassword ? "text" : "password"}
                     autoComplete={isSignUp ? "new-password" : "current-password"}
-                    placeholder={isSignUp ? `At least ${LIMITS.PASSWORD_MIN} characters` : "Your password"}
+                    placeholder={isSignUp ? t`At least ${LIMITS.PASSWORD_MIN} characters` : t("Your password")}
                     maxLength={LIMITS.PASSWORD_MAX}
                     value={password}
                     onChange={(event) => setPassword(event.target.value)}
@@ -329,10 +329,10 @@ function AuthPage() {
                     type="button"
                     className="auth-card__password-toggle"
                     onClick={() => setShowPassword((previous) => !previous)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    aria-label={showPassword ? t("Hide password") : t("Show password")}
                     aria-pressed={showPassword}
                   >
-                    {showPassword ? "Hide" : "Show"}
+                    {showPassword ? t("Hide") : t("Show")}
                   </button>
                 </div>
               </div>
@@ -349,7 +349,7 @@ function AuthPage() {
               )}
 
               <button className="btn-primary auth-card__submit" type="submit" disabled={submitting}>
-                {isSignUp ? "Sign Up" : "Log In"}
+                {isSignUp ? t("Sign Up") : t("Log In")}
                 <ArrowRight size={18} />
               </button>
             </form>
@@ -357,11 +357,11 @@ function AuthPage() {
             <p className="auth-card__switch">
               {isSignUp ? (
                 <>
-                  Already have an account? <Link to="/login" {...switchForm}>Log In</Link>
+                  {rich("Already have an account? <0>Log In</0>", <Link to="/login" {...switchForm} />)}
                 </>
               ) : (
                 <>
-                  Need an account? <Link to="/signup" {...switchForm}>Sign Up</Link>
+                  {rich("Need an account? <0>Sign Up</0>", <Link to="/signup" {...switchForm} />)}
                 </>
               )}
             </p>

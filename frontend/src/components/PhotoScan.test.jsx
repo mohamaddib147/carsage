@@ -7,11 +7,15 @@
 import { screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import PhotoScan, { LOW_CONFIDENCE_NOTE, PHOTO_SCAN_GUESS_NOTE, PHOTO_SCAN_HINT } from "./PhotoScan.jsx";
+import PhotoScan from "./PhotoScan.jsx";
 import { GEMINI_PRIVACY_NOTICE } from "../lib/geminiPrivacyNotice.js";
 import { NETWORK_ERROR_MESSAGE } from "../lib/limits.js";
 import { PHOTO_FILE_ERRORS } from "../lib/photoReencode.js";
 import { fakeBackend, fakeBrowserImaging, photo, renderSignedIn, slowBackend, TOKEN } from "../test/photoScanFakes.jsx";
+
+const PHOTO_SCAN_HINT = "Photograph only the part with the problem: no people, license plates, VINs or documents.";
+const PHOTO_SCAN_GUESS_NOTE = "The result is a guess. Edit it before you send.";
+const LOW_CONFIDENCE_NOTE = "Low confidence: check this sentence carefully before you send it.";
 
 const LISTED = { kind: "listed", key: "battery_light", sentence: "The battery warning light is on.", confidence: "high" };
 const LIMIT = "You've reached today's limit of 20 for this feature. It resets at midnight Beirut time.";

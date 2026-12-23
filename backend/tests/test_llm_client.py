@@ -496,3 +496,46 @@ def test_classify_issue_adds_the_photo_caution_only_when_the_text_came_from_a_ph
     sent = photo.call_args.kwargs["json"]["systemInstruction"]["parts"][0]["text"]
     assert sent == SYSTEM_PROMPT + PHOTO_CAUTION
     assert "automated guess about a photo" in sent and "recommend a mechanic" in sent
+
+
+# --- Arabic replies --------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "issue, expected",
+    [("Brakes squeak", "Brakes squeak"), (None, None), (["Brakes"], None), ("x" * 500, "x" * 200)],
+)
+def test_classify_issue_in_arabic_also_returns_the_problem_in_english(issue, expected):
+    reply = json.dumps({"recommendation": "diy", "guidance": "نظّف الفرامل.", "issue_en": issue})
+    with patch(
+        "app.services.llm_client.httpx.post",
+        return_value=_mock_response(json_body=_gemini_payload(f"```json\n{reply}\n```")),
+    ) as mock_post:
+        result = classify_issue("الفرامل تصدر صريرًا", {"make": "Toyota"}, language="ar")
+
+    assert result == {"recommendation": "diy", "guidance": "نظّف الفرامل.", "issue_en": expected}
+    assert "Modern Standard Arabic" in json.dumps(mock_post.call_args.kwargs["json"])
+
+
+def test_classify_issue_in_arabic_falls_back_to_an_arabic_mechanic_answer():
+    with patch(
+        "app.services.llm_client.httpx.post",
+        return_value=_mock_response(json_body=_gemini_payload("not json")),
+    ):
+        result = classify_issue("صوت غريب", {}, language="ar")
+
+    assert result["recommendation"] == "mechanic"
+    assert "ميكانيكي" in result["guidance"]
+    assert result["issue_en"] is None
+    assert "issue_en" not in DEFAULT_RESULT
+
+
+def test_classify_issue_in_english_does_not_mention_arabic():
+    reply = json.dumps({"recommendation": "diy", "guidance": "Fine."})
+    with patch(
+        "app.services.llm_client.httpx.post",
+        return_value=_mock_response(json_body=_gemini_payload(reply)),
+    ) as mock_post:
+        classify_issue("Noise", {})
+
+    assert "Arabic" not in json.dumps(mock_post.call_args.kwargs["json"])
