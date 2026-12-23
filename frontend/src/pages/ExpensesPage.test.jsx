@@ -17,7 +17,11 @@ import { AuthProvider } from "../auth/AuthContext.jsx";
 import CurrencyToggle from "../components/CurrencyToggle.jsx";
 import { CurrencyProvider } from "../currency/CurrencyContext.jsx";
 import { addPhoto } from "../lib/recordPhotos.js";
+import { scanPhoto } from "../lib/scanPhoto.js";
 import { supabase } from "../lib/supabaseClient.js";
+
+// The receipt scan sends a photo to the backend: mocked, so no network call happens.
+vi.mock("../lib/scanPhoto.js", () => ({ scanPhoto: vi.fn() }));
 import { priceText, unconvertedMoney } from "../test/priceText.js";
 
 const USER = { id: "user-123", email: "driver@example.com" };
@@ -166,6 +170,60 @@ describe("ExpensesPage — empty states", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Could not load your expenses. Please try again.");
     expect(alert).not.toHaveTextContent(/relation|public\./);
+  });
+});
+
+describe("ExpensesPage — scanning a receipt", () => {
+  /** Renders the page and scans one photo that the backend answers with `reply`. */
+  async function scan(reply) {
+    const user = userEvent.setup();
+    const calls = mockDatabase();
+    if (reply instanceof Error) scanPhoto.mockRejectedValue(reply);
+    else scanPhoto.mockResolvedValue(reply);
+    renderPage();
+    const photo = new File(["x"], "receipt.jpg", { type: "image/jpeg" });
+    await user.upload(await screen.findByLabelText("Scan a receipt"), photo);
+    return { user, calls };
+  }
+
+  it("fills the amount, currency and date for review, saves nothing and attaches nothing", async () => {
+    const { user, calls } = await scan({ readable: true, amount: 3000000, currency: "LBP", date: "2026-10-05" });
+
+    expect(await screen.findByText("Filled in the amount and date from your receipt. Check before you save.")).toBeInTheDocument();
+    expect(scanPhoto).toHaveBeenCalledWith("/expenses/scan-receipt", expect.any(File), undefined);
+    expect(screen.getByLabelText("Amount *")).toHaveValue(3000000);
+    expect(screen.getByLabelText("Currency of the amount")).toHaveValue("LBP");
+    expect(screen.getByLabelText("Date *")).toHaveValue("2026-10-05");
+    expect(screen.queryByAltText(/^Receipt 1/)).not.toBeInTheDocument();
+    expect(calls.inserts).toEqual([]);
+
+    await user.selectOptions(screen.getByLabelText("Category *"), "repair");
+    await user.click(screen.getByRole("button", { name: "Add Expense" }));
+    await waitFor(() => expect(calls.inserts).toHaveLength(1));
+    expect(calls.inserts[0]).toMatchObject({ amount: 3000000, currency: "LBP", spent_on: "2026-10-05", category: "repair" });
+  });
+
+  it("keeps what is in the form for a field that wasn't read, and names it", async () => {
+    await scan({ readable: true, amount: 45, currency: null, date: null });
+
+    expect(await screen.findByText("Filled in the amount from your receipt. Check before you save: the currency and the date couldn't be read.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Date *")).toHaveValue("2026-10-20");
+    expect(screen.getByLabelText("Currency of the amount")).toHaveValue("USD");
+  });
+
+  it.each([
+    [{ readable: false, amount: null, currency: null, date: null }],
+    [{ readable: true, amount: null, currency: "USD", date: null }],
+  ])("changes nothing when neither the amount nor the date was read (%j)", async (reply) => {
+    await scan(reply);
+    expect(await screen.findByRole("alert")).toHaveTextContent("Couldn't read an amount or a date in that photo.");
+    expect(screen.getByLabelText("Amount *")).toHaveValue(null);
+    expect(screen.getByLabelText("Currency of the amount")).toHaveValue("USD");
+  });
+
+  it("shows the backend's plain message when the scan fails (e.g. the daily limit)", async () => {
+    await scan(new Error("You've reached today's limit of 20 for this feature."));
+    expect(await screen.findByRole("alert")).toHaveTextContent("You've reached today's limit of 20 for this feature.");
   });
 });
 

@@ -8,6 +8,7 @@
 // USD/LBP, sane date, note length) are the server-side validation. Expenses are never
 // edited (there is no UPDATE); a mistake is deleted, after a confirmation, and re-added.
 // The one rule the database can't check, a date in the future (Beirut), is checked here.
+// "Scan a receipt" only fills the form's amount, currency and date for review.
 // Nothing is created automatically from fill-ups. A cost typed on Maintenance's "Mark as done" is saved here too.
 //
 // The month summary and the chart combine this car's fill-up costs (fuel_logs) with
@@ -25,6 +26,7 @@ import Price from "../components/Price.jsx";
 import { Droplets, Fuel, IdCard, Lock, MapPin, ReceiptText, Route, Settings2, Tag, TriangleAlert, Wrench } from "../components/iconsMore.jsx";
 import { addPhoto, MAX_MAINTENANCE_PHOTOS } from "../lib/recordPhotos.js";
 import PendingPhotos from "../components/PendingPhotos.jsx";
+import ReceiptScanButton from "../components/ReceiptScanButton.jsx";
 import RecordPhotos from "../components/RecordPhotos.jsx";
 import { useAuth } from "../auth/useAuth.js";
 import { useCurrency } from "../currency/useCurrency.js";
@@ -174,6 +176,8 @@ function ExpensesPage() {
   const currency = chosenCurrency ?? primaryCurrency;
   const [note, setNote] = useState("");
   const [pendingPhotos, setPendingPhotos] = useState([]);
+  // What the last receipt scan filled in, shown under the scan button until the expense is saved.
+  const [scanNote, setScanNote] = useState("");
   const [fieldErrors, setFieldErrors] = useState({});
   const [actionError, setActionError] = useState("");
   // QA fix: scrolls the first message into view when a tap on Add Expense stops with one (see lib/scrollToAlert.js).
@@ -248,6 +252,22 @@ function ExpensesPage() {
   }
 
   /**
+   * Fills the form from a scanned receipt, for the user to check; a field that wasn't read keeps its value.
+   * @param {{ amount: string | null, currency: "USD" | "LBP" | null, date: string | null }} fields
+   */
+  function fillFromReceipt({ amount: readAmount, currency: readCurrency, date: readDate }) {
+    if (readAmount) setAmount(readAmount);
+    if (readCurrency) setChosenCurrency(readCurrency);
+    if (readDate) setDate(readDate);
+    setFieldErrors({});
+    setActionError("");
+    const read = [readAmount && "amount", readDate && "date"].filter(Boolean).join(" and ");
+    const missing = [!readAmount && "the amount", readAmount && !readCurrency && "the currency", !readDate && "the date"].filter(Boolean).join(" and ");
+    setNotice("");
+    setScanNote(`Filled in the ${read} from your receipt. Check before you save${missing ? `: ${missing} couldn't be read` : ""}.`);
+  }
+
+  /**
    * Validates the form, saves the expense, attaches any receipt photos and reloads the car's costs.
    * @param {import('react').FormEvent} event - the form's submit event.
    * @returns {Promise<void>}
@@ -295,6 +315,7 @@ function ExpensesPage() {
       // The message only appears once the list and totals already include it.
       await reload(carId);
       setAmount("");
+      setScanNote("");
       setNote("");
       setPendingPhotos([]);
       setCategory("");
@@ -383,6 +404,9 @@ function ExpensesPage() {
           ) : (
             <p className="fuel-log-car-name">{label}</p>
           )}
+
+          <ReceiptScanButton id="expense-scan" onReceipt={fillFromReceipt} />
+          {scanNote && <p role="status" className="form-hint">{scanNote}</p>}
 
           <div className="form-field">
             <label htmlFor="expenseDate">Date *</label>
